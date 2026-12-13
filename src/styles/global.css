@@ -915,7 +915,20 @@ h1 {
   .close-slips {
     grid-template-columns: 1fr;
   }
+}
+
+/* The header stays one row: section links go first, then the GitHub group.
+   Both repos stay linked from the close section. */
+@media (max-width: 1100px) {
   .nav {
+    display: none;
+  }
+  .gh {
+    margin-left: auto;
+  }
+}
+@media (max-width: 700px) {
+  .gh {
     display: none;
   }
   .langs {
@@ -924,10 +937,6 @@ h1 {
 }
 
 @media (max-width: 560px) {
-  /* Both repos are linked from the close section; the header keeps wordmark and language. */
-  .gh {
-    display: none;
-  }
   .pair {
     grid-template-columns: 1fr;
   }
