@@ -18,13 +18,12 @@ const esUrl = `${site}${base}es/`;
     <title>{title}</title>
     <meta name="description" content={description} />
     <meta name="color-scheme" content="dark" />
-    <meta name="theme-color" content="#121315" />
+    <meta name="theme-color" content="#09090c" />
     <link rel="canonical" href={lang === 'en' ? enUrl : esUrl} />
     <link rel="alternate" hreflang="en" href={enUrl} />
     <link rel="alternate" hreflang="es" href={esUrl} />
     <link rel="alternate" hreflang="x-default" href={enUrl} />
     <link rel="icon" href={`${base}favicon.svg`} type="image/svg+xml" />
-    <link rel="preload" href={`${base}fonts/barlow-condensed-700.woff2`} as="font" type="font/woff2" crossorigin />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:type" content="website" />
