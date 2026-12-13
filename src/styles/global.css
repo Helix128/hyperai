@@ -650,6 +650,7 @@ h1 {
 .measure {
   display: grid;
   gap: 8px;
+  overflow: clip;
 }
 .bar {
   display: flex;
@@ -1141,9 +1142,7 @@ h1 {
 }
 
 /* Slips: the copy acknowledgement flashes the tool strip. */
-.slip-name {
-  transition: filter 200ms var(--ease-out);
-}
+
 .slip:has(.copy[data-state='ok']) .slip-name {
   animation: stamp 520ms var(--ease-out);
 }
@@ -1276,7 +1275,8 @@ h1 {
     animation: none;
   }
   .wordmark:hover .hx-fold,
-  .nav a {
+  .nav a,
+  .leader {
     transition: none;
   }
   .recall summary:active .recall-act {
