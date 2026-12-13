@@ -6,7 +6,7 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "check": "echo ok"
+    "check": "node scripts/check.mjs"
   },
   "dependencies": {
     "astro": "^7.5.1"

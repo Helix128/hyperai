@@ -94,6 +94,7 @@ h3 {
 
 p {
   margin: 0;
+  text-wrap: pretty;
 }
 
 .sr-only {
@@ -278,6 +279,14 @@ h1 {
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
+.slip-plat {
+  margin-left: 6px;
+  font-family: var(--body);
+  font-size: 13px;
+  letter-spacing: 0;
+  text-transform: none;
+  opacity: 0.82;
+}
 .slip--mint .slip-name {
   background: var(--mint);
   color: var(--mint-ink);
@@ -349,6 +358,9 @@ h1 {
   height: auto;
   display: block;
 }
+.tick {
+  fill: var(--edge);
+}
 .coord {
   font: 700 11px var(--display);
   fill: var(--ink-quiet);
@@ -407,7 +419,6 @@ h1 {
   background: rgb(16 17 19 / 0.97);
   border: 1px solid var(--ink-quiet);
   border-radius: 6px;
-  box-shadow: 0 24px 48px -12px rgb(0 0 0 / 0.7), 0 2px 6px rgb(0 0 0 / 0.4);
   overflow: hidden;
   animation: focus-in 700ms var(--ease-out) both;
 }
@@ -904,7 +915,20 @@ h1 {
   .close-slips {
     grid-template-columns: 1fr;
   }
+}
+
+/* The header stays one row: section links go first, then the GitHub group.
+   Both repos stay linked from the close section. */
+@media (max-width: 1100px) {
   .nav {
+    display: none;
+  }
+  .gh {
+    margin-left: auto;
+  }
+}
+@media (max-width: 700px) {
+  .gh {
     display: none;
   }
   .langs {
@@ -1085,9 +1109,8 @@ h1 {
 }
 @keyframes rise-in {
   from {
-    opacity: 0;
-    transform: translateY(14px);
-    filter: blur(3px);
+    opacity: 0.6;
+    transform: translateY(10px);
   }
 }
 

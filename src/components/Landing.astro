@@ -50,10 +50,10 @@ const oct = (cx: number, cy: number, r: number) =>
   }).join(' ');
 const GC = 48; // graph cell
 const gx = (col: number) => 30 + col * GC;
-const gy = (row: number) => 30 + row * GC;
+const gy = (row: number) => 30 + row * 60; // taller row pitch keeps state labels clear of the row above
 const nodes = [
   { id: 'T001', name: t.coop.tasks.t1, state: 'claimed', label: t.coop.legend.claimed, x: gx(1), y: gy(1) },
-  { id: 'T002', name: t.coop.tasks.t2, state: 'done', label: t.coop.legend.done, x: gx(1), y: gy(4) },
+  { id: 'T002', name: t.coop.tasks.t2, state: 'done', label: t.coop.legend.done, x: gx(1), y: gy(3) },
   { id: 'T003', name: t.coop.tasks.t3, state: 'blocked', label: t.coop.legend.blocked, x: gx(5), y: gy(1) },
 ];
 const mainX = gx(9);
@@ -81,8 +81,8 @@ const slips = [
       <a href="#install">{t.nav.install}</a>
     </nav>
     <p class="gh">GitHub
-      <a href={REPO.hypercompact} aria-label={`Hypercompact ${lang === "es" ? "en" : "on"} GitHub`}>HC</a>
-      <a href={REPO.hypercoop} aria-label={`Hypercoop ${lang === "es" ? "en" : "on"} GitHub`}>HO</a>
+      <a href={REPO.hypercompact} aria-label={`Hypercompact ${lang === "es" ? "en" : "on"} GitHub`}>Hypercompact</a>
+      <a href={REPO.hypercoop} aria-label={`Hypercoop ${lang === "es" ? "en" : "on"} GitHub`}>Hypercoop</a>
     </p>
     <nav class="langs" aria-label={t.nav.lang}>
       <a href={home.en} hreflang="en" lang="en" aria-current={lang === 'en' ? 'page' : undefined}>EN</a>
@@ -156,7 +156,7 @@ const slips = [
           <p class="log-ln"><span class="no">1</span>tests/test_calc.py::test_regular_000 PASSED</p>
           <details class="recall">
             <summary>
-              <span class="no">↳</span>
+              <span class="no">2</span>
               <span class="recall-body">
                 <span class="recall-meta">[hypercompact: {t.hero.folded}]</span>
                 <code class="call">{callNumber}</code>
@@ -191,7 +191,7 @@ const slips = [
       <div class="card-text">
         <p>{t.compact.body}</p>
         <div class={`slip slip--mint`}>
-          <span class="slip-name">Hypercompact · {t.compact.platforms}</span>
+          <span class="slip-name">Hypercompact <span class="slip-plat">{t.compact.platforms}</span></span>
           <div class="slip-row">
             <code id="hc-install" tabindex="0">{INSTALL.hypercompact}</code>
             <button class="copy" type="button" data-copy="hc-install" hidden>{t.copy.copy}</button>
@@ -257,17 +257,23 @@ tests/test_calc.py::test_regular_249 PASSED
       </div>
 
       <figure class="graph">
-        <div class="graph-scroll" tabindex="0" role="group" aria-label={t.coop.graphLabel}><svg viewBox={`0 0 ${mainX + 60} ${gy(5) + 8}`} role="img" aria-label={t.coop.graphLabel}>
+        <div class="graph-scroll" tabindex="0" role="group" aria-label={t.coop.graphLabel}><svg viewBox={`0 0 ${mainX + 60} ${gy(4) + 8}`} role="img" aria-label={t.coop.graphLabel}>
           <defs>
             <clipPath id={`half-${lang}`}><rect x="0" y={gy(1)} width="100%" height="30" /></clipPath>
           </defs>
           {Array.from({ length: 10 }, (_, i) => (
             <text class="coord" x={gx(i)} y="12" text-anchor="middle">{COLS[i]}</text>
           ))}
+          {[1, 2, 3].map((r) => (
+            <text class="coord" x="8" y={gy(r) + 4} text-anchor="middle">{r}</text>
+          ))}
+          {[1, 2, 3].flatMap((r) => Array.from({ length: 9 }, (_, i) => (
+            <circle class="tick" cx={gx(i)} cy={gy(r)} r="1.2" />
+          )))}
           <path pathLength="1" class="edge" d={`M${gx(1) + 20} ${gy(1)}H${gx(5) - 20}`} />
           <path pathLength="1" class="edge" d={`M${gx(5) + 20} ${gy(1)}H${mainX - 20}Q${mainX} ${gy(1)} ${mainX} ${gy(1) + 20}`} />
-          <path class="edge edge--done" d={`M${gx(1) + 20} ${gy(4)}H${mainX - 20}Q${mainX} ${gy(4)} ${mainX} ${gy(4) - 20}`} />
-          <path class="main" d={`M${mainX} ${gy(0) + 6}V${gy(5) - 6}`} />
+          <path class="edge edge--done" d={`M${gx(1) + 20} ${gy(3)}H${mainX - 20}Q${mainX} ${gy(3)} ${mainX} ${gy(3) - 20}`} />
+          <path class="main" d={`M${mainX} ${gy(0) + 6}V${gy(4) - 6}`} />
           <text class="main-label" x={mainX + 10} y={gy(0) + 14}>main</text>
           {nodes.map((n) => (
             <g class={`node node--${n.state}`}>
@@ -290,7 +296,7 @@ hypercoop dispatch
 hypercoop ready</code></pre>
         <p>{t.coop.review}</p>
         <div class="slip slip--violet">
-          <span class="slip-name">Hypercoop · {t.coop.platforms}</span>
+          <span class="slip-name">Hypercoop <span class="slip-plat">{t.coop.platforms}</span></span>
           <div class="slip-row">
             <code id="ho-install" tabindex="0">{INSTALL.hypercoop}</code>
             <button class="copy" type="button" data-copy="ho-install" hidden>{t.copy.copy}</button>
