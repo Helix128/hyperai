@@ -191,7 +191,7 @@ const slips = [
       <div class="card-text">
         <p>{t.compact.body}</p>
         <div class={`slip slip--mint`}>
-          <span class="slip-name">Hypercompact · {t.compact.platforms}</span>
+          <span class="slip-name">Hypercompact <span class="slip-plat">{t.compact.platforms}</span></span>
           <div class="slip-row">
             <code id="hc-install" tabindex="0">{INSTALL.hypercompact}</code>
             <button class="copy" type="button" data-copy="hc-install" hidden>{t.copy.copy}</button>
@@ -290,7 +290,7 @@ hypercoop dispatch
 hypercoop ready</code></pre>
         <p>{t.coop.review}</p>
         <div class="slip slip--violet">
-          <span class="slip-name">Hypercoop · {t.coop.platforms}</span>
+          <span class="slip-name">Hypercoop <span class="slip-plat">{t.coop.platforms}</span></span>
           <div class="slip-row">
             <code id="ho-install" tabindex="0">{INSTALL.hypercoop}</code>
             <button class="copy" type="button" data-copy="ho-install" hidden>{t.copy.copy}</button>

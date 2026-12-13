@@ -94,6 +94,7 @@ h3 {
 
 p {
   margin: 0;
+  text-wrap: pretty;
 }
 
 .sr-only {
@@ -277,6 +278,14 @@ h1 {
   font-size: 17px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+}
+.slip-plat {
+  margin-left: 6px;
+  font-family: var(--body);
+  font-size: 13px;
+  letter-spacing: 0;
+  text-transform: none;
+  opacity: 0.82;
 }
 .slip--mint .slip-name {
   background: var(--mint);
