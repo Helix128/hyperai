@@ -1,0 +1,30 @@
+## Stack
+
+Astro (static output), pnpm, Node 22+. No UI framework, no CSS framework. One small inline script per page for copy and unfold.
+
+## Directory Structure
+
+- `package.json`, `pnpm-lock.yaml`, `.gitignore`.
+- `astro.config.mjs`: `site: 'https://helix128.github.io'`, `base: '/hyperai'`.
+- `src/i18n.ts`: EN and ES copy dictionaries (single source of strings).
+- `src/layouts/Base.astro`: `<html lang>`, head, hreflang, font preload.
+- `src/components/Landing.astro`: whole page, takes `lang`.
+- `src/styles/global.css`: tokens and layout.
+- `src/pages/index.astro`, `src/pages/es/index.astro`: thin wrappers.
+- `public/fonts/barlow-condensed-700.woff2`, `public/fonts/OFL.txt`, `public/favicon.svg`. Brand marks (HC monogram, Hypercoop octagon branch) are inline SVG in components; no raster assets.
+- `scripts/check.mjs`: post-build assertions for AC-001..004, AC-007, AC-009 (added in T003; until then `pnpm check` is a no-op).
+- `.github/workflows/pages.yml`.
+
+## Data Model
+
+Copy dictionary `{ en: Strings, es: Strings }`; install commands live once in `src/i18n.ts` as constants shared by both languages.
+
+## API/CLI Contracts
+
+- `pnpm build` → `dist/`.
+- `pnpm check` → `node scripts/check.mjs`, exit 0 on pass.
+- Integration test: `pnpm build && pnpm check`.
+
+## Design Records
+
+- `DESIGN.md`, `.impeccable/design.json`: written after the finish review (T003).
