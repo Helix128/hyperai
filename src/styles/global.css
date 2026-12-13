@@ -1158,7 +1158,10 @@ h1 {
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
     .fiche-card > .strip {
-      animation: card-in linear both;
+      animation-name: card-in;
+      animation-duration: auto;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
       animation-timeline: view();
       animation-range: entry 0% entry 80%;
     }
@@ -1173,7 +1176,10 @@ h1 {
       }
     }
     .bar--after::before {
-      animation: compact linear both;
+      animation-name: compact;
+      animation-duration: auto;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
       animation-timeline: view();
       animation-range: entry 40% cover 45%;
     }
@@ -1187,7 +1193,10 @@ h1 {
     }
     .bar--after > span,
     .dim {
-      animation: settle linear both;
+      animation-name: settle;
+      animation-duration: auto;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
       animation-timeline: view();
       animation-range: entry 60% cover 50%;
     }
@@ -1197,7 +1206,10 @@ h1 {
       }
     }
     .graph .edge {
-      animation: draw linear both;
+      animation-name: draw;
+      animation-duration: auto;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
       animation-timeline: view();
       animation-range: entry 20% cover 45%;
     }
@@ -1210,12 +1222,18 @@ h1 {
       }
     }
     .graph .node {
-      animation: settle linear both;
+      animation-name: settle;
+      animation-duration: auto;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
       animation-timeline: view();
       animation-range: entry 10% cover 30%;
     }
     .close h2 {
-      animation: card-in linear both;
+      animation-name: card-in;
+      animation-duration: auto;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
       animation-timeline: view();
       animation-range: entry 0% entry 90%;
     }
@@ -1256,6 +1274,13 @@ h1 {
   }
   .slip:has(.copy[data-state='ok']) .slip-name {
     animation: none;
+  }
+  .wordmark:hover .hx-fold,
+  .nav a {
+    transition: none;
+  }
+  .recall summary:active .recall-act {
+    transform: none;
   }
 }
 @keyframes fade {
