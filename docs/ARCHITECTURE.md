@@ -30,3 +30,5 @@ Copy dictionary `{ en: Strings, es: Strings }`; install commands live once in `s
 - `DESIGN.md`, `.impeccable/design.json`: written after the finish review (T003).
 
 Dark redesign: Landing owns hero, navigation, installation and copy. Details.astro owns examples, benchmark, graph, Together and native disclosure, with scoped styles.
+
+Brand deliverables live in brand/ outside the Astro build. Local static HTML doubles as print source. Offline render tooling and licensed assets ship with the kit.

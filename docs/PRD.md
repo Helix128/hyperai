@@ -43,3 +43,6 @@ Ship a static HyperAI landing page (Hypercompact + Hypercoop) for GitHub Pages a
 - AC-013: Dark surfaces throughout both languages including examples, graph and install. Responsive at 320, 390, 768 and 1280px.
 - AC-014: `scripts/check.mjs` rejects violations regardless of attribute quoting, flags any third-party `src`, `href` on `link`, or `srcset` URL, checks all six contract markers (THESIS, OWN-WORLD, STORY, FIRST VIEWPORT, FORM, FINISH) plus `seed:`, and runs a built-in self-test on bad samples before scanning `dist/`, so `pnpm check` fails if the detector itself stops catching them.
 - AC-010: `DESIGN.md` and `.impeccable/design.json` document the built world (tokens, type, components); brand marks are inline SVG, so no shipping rasters need provenance.
+
+## Brand deliverables
+- AC-015: A Spanish standalone dark brand manual in HTML and PDF explains the existing H, color, typography, composition and examples. Supply reusable SVGs, licensed local fonts, Three.js and GLSL prerenders in a downloadable archive. No runtime WebGL or deployment change.
