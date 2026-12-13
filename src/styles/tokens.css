@@ -1,0 +1,70 @@
+:root {
+  /* Surface Ladder — Linear × Fusion Matte Obsidian */
+  --bg-void: #050608;
+  --bg-ground: #0a0c10;
+  --bg-slab: rgba(11, 13, 19, 0.92);
+  --bg-slab-deep: rgba(7, 9, 14, 0.96);
+  --bg-raised: #161a24;
+  --bg-raised-hover: #1e2331;
+  --bg-mint-active: rgba(10, 22, 22, 0.96);
+  --shadow-slab: 0 24px 60px rgba(5, 6, 8, 0.52);
+  --shadow-popover: 0 20px 50px rgba(5, 6, 8, 0.72);
+
+  /* Architectural Hairlines & Guides */
+  --line: rgba(255, 255, 255, 0.085);
+  --line-mid: rgba(255, 255, 255, 0.13);
+  --line-strong: rgba(255, 255, 255, 0.2);
+  --guide: rgba(255, 255, 255, 0.028);
+  --specular: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+
+  /* Ink Hierarchy (WCAG 2.2 AA verified on #050608 and #0b0d13) */
+  --ink-primary: #f3f6fb;
+  --ink-silver: #c5cfdf;
+  --ink-secondary: #a8b3c4;
+  --ink-muted: #8692a6;
+
+  /* Chromatic Role Polarity */
+  --mint: #1ee5a8;
+  --mint-dim: rgba(30, 229, 168, 0.12);
+  --mint-line: rgba(30, 229, 168, 0.42);
+
+  --violet: #9074ff;
+  --violet-bright: #b8a5ff;
+  --violet-dim: rgba(144, 116, 255, 0.14);
+  --violet-line: rgba(144, 116, 255, 0.44);
+
+  --vermilion: #ff5349;
+  --vermilion-bright: #ff857d;
+  --vermilion-dim: rgba(255, 83, 73, 0.13);
+  --vermilion-line: rgba(255, 83, 73, 0.46);
+
+  /* Browser Surfaces */
+  --selection-bg: rgba(30, 229, 168, 0.24);
+  --selection-ink: #f3f6fb;
+  --scrollbar-thumb: #2b3242;
+  --scrollbar-track: #050608;
+
+  /* Typography */
+  --font-display: 'Bricolage Grotesque', system-ui, -apple-system, sans-serif;
+  --font-sans: 'Figtree', system-ui, -apple-system, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+
+  /* Grid, Spacing & Architectural Radii */
+  --container-max: 1320px;
+  --container-gutter: clamp(16px, 3vw, 40px);
+  --header-height: 62px;
+  --header-height-mobile: 58px;
+  --measure-prose: 54ch;
+
+  --radius: 2px;
+  --radius-slab: 3px;
+  --radius-pill: 999px;
+
+  /* Motion Curves & Durations */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-swiss: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --dur-detent: 90ms;
+  --dur-state: 200ms;
+  --dur-reveal: 520ms;
+}

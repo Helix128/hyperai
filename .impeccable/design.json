@@ -1,19 +1,77 @@
 {
   "schemaVersion": 2,
-  "title": "Design System: HyperAI",
+  "title": "Design System: HyperAI V2 (Linear × Editorial Fusion)",
   "colors": {
-    "ground": "#09090c",
-    "ink": "#f6f5fc",
-    "secondary": "#b8b6c5",
-    "compact": "#b59aff",
-    "coop": "#75dfed"
+    "void": "#050608",
+    "ground": "#0a0c10",
+    "slab": "rgba(11, 13, 19, 0.92)",
+    "slabDeep": "rgba(7, 9, 14, 0.96)",
+    "raised": "#161a24",
+    "raisedHover": "#1e2331",
+    "mintActive": "rgba(10, 22, 22, 0.96)",
+    "line": "rgba(255, 255, 255, 0.085)",
+    "lineStrong": "rgba(255, 255, 255, 0.2)",
+    "ink": "#f3f6fb",
+    "silver": "#c5cfdf",
+    "secondary": "#a8b3c4",
+    "muted": "#8692a6",
+    "mint": "#1ee5a8",
+    "violet": "#9074ff",
+    "violetBright": "#b8a5ff",
+    "vermilion": "#ff5349",
+    "vermilionBright": "#ff857d"
   },
   "typography": {
-    "display": { "fontFamily": "Arial, sans-serif", "fontWeight": 700 },
-    "command": { "fontFamily": "monospace", "fontSize": "14px" }
+    "display": {
+      "fontFamily": "'Bricolage Grotesque', system-ui, -apple-system, sans-serif",
+      "fontWeights": [600, 700],
+      "letterSpacing": "-0.03em",
+      "selfHosted": [
+        "/hyperai/fonts/Bricolage_Grotesque_SemiBold.ttf",
+        "/hyperai/fonts/Bricolage_Grotesque_Bold.ttf"
+      ]
+    },
+    "sans": {
+      "fontFamily": "'Figtree', system-ui, -apple-system, sans-serif",
+      "fontWeights": [400, 500, 600],
+      "measure": "54ch",
+      "selfHosted": [
+        "/hyperai/fonts/Figtree-Regular.ttf",
+        "/hyperai/fonts/Figtree-Medium.ttf",
+        "/hyperai/fonts/Figtree-SemiBold.ttf"
+      ]
+    },
+    "mono": {
+      "fontFamily": "'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace",
+      "fontWeights": [400, 500],
+      "fontVariantNumeric": "tabular-nums",
+      "selfHosted": [
+        "/hyperai/fonts/IBM_Plex_Mono.ttf",
+        "/hyperai/fonts/IBM_Plex_Mono_Medium.ttf"
+      ]
+    }
+  },
+  "motion": {
+    "gate": "html.has-motion",
+    "pauseToggle": "#motion-toggle (visible text label toggle without aria-pressed)",
+    "easings": {
+      "outExpo": "cubic-bezier(0.16, 1, 0.3, 1)",
+      "swiss": "cubic-bezier(0.22, 1, 0.36, 1)",
+      "exit": "cubic-bezier(0.4, 0, 1, 1)"
+    },
+    "mechanisms": [
+      "Fixed WebGL2 6-octave rotated FBM domain-warped dark silk shader with analytic normals and Canvas2D fallback",
+      "High-DPI 60fps Canvas2D optical compressor funnel synchronized with native <details> WAAPI disclosure",
+      "Scatter-gather SVG Bézier DAG with glowing photon packets, inactive-node staging (opacity 0.32), and sweeping Merge Gate laser",
+      "Cross-document EN <-> ES @view-transition under prefers-reduced-motion: no-preference",
+      "Static-first safe [data-reveal] IntersectionObserver + passive scroll sweep"
+    ]
   },
   "components": {
-    "hero": "Single animated trefoil on a dark background",
-    "installer": "Dark command field with clipboard button and live status"
+    "header": "Minimal sticky architectural rail with HyperAI mark, 4 anchors, EN/ES switch, GitHub native popover, and Pause motion toggle",
+    "heroInstall": "12-col 7/5 asymmetric spread with Bricolage Grotesque headline and Matte Dual-Install Console (2px mint & violet top role rules, <wbr> URL wrapping, 1-click copy)",
+    "compact": "12-col 5/7 asymmetric spread pairing single local benchmark ledger (-74.98%) with fused Optical Compressor Funnel + native <details> Agent Terminal",
+    "coop": "Full-width scatter-gather worktree pipeline chamber with 3 clickable CLI phase tabs (validate, dispatch, ready)",
+    "together": "12-col 5/7 ledger with vermilion-topped AC-002 review packet and copyable hypercomp recovery command"
   }
 }

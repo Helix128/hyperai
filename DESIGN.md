@@ -1,16 +1,53 @@
 ---
 name: HyperAI
 colors:
-  ground: "#09090c"
-  ink: "#f6f5fc"
-  secondary: "#b8b6c5"
-  compact: "#b59aff"
-  coop: "#75dfed"
+  void: "#050608"
+  ground: "#0a0c10"
+  slab: "rgba(11, 13, 19, 0.92)"
+  slabDeep: "rgba(7, 9, 14, 0.96)"
+  raised: "#161a24"
+  raisedHover: "#1e2331"
+  mintActive: "rgba(10, 22, 22, 0.96)"
+  line: "rgba(255, 255, 255, 0.085)"
+  lineStrong: "rgba(255, 255, 255, 0.2)"
+  ink: "#f3f6fb"
+  silver: "#c5cfdf"
+  secondary: "#a8b3c4"
+  muted: "#8692a6"
+  mint: "#1ee5a8"
+  violet: "#9074ff"
+  violetBright: "#b8a5ff"
+  vermilion: "#ff5349"
+  vermilionBright: "#ff857d"
+typography:
+  display: "'Bricolage Grotesque', system-ui, -apple-system, sans-serif"
+  sans: "'Figtree', system-ui, -apple-system, sans-serif"
+  mono: "'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace"
 ---
 # HyperAI
 
-Dark throughout. Use Arial with tight tracking for the headline and system monospace for CLI commands and the eyebrow. The geometric H shares its slant with the projected trefoil.
+100% dark-mode architectural landing page blending **Linear × Swiss** structural discipline with **Editorial Fusion** matte obsidian slabs (`#050608` void → `#0a0c10` ground → `rgba(11, 13, 19, 0.92)` slabs → `#161a24` raised controls) over a fixed WebGL2 domain-warped dark silk backdrop. Chromatic polarity assigns **Mint (`#1ee5a8`)** to Hypercompact, **Violet (`#9074ff`)** to Hypercoop, and **Vermilion (`#ff5349`)** to QA failure states via crisp `2px` solid top role rules and sharp `3px` architectural corners.
 
-Keep the install action beside the example link. Place the two tools side by side above 760px, each with a distinct icon, readable summary, selectable command and repository link. Preserve the secondary text contrast and visible cyan focus ring.
+## Typography & Mark
 
-The SVG projects rings along a trefoil. A single wave of light follows the curve during its initial turn. Reduced motion shows the resting frame immediately. Native disclosure keeps the example usable without scripting.
+- **Self-hosted local typefaces** (zero external network fetches, served from `/hyperai/fonts/`):
+  - **Display**: `Bricolage Grotesque` (`600`, `700`, `-0.03em` tracking; `Bold` preloaded with `crossorigin`).
+  - **Body / UI**: `Figtree` (`400`, `500`, `600`; `Regular` preloaded with `crossorigin`).
+  - **Code / Metrics**: `IBM Plex Mono` (`400`, `500`, `font-variant-numeric: tabular-nums` on every byte count, metric, and line number).
+  - `barlow-condensed-700.woff2` and `OFL.txt` remain preserved in `public/fonts/`.
+- **Editorial Discipline**: Zero kickers or eyebrows above headings, zero gradient text, inline right-edge `[01]` / `[02]` / `[03]` section indices, and 12-column Swiss guide lines (`rgba(255,255,255,0.028)`) with `+` registration marks at band seams.
+- **Brand Mark**: `Mark.astro` and `public/favicon.svg` share identical `36×36` slanted-H geometry uniting `--mint` (`#1ee5a8`) and `--violet` (`#9074ff`).
+- **Browser Surfaces**: Custom `::selection`, thin styled scrollbars, `2px` `--mint` `:focus-visible` ring, native `popover` GitHub switcher (`#repos`), and `@view-transition { navigation: auto; }` for EN ↔ ES transitions.
+
+## Section Cadence
+
+1. **Header (`.site-header`)**: Minimal sticky architectural rail (`62px` desktop / `58px` mobile) with `HyperAI` mark, 4 DOM-ordered anchors (`Install`, `Hypercompact`, `Hypercoop`, `Together`), `EN / ES` switcher, `GitHub` native `popover`, and visible `Pause motion` / `Resume motion` toggle (without `aria-pressed` per WCAG 2.2.2).
+2. **Band 1 · Hero + Instant Install (`#hero`, `#install`)**: 12-column asymmetric `7 / 5` spread pairing monumental `Bricolage Grotesque` headline, concise 2-sentence factual lede, and single jump link with the **Matte Dual-Install Console** featuring both verbatim `curl` installers (`<wbr>` slash wrapping, 1-click copy with live `<output>`).
+3. **Band 2 · Hypercompact (`#compact`, `[01]`)**: 12-column asymmetric `5 / 7` spread pairing plain factual copy and the single authoritative local benchmark ledger (`−74.98%`, `221,953 B → 55,534 B`, `25.02%` retention bar, `27 / 27`, `4`, `5 / 0`, honest scope) with the unified optical compressor funnel (High-DPI 60fps Canvas2D) fused directly above the live native `<details>` agent terminal (`hypercomp show 0123456789ab --lines 2:249`).
+4. **Band 3 · Hypercoop (`#coop`, `[02]`)**: Full-width architectural scatter-gather chamber connecting `Prompt` → parallel `T001` & `T002` worktrees → `T003 Middleware` → `Merge Gate` (with sweeping emerald verification laser) → `main`, with glowing SVG Bézier beams, traveling photon packets, real staging (`opacity: 0.32` on inactive nodes), and 3 clickable CLI phase tabs (`validate`, `dispatch`, `ready`).
+5. **Band 4 · Together (`#together`, `[03]`) & Footer**: 12-column `5 / 7` ledger pairing `Standalone by default. Stronger together.` with the vermilion-topped `AC-002` review packet (copyable `hypercomp show 4f1c09a2be77 --lines 88:96`, line 92 excerpt, `QA · Fail: expected 429, got 200`), followed by the GPL-3.0 architectural footer.
+
+## Motion & Accessibility
+
+- **Static-First Safety**: All content renders at `opacity: 1; transform: none` without JavaScript or under `prefers-reduced-motion: reduce`; native `<details>` recall works without JS.
+- **Single-Clock Motion Control**: One master `requestAnimationFrame` clock drives the WebGL2 silk shader (with Canvas2D fallback), Canvas2D optical compressor funnel, and SVG DAG packets; clicking `Pause motion` or enabling `prefers-reduced-motion: reduce` halts all ambient and autonomous motion cleanly while keeping manual controls responsive.

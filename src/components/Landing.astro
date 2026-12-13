@@ -3,108 +3,549 @@ import { INSTALL, REPO, strings, type Lang } from '../i18n';
 import Mark from './Mark.astro';
 import Details from './Details.astro';
 
-interface Props { lang: Lang }
+interface Props {
+  lang: Lang;
+}
+
 const { lang } = Astro.props;
 const t = strings[lang];
 const base = import.meta.env.BASE_URL;
-const tools = [
-  { key: 'hypercompact', name: 'Hypercompact', description: t.hero.compact, id: 'compact' },
-  { key: 'hypercoop', name: 'Hypercoop', description: t.hero.coop, id: 'coop' },
-] as const;
 
-// Project circular cross sections perpendicular to a trefoil's tangent, back to front.
-const {sin,cos,PI,atan2,hypot} = Math;
-function point(t: number){
- const x=sin(t)+2*sin(2*t), y=cos(t)-2*cos(2*t), z=-sin(3*t);
- return [x*.94+y*.34, (-x*.34+y*.94)*.72+z*.46,z];
+function splitAtSlashes(cmd: string): string[] {
+  const parts = cmd.split('/');
+  return parts.map((part, idx) => (idx < parts.length - 1 ? `${part}/` : part));
 }
-const rings=Array.from({length:360},(_,i)=>{
- const t=i*PI/180;
- const [x,y,z]=point(t), [a,b,c]=point(t+.001);
- const angle=atan2(b-y,a-x)*180/PI;
- const radius=70+10*cos(3*t);
- return {i,z,x:x*83,y:y*83,angle,radius,rx:radius*Math.abs(c-z)/hypot(a-x,b-y,c-z)};
-}).sort((a,b)=>a.z-b.z);
+
+const modules = [
+  {
+    key: 'hypercompact' as const,
+    name: 'Hypercompact',
+    role: t.hero.compactRole,
+    accent: 'mint' as const,
+    codeId: 'cmd-hypercompact',
+    segments: splitAtSlashes(INSTALL.hypercompact),
+  },
+  {
+    key: 'hypercoop' as const,
+    name: 'Hypercoop',
+    role: t.hero.coopRole,
+    accent: 'violet' as const,
+    codeId: 'cmd-hypercoop',
+    segments: splitAtSlashes(INSTALL.hypercoop),
+  },
+];
 ---
-<a class="skip" href="#top">{lang === 'es' ? 'Saltar al contenido' : 'Skip to content'}</a>
-<header>
-  <div class="wrap bar">
-    <a class="brand" href={lang === 'es' ? base+'es/' : base}><Mark/>HyperAI</a>
-    <nav aria-label={t.nav.label}>
-      <a href="#tools">{t.hero.tools}</a>
-      <a href="#together">{t.nav.together}</a>
-      <a href="#install">{t.nav.install}</a>
-    </nav>
-    <div class="languages" aria-label={t.nav.lang} role="group">
-      {(['en','es'] as const).map(l => <a lang={l} hreflang={l} aria-current={lang===l?'page':undefined} href={l==='en'?base:base+'es/'}>{l.toUpperCase()}</a>)}
-    </div>
-    <button class="github" popovertarget="repos" aria-label="GitHub">
-      <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .6a11.7 11.7 0 0 0-3.7 22.8c.6.1.8-.3.8-.6v-2.2c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.7-1.3-1.7-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.8-1.6-2.6-.3-5.4-1.3-5.4-5.9 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.4 11.4 0 0 1 6 0C17.4 4.8 18.4 5 18.4 5c.6 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.4 5.9.5.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A11.7 11.7 0 0 0 12 .6"/></svg>
-      <span>GitHub ⌄</span>
-    </button>
-    <div id="repos" popover>
-      {tools.map(({name,key}) => <a href={REPO[key]}>{name} ↗</a>)}
-    </div>
+
+<canvas id="silk-backdrop" aria-hidden="true"></canvas>
+
+<div class="swiss-guides" aria-hidden="true">
+  <div class="swiss-guides-inner">
+    <span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span>
   </div>
-</header>
-<main class="wrap" id="top">
-  <section class="hero">
-    <div class="intro">
-      <div class="kicker">{t.hero.kicker}</div>
-      <h1>{t.hero.title} <span>{t.hero.accent}</span></h1>
-      <p>{t.hero.lede}</p>
-      <div class="actions">
-        <a class="primary" href="#install"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m2 4 6 6-6 6m8 0h8"/></svg>{t.nav.install}</a>
-        <a href="#compact">{t.hero.workflow} <span aria-hidden="true">↓</span></a>
+</div>
+
+<div class="page-shell">
+  <a class="skip-link" href="#main">{t.skip}</a>
+  <output id="live-status" class="sr-only" aria-live="polite"></output>
+
+  <header class="site-header">
+    <div class="wrap header-bar">
+      <a class="brand" href={lang === 'es' ? `${base}es/` : base}>
+        <Mark />
+        <span class="brand-name" translate="no">HyperAI</span>
+      </a>
+
+      <nav class="site-nav" aria-label={t.nav.label}>
+        <a href="#install">{t.nav.install}</a>
+        <a href="#compact">{t.nav.compact}</a>
+        <a href="#coop">{t.nav.coop}</a>
+        <a href="#together">{t.nav.together}</a>
+      </nav>
+
+      <div class="header-controls">
+        <div class="lang-switch" aria-label={t.nav.lang} role="group">
+          {
+            (['en', 'es'] as const).map((l) => (
+              <a
+                lang={l}
+                hreflang={l}
+                aria-current={lang === l ? 'page' : undefined}
+                href={l === 'en' ? base : `${base}es/`}
+              >
+                {l.toUpperCase()}
+              </a>
+            ))
+          }
+        </div>
+
+        <button
+          type="button"
+          class="header-btn github-trigger"
+          popovertarget="repos"
+          aria-label={t.nav.github}
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 .6a11.7 11.7 0 0 0-3.7 22.8c.6.1.8-.3.8-.6v-2.2c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.7-1.3-1.7-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.8-1.6-2.6-.3-5.4-1.3-5.4-5.9 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.4 11.4 0 0 1 6 0C17.4 4.8 18.4 5 18.4 5c.6 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.4 5.9.5.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A11.7 11.7 0 0 0 12 .6" />
+          </svg>
+          <span class="github-label">{t.nav.github}</span>
+          <svg class="github-chevron" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 6l4 4 4-4" />
+          </svg>
+        </button>
+
+        <button
+          type="button"
+          id="motion-toggle"
+          class="header-btn motion-btn"
+          data-label-pause={t.nav.pauseMotion}
+          data-label-resume={t.nav.resumeMotion}
+          data-label-pause-short={t.nav.pauseMotionShort}
+          data-label-resume-short={t.nav.resumeMotionShort}
+          data-live-paused={t.nav.motionPausedLive}
+          data-live-resumed={t.nav.motionResumedLive}
+        >
+          <span class="motion-dot" aria-hidden="true"></span>
+          <span class="motion-label-full">{t.nav.pauseMotion}</span>
+          <span class="motion-label-short">{t.nav.pauseMotionShort}</span>
+        </button>
+      </div>
+
+      <div id="repos" popover role="region" aria-label={t.nav.reposLabel}>
+        {
+          modules.map(({ key, name }) => (
+            <a href={REPO[key]} target="_blank" rel="noopener noreferrer">
+              <span translate="no">{name}</span>
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 11L11 5M6 5h5v5" />
+              </svg>
+            </a>
+          ))
+        }
       </div>
     </div>
-    <div class="art" aria-hidden="true">
-      <svg viewBox="-315 -264 680 560" fill="#100833" fill-opacity=".18" stroke-width="1.4">
-        {rings.map(r=><ellipse transform={`translate(${r.x.toFixed(1)} ${r.y.toFixed(1)}) rotate(${r.angle.toFixed(1)})`} rx={r.rx.toFixed(1)} ry={r.radius.toFixed(1)} stroke={`hsl(${Math.round(255+r.x/12)} 100% ${Math.round(67+r.z*16)}%)`} style={`animation-delay:${r.i*10}ms`} />)}
-      </svg>
-    </div>
-  </section>
-  <div id="install"><section id="tools" aria-label={t.hero.tools}>
-    {tools.map(({key,name,description,id})=>
-      <article>
-        <h2><a href={'#'+id}>
-          <svg width="34" height="34" viewBox="0 0 32 32" stroke="currentColor" fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
-            {id==='compact'? <path d="m2 10 14-7 14 7-14 7zM2 16l14 7 14-7M2 22l14 7 14-7"/> : <><circle cx="7" cy="16" r="4"/><circle cx="25" cy="7" r="4"/><circle cx="25" cy="25" r="4"/><path d="M11 16c6 0 4-9 10-9m-10 9c6 0 4 9 10 9"/></>}
-          </svg>{name}<span aria-hidden="true">↘</span>
-        </a></h2>
-        <p>{description}</p>
-        <div class="command">
-          <code tabindex="0" id={key}>{INSTALL[key]}</code>
-          <button hidden data-copy={key} aria-label={t.copy.copy+' '+name} title={t.copy.copy}>
-            <svg width="19" height="19" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.7" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h1"/></svg>
-          </button>
-          <output></output>
+  </header>
+
+  <main id="main">
+    <section id="hero" class="hero">
+      <div class="wrap">
+        <div class="grid-12 hero-grid">
+          <div class="hero-left">
+            <h1 class="hero-beat hero-beat-1">
+              <span class="hero-line-1">{t.hero.titleLine1}</span>
+              <span class="hero-line-2">{t.hero.titleLine2}</span>
+            </h1>
+            <p class="hero-lede hero-beat hero-beat-2">{t.hero.lede}</p>
+            <a class="hero-jump hero-beat hero-beat-3" href="#compact">
+              <span>{t.hero.jumpLink}</span>
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M8 3v10M4 9l4 4 4-4" />
+              </svg>
+            </a>
+          </div>
+
+          <div id="install" class="hero-right hero-beat hero-beat-3">
+            <div class="slab deploy-console">
+              <div class="console-bar">
+                <span class="console-title">{t.hero.consoleTitle}</span>
+                <span class="console-dots" aria-hidden="true">
+                  <span class="dot-mint"></span>
+                  <span class="dot-violet"></span>
+                </span>
+              </div>
+
+              {
+                modules.map(({ key, name, role, accent, codeId, segments }) => (
+                  <div class={`deploy-module deploy-${accent}`}>
+                    <div class="module-head">
+                      <div class="module-title-group">
+                        <a class="module-name" href={accent === 'mint' ? '#compact' : '#coop'} translate="no">
+                          {name}
+                        </a>
+                        <span class="module-role" translate="no">{role}</span>
+                      </div>
+                      <a
+                        class="module-repo"
+                        href={REPO[key]}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`${name} GitHub`}
+                      >
+                        <span>GitHub</span>
+                        <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="M5 11L11 5M6 5h5v5" />
+                        </svg>
+                      </a>
+                    </div>
+
+                    <div class="cmd-well">
+                      <span class={`cmd-prompt cmd-prompt-${accent}`} aria-hidden="true">$</span>
+                      <code id={codeId} class="cmd-code" tabindex="0" translate="no">
+                        {segments.map((seg, idx) => (
+                          <>
+                            {seg}
+                            {idx < segments.length - 1 && <wbr />}
+                          </>
+                        ))}
+                      </code>
+                      <button
+                        type="button"
+                        class={`copy-btn copy-btn-${accent}`}
+                        data-copy={codeId}
+                        data-cmd={INSTALL[key]}
+                        data-label-copy={t.copy.copy}
+                        data-label-copied={t.copy.copied}
+                        data-label-failed={t.copy.failed}
+                        aria-label={`${t.copy.copy} ${name}`}
+                      >
+                        <span class="copy-text">{t.copy.copy}</span>
+                      </button>
+                      <output class="copy-status" aria-live="polite"></output>
+                    </div>
+                  </div>
+                ))
+              }
+
+              <div class="console-foot">
+                <p>{t.hero.consoleNote}</p>
+              </div>
+            </div>
+          </div>
         </div>
-        <div class="platform">Linux <a href={REPO[key]}>GitHub ↗</a></div>
-      </article>
-    )}
-  </section>
-  <div class="note"><strong>{t.hero.slip}</strong> {t.hero.slipNote}</div></div>
-  <Details lang={lang}/>
-</main>
-<footer class="wrap">{t.footer} · {t.close.license}</footer>
-<script is:inline define:vars={{labels:t.copy}}>
-  for (const button of document.querySelectorAll('[data-copy]')) {
-    button.hidden = false;
-    const code = document.getElementById(button.dataset.copy);
-    const status = button.nextElementSibling;
-    let timer;
-    button.onclick = async () => {
-      clearTimeout(timer);
-      try {
-        await navigator.clipboard.writeText(code.textContent);
-        status.textContent = labels.copied;
-      } catch {
-        code.focus();
-        getSelection().selectAllChildren(code);
-        status.textContent = labels.failed;
-      }
-      timer = setTimeout(() => status.textContent = '', 2200);
-    };
-  }
+      </div>
+    </section>
+
+    <Details lang={lang} />
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-bar">
+      <p class="footer-credit">{t.footer.credit}</p>
+      <div class="footer-links">
+        <a href="#install">{t.footer.install}</a>
+        <a href={REPO.hypercompact} target="_blank" rel="noopener noreferrer">
+          <span>{t.footer.compactRepo}</span>
+          <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 11L11 5M6 5h5v5" />
+          </svg>
+        </a>
+        <a href={REPO.hypercoop} target="_blank" rel="noopener noreferrer">
+          <span>{t.footer.coopRepo}</span>
+          <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 11L11 5M6 5h5v5" />
+          </svg>
+        </a>
+      </div>
+    </div>
+  </footer>
+</div>
+
+<script>
+  import '../scripts/choreography';
 </script>
+
+<style>
+  .hero {
+    min-height: min(calc(100vh - var(--header-height)), 860px);
+    display: flex;
+    align-items: center;
+    padding-block: clamp(48px, 6.5vh, 88px) clamp(56px, 7vh, 96px);
+  }
+
+  .hero-grid {
+    align-items: center;
+    row-gap: 36px;
+  }
+
+  .hero-left {
+    grid-column: 1 / span 7;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: clamp(20px, 2.6vh, 30px);
+  }
+
+  .hero-line-1,
+  .hero-line-2 {
+    display: block;
+  }
+
+  .hero-line-2 {
+    color: var(--ink-silver);
+  }
+
+  .hero-lede {
+    font-size: clamp(1.02rem, 1.25vw, 1.16rem);
+    line-height: 1.6;
+    color: var(--ink-secondary);
+    max-width: 50ch;
+  }
+
+  .hero-jump {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding-block: 4px;
+    border-bottom: 1px solid var(--line-mid);
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    color: var(--ink-secondary);
+    transition: color var(--dur-state) var(--ease-swiss), border-color var(--dur-state) var(--ease-swiss);
+  }
+
+  .hero-jump:hover {
+    color: var(--mint);
+    border-color: var(--mint);
+  }
+
+  .hero-right {
+    grid-column: 8 / span 5;
+    min-width: 0;
+    scroll-margin-top: calc(var(--header-height) + 24px);
+  }
+
+  /* Matte Dual-Install Console */
+  .deploy-console {
+    overflow: hidden;
+    border-color: var(--line-mid);
+  }
+
+  .console-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 11px 16px;
+    background: var(--bg-slab-deep);
+    border-bottom: 1px solid var(--line);
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+  }
+
+  .console-dots {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .dot-mint,
+  .dot-violet {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+  }
+
+  .dot-mint {
+    background: var(--mint);
+  }
+
+  .dot-violet {
+    background: var(--violet);
+  }
+
+  .deploy-module {
+    padding: 16px;
+    border-top: 2px solid transparent;
+    background: var(--bg-slab);
+  }
+
+  .deploy-mint {
+    border-top-color: var(--mint);
+  }
+
+  .deploy-violet {
+    border-top-color: var(--violet);
+  }
+
+  .module-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+
+  .module-title-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 10px;
+    min-width: 0;
+  }
+
+  .module-name {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 1.05rem;
+    letter-spacing: -0.02em;
+    color: var(--ink-primary);
+    transition: color var(--dur-state) var(--ease-swiss);
+  }
+
+  .deploy-mint .module-name:hover {
+    color: var(--mint);
+  }
+
+  .deploy-violet .module-name:hover {
+    color: var(--violet-bright);
+  }
+
+  .module-role {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--ink-muted);
+  }
+
+  .module-repo {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    color: var(--ink-muted);
+    transition: color var(--dur-state) var(--ease-swiss);
+  }
+
+  .module-repo:hover {
+    color: var(--ink-primary);
+  }
+
+  .cmd-well {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 8px 10px;
+    padding: 10px 10px 10px 12px;
+    background: var(--bg-slab-deep);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    transition: border-color var(--dur-state) var(--ease-swiss), background-color var(--dur-state) var(--ease-swiss);
+  }
+
+  .cmd-well[data-flash='mint'] {
+    border-color: var(--mint);
+    background: rgba(30, 229, 168, 0.07);
+  }
+
+  .cmd-well[data-flash='violet'] {
+    border-color: var(--violet);
+    background: rgba(144, 116, 255, 0.08);
+  }
+
+  .cmd-prompt {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    line-height: 1.55;
+    user-select: none;
+  }
+
+  .cmd-prompt-mint {
+    color: var(--mint);
+  }
+
+  .cmd-prompt-violet {
+    color: var(--violet-bright);
+  }
+
+  .cmd-code {
+    display: block;
+    min-width: 0;
+    font-size: 0.72rem;
+    line-height: 1.55;
+    color: var(--ink-primary);
+    white-space: normal;
+    overflow-wrap: break-word;
+    word-break: normal;
+  }
+
+  .copy-btn {
+    align-self: center;
+    height: 28px;
+    padding-inline: 10px;
+    border-radius: var(--radius);
+    border: 1px solid var(--line-mid);
+    background: var(--bg-raised);
+    box-shadow: var(--specular);
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: var(--ink-primary);
+    white-space: nowrap;
+    transition:
+      background-color var(--dur-state) var(--ease-swiss),
+      border-color var(--dur-state) var(--ease-swiss),
+      color var(--dur-state) var(--ease-swiss),
+      transform var(--dur-detent) var(--ease-out-expo);
+  }
+
+  .copy-btn:hover {
+    background: var(--bg-raised-hover);
+    border-color: var(--line-strong);
+  }
+
+  .copy-btn-mint[data-copied='true'] {
+    border-color: var(--mint);
+    background: var(--mint-dim);
+    color: var(--mint);
+  }
+
+  .copy-btn-violet[data-copied='true'] {
+    border-color: var(--violet);
+    background: var(--violet-dim);
+    color: var(--violet-bright);
+  }
+
+  .copy-status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+
+  .console-foot {
+    padding: 11px 16px;
+    background: var(--bg-slab-deep);
+    border-top: 1px solid var(--line);
+  }
+
+  .console-foot p {
+    max-width: none;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    line-height: 1.5;
+    color: var(--ink-muted);
+  }
+
+  @media (max-width: 1020px) {
+    .hero {
+      min-height: auto;
+      padding-block: 44px 56px;
+    }
+
+    .hero-left,
+    .hero-right {
+      grid-column: 1 / -1;
+    }
+  }
+
+  @media (max-width: 480px) {
+    .cmd-well {
+      grid-template-columns: auto minmax(0, 1fr);
+    }
+
+    .copy-btn {
+      grid-column: 1 / -1;
+      justify-self: end;
+      margin-top: 4px;
+    }
+  }
+</style>
