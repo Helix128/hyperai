@@ -195,6 +195,19 @@ p {
 .nav {
   margin-left: auto;
 }
+.gh {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--display);
+  font-size: 19px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.gh a {
+  border: 2px solid var(--paper-ink);
+  padding: 0 7px;
+}
 .langs {
   gap: 0;
   border: 2px solid var(--paper-ink);
@@ -212,18 +225,18 @@ p {
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
   gap: 32px clamp(24px, 4vw, 56px);
-  padding: clamp(28px, 4vw, 48px) var(--gutter) clamp(40px, 5vw, 64px);
+  padding: clamp(24px, 3vw, 36px) var(--gutter) clamp(40px, 5vw, 64px);
   background: radial-gradient(ellipse 60% 70% at 68% 45%, #1d1f23 0%, var(--ground) 70%);
   border-bottom: 1px solid var(--edge);
 }
 .reader-copy {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 16px;
   min-width: 0;
 }
 h1 {
-  font-size: clamp(44px, 5.4vw, 76px);
+  font-size: clamp(42px, 5vw, 70px);
   line-height: 0.95;
   text-transform: uppercase;
   letter-spacing: 0.005em;

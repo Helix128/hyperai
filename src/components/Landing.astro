@@ -82,6 +82,10 @@ const slips = [
       <a href="#together">{t.nav.together}</a>
       <a href="#install">{t.nav.install}</a>
     </nav>
+    <p class="gh">GitHub
+      <a href={REPO.hypercompact} aria-label={`Hypercompact ${lang === "es" ? "en" : "on"} GitHub`}>HC</a>
+      <a href={REPO.hypercoop} aria-label={`Hypercoop ${lang === "es" ? "en" : "on"} GitHub`}>HO</a>
+    </p>
     <nav class="langs" aria-label={t.nav.lang}>
       <a href={home.en} hreflang="en" lang="en" aria-current={lang === 'en' ? 'page' : undefined}>EN</a>
       <a href={home.es} hreflang="es" lang="es" aria-current={lang === 'es' ? 'page' : undefined}>ES</a>
