@@ -650,7 +650,7 @@ h1 {
 .measure {
   display: grid;
   gap: 8px;
-  overflow: clip;
+  overflow-x: clip;
 }
 .bar {
   display: flex;
