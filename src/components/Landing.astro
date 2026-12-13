@@ -265,7 +265,7 @@ tests/test_calc.py::test_regular_249 PASSED
         <p class="small">{t.coop.files}: <code>docs/PRD.md</code> · <code>docs/ARCHITECTURE.md</code> · <code>docs/TASKS.md</code></p>
       </div>
 
-      <figure class="graph">
+      <figure class="graph" aria-label={t.coop.graphLabel}>
         <div class="graph-scroll">{graphs.map((g) => (<svg class={`graph-svg graph-svg--${g.key}`} viewBox={`0 0 ${g.mainX + 60} ${gy(4) + 8}`} role="img" aria-label={t.coop.graphLabel}>
           <defs>
             <clipPath id={`half-${lang}-${g.key}`}><rect x="0" y={gy(1)} width="100%" height="30" /></clipPath>
