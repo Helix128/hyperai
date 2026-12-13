@@ -248,16 +248,16 @@ The page is a stack of full-bleed sections divided by `edge` hairlines. The site
 
 Inside the reader and every card, content runs on a 5:7 two-column grid (`minmax(0, 5fr) minmax(0, 7fr)`) with a column gap of clamp(24px, 4vw, 56px): words and install slips on the narrow left, evidence (fiche, film pair, task graph, packet) on the wide right. Card bodies take clamp(36px, 5vw, 64px) of vertical padding; the close takes clamp(48px, 7vw, 96px).
 
-The reader stacks the fiche SVG and the projection panel in one grid cell; the projection sits at the lower right, overlapping the fiche below the lens, joined to frame C3 by a dashed leader.
+The reader stacks the fiche window and the projection panel in one grid cell; the projection sits at the lower right, overlapping the fiche below the lens, joined to frame C3 by a dashed leader. The fiche window is the reader glass: film lit from behind (a radial lift from `#26292e` at the lens through `film` to `#161719` at the rim), a 1px `edge` hairline with a lit top edge (`#4b4f56`), and a 6px radius. Light only; no shadow lifts it.
 
 Small gaps step 4, 8, 10, 12, 14, 16px. Slips stack at 10px, card text at 16px.
 
-Responsive behavior: at 1100px the reader collapses to one column and the header drops its section links (the GitHub group moves right). At 860px card bodies and the benchmark collapse to one column and the close slips stack. At 700px the GitHub group hides (both repos stay linked from the close). At 560px the before/after pair stacks, the projection drops out of the overlap and follows the fiche, and strip IDs hide.
+Responsive behavior: at 1100px the reader collapses to one column and the header drops its section links (the GitHub group moves right). At 860px card bodies and the benchmark collapse to one column and the close slips stack. At 700px the GitHub group hides (both repos stay linked from the close). At 560px the before/after pair stacks, the projection drops out of the overlap and follows the fiche, and strip IDs hide. Phones read a window of the fiche (columns A–G, rows 1–5, around C3) at legible scale instead of the whole sheet as texture, and the task graph switches to its narrow A–G layout so MAIN stays in view with no sideways scroll.
 
 ### Named Rules
 **The 5:7 Rule.** Words left at 5fr, evidence right at 7fr. Do not invert it or center a single column above a demo.
 
-**The Address Rule.** Any grid of filed material labels its edges: lettered columns (A, B, C...) along the top, numbered rows down the left, in 11px Barlow `ink-quiet`. Items on the grid carry their address (C3, T001).
+**The Address Rule.** Any grid of filed material labels its edges: lettered columns (A, B, C...) along the top, numbered rows down the left, in 11px Barlow `ink-quiet`. Items on the grid carry their address (C3, T001). Every illustrative panel caption opens with a boxed address (`C3`, `C3 · HC`, `HO · T001–T003`, `G4`), and section headings without a tool strip ID carry one too (`G4` on Together, `N7` on the close, the last frame of the sheet): 1px `currentColor` box, 2px radius, Barlow tracked 0.08em, decorative to assistive technology.
 
 ## Elevation & Depth
 

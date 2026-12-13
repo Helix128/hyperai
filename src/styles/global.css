@@ -227,7 +227,6 @@ p {
   grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
   gap: 32px clamp(24px, 4vw, 56px);
   padding: clamp(24px, 3vw, 36px) var(--gutter) clamp(40px, 5vw, 64px);
-  background: radial-gradient(ellipse 60% 70% at 68% 45%, #1d1f23 0%, var(--ground) 70%);
   border-bottom: 1px solid var(--edge);
 }
 .reader-copy {
@@ -285,7 +284,6 @@ h1 {
   font-size: 13px;
   letter-spacing: 0;
   text-transform: none;
-  opacity: 0.82;
 }
 .slip--mint .slip-name {
   background: var(--mint);
@@ -349,6 +347,16 @@ h1 {
   grid-template-areas: 'stack';
   align-items: start;
   min-width: 0;
+}
+/* Backlit reader glass: film lit from behind, brightest where the lens reads,
+   with a lit top edge. Light only; no shadow lifts it. The projection overlaps it. */
+.fiche-window {
+  min-width: 0;
+  padding: clamp(10px, 1.4vw, 18px);
+  background: radial-gradient(ellipse 70% 60% at 30% 42%, #26292e 0%, var(--film) 55%, #161719 100%);
+  border: 1px solid var(--edge);
+  border-top-color: #4b4f56;
+  border-radius: 6px;
 }
 .reader-glass > * {
   grid-area: stack;
@@ -445,6 +453,34 @@ h1 {
   padding: 0 7px;
   border-radius: 3px;
   white-space: nowrap;
+}
+.addr {
+  display: inline-block;
+  margin-right: 8px;
+  padding: 0 5px;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  font-family: var(--display);
+  font-size: 0.6em;
+  line-height: 1.35;
+  letter-spacing: 0.08em;
+  vertical-align: 0.25em;
+}
+figcaption .addr {
+  font-size: 13px;
+  vertical-align: 1px;
+}
+.graph-cap {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--display);
+  text-transform: uppercase;
+  color: var(--ink-quiet);
+}
+.graph .graph-svg--narrow {
+  display: none;
 }
 .tag--block {
   justify-self: start;
@@ -806,11 +842,8 @@ h1 {
 #coop .card-body > .card-text:last-child {
   grid-column: 1;
 }
-.graph-scroll {
-  overflow-x: auto;
-}
 .graph-scroll svg {
-  min-width: 460px;
+  min-width: 0;
 }
 
 .card-body--split {
@@ -937,6 +970,23 @@ h1 {
 }
 
 @media (max-width: 560px) {
+  /* Phones read a window of the fiche (A–G, 1–5) around C3 at legible scale,
+     and the narrow task graph (A–G) with MAIN in view. */
+  .fiche-window {
+    overflow: hidden;
+    box-sizing: content-box;
+    aspect-ratio: 358 / 322;
+  }
+  .fiche-window .fiche {
+    width: calc(100% * 694 / 358);
+    max-width: none;
+  }
+  .graph .graph-svg--wide {
+    display: none;
+  }
+  .graph .graph-svg--narrow {
+    display: block;
+  }
   .pair {
     grid-template-columns: 1fr;
   }
