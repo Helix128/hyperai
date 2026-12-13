@@ -50,7 +50,7 @@ const oct = (cx: number, cy: number, r: number) =>
   }).join(' ');
 const GC = 48; // graph cell
 const gx = (col: number) => 30 + col * GC;
-const gy = (row: number) => 30 + row * GC;
+const gy = (row: number) => 30 + row * 60; // taller row pitch keeps state labels clear of the row above
 const nodes = [
   { id: 'T001', name: t.coop.tasks.t1, state: 'claimed', label: t.coop.legend.claimed, x: gx(1), y: gy(1) },
   { id: 'T002', name: t.coop.tasks.t2, state: 'done', label: t.coop.legend.done, x: gx(1), y: gy(3) },
