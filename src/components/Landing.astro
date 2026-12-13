@@ -51,12 +51,19 @@ const oct = (cx: number, cy: number, r: number) =>
 const GC = 48; // graph cell
 const gx = (col: number) => 30 + col * GC;
 const gy = (row: number) => 30 + row * 60; // taller row pitch keeps state labels clear of the row above
-const nodes = [
-  { id: 'T001', name: t.coop.tasks.t1, state: 'claimed', label: t.coop.legend.claimed, x: gx(1), y: gy(1) },
-  { id: 'T002', name: t.coop.tasks.t2, state: 'done', label: t.coop.legend.done, x: gx(1), y: gy(3) },
-  { id: 'T003', name: t.coop.tasks.t3, state: 'blocked', label: t.coop.legend.blocked, x: gx(5), y: gy(1) },
-];
-const mainX = gx(9);
+// Two layouts on the same grid: wide (A–J) and narrow (A–G) so phones never scroll sideways.
+const graphs = [
+  { key: 'wide', cols: 10, t3: 5 },
+  { key: 'narrow', cols: 7, t3: 3 },
+].map((g) => ({
+  ...g,
+  mainX: gx(g.cols - 1),
+  nodes: [
+    { id: 'T001', name: t.coop.tasks.t1, state: 'claimed', label: t.coop.legend.claimed, x: gx(1), y: gy(1) },
+    { id: 'T002', name: t.coop.tasks.t2, state: 'done', label: t.coop.legend.done, x: gx(1), y: gy(3) },
+    { id: 'T003', name: t.coop.tasks.t3, state: 'blocked', label: t.coop.legend.blocked, x: gx(g.t3), y: gy(1) },
+  ],
+}));
 
 const slips = [
   { key: 'hypercompact', name: 'Hypercompact', tone: 'mint', cmd: INSTALL.hypercompact, repo: REPO.hypercompact },
@@ -112,6 +119,7 @@ const slips = [
     </div>
 
     <div class="reader-glass">
+      <div class="fiche-window">
       <svg class="fiche" viewBox={`0 0 ${ficheW} ${ficheH}`} role="img" aria-label={t.hero.gridLabel}>
         <defs>
           <linearGradient id={`scan-light-${lang}`} x2="1">
@@ -146,6 +154,7 @@ const slips = [
         <path class="leader" d={`M${lensX + 27} ${lensY + 27}L${lensX + 150} ${lensY + 150}`} />
         <rect class="scan" fill={`url(#scan-light-${lang})`} x={M - 70} y="0" width="70" height={ficheH} style={`--scan-to:${ficheW + 70}px`} />
       </svg>
+      </div>
 
       <figure class="projection">
         <figcaption>
@@ -203,7 +212,7 @@ const slips = [
 
       <div class="pair">
         <figure class="film">
-          <figcaption><span>{t.compact.before}</span><span class="count">251 {t.compact.lines}</span></figcaption>
+          <figcaption><span><span class="addr" aria-hidden="true">C3</span>{t.compact.before}</span><span class="count">251 {t.compact.lines}</span></figcaption>
           <pre><code>tests/test_calc.py::test_regular_000 PASSED
 tests/test_calc.py::test_regular_001 PASSED
 tests/test_calc.py::test_regular_002 PASSED
@@ -213,7 +222,7 @@ tests/test_calc.py::test_regular_249 PASSED
 <span class="amber">FAILED tests/test_calc.py::test_vip_discount_exact</span></code></pre>
         </figure>
         <figure class="film film--after">
-          <figcaption><span>{t.compact.after}</span><span class="count">4 {t.compact.lines}</span></figcaption>
+          <figcaption><span><span class="addr" aria-hidden="true">C3 · HC</span>{t.compact.after}</span><span class="count">4 {t.compact.lines}</span></figcaption>
           <pre><code>tests/test_calc.py::test_regular_000 PASSED
 <span class="mint">[hypercompact: omitted 248 passing test lines
  (original lines 2-249); recover:
@@ -256,37 +265,37 @@ tests/test_calc.py::test_regular_249 PASSED
         <p class="small">{t.coop.files}: <code>docs/PRD.md</code> · <code>docs/ARCHITECTURE.md</code> · <code>docs/TASKS.md</code></p>
       </div>
 
-      <figure class="graph">
-        <div class="graph-scroll" tabindex="0" role="group" aria-label={t.coop.graphLabel}><svg viewBox={`0 0 ${mainX + 60} ${gy(4) + 8}`} role="img" aria-label={t.coop.graphLabel}>
+      <figure class="graph" aria-label={t.coop.graphLabel}>
+        <div class="graph-scroll">{graphs.map((g) => (<svg class={`graph-svg graph-svg--${g.key}`} viewBox={`0 0 ${g.mainX + 60} ${gy(4) + 8}`} role="img" aria-label={t.coop.graphLabel}>
           <defs>
-            <clipPath id={`half-${lang}`}><rect x="0" y={gy(1)} width="100%" height="30" /></clipPath>
+            <clipPath id={`half-${lang}-${g.key}`}><rect x="0" y={gy(1)} width="100%" height="30" /></clipPath>
           </defs>
-          {Array.from({ length: 10 }, (_, i) => (
+          {Array.from({ length: g.cols }, (_, i) => (
             <text class="coord" x={gx(i)} y="12" text-anchor="middle">{COLS[i]}</text>
           ))}
           {[1, 2, 3].map((r) => (
             <text class="coord" x="8" y={gy(r) + 4} text-anchor="middle">{r}</text>
           ))}
-          {[1, 2, 3].flatMap((r) => Array.from({ length: 9 }, (_, i) => (
+          {[1, 2, 3].flatMap((r) => Array.from({ length: g.cols - 1 }, (_, i) => (
             <circle class="tick" cx={gx(i)} cy={gy(r)} r="1.2" />
           )))}
-          <path pathLength="1" class="edge" d={`M${gx(1) + 20} ${gy(1)}H${gx(5) - 20}`} />
-          <path pathLength="1" class="edge" d={`M${gx(5) + 20} ${gy(1)}H${mainX - 20}Q${mainX} ${gy(1)} ${mainX} ${gy(1) + 20}`} />
-          <path class="edge edge--done" d={`M${gx(1) + 20} ${gy(3)}H${mainX - 20}Q${mainX} ${gy(3)} ${mainX} ${gy(3) - 20}`} />
-          <path class="main" d={`M${mainX} ${gy(0) + 6}V${gy(4) - 6}`} />
-          <text class="main-label" x={mainX + 10} y={gy(0) + 14}>main</text>
-          {nodes.map((n) => (
+          <path pathLength="1" class="edge" d={`M${gx(1) + 20} ${gy(1)}H${gx(g.t3) - 20}`} />
+          <path pathLength="1" class="edge" d={`M${gx(g.t3) + 20} ${gy(1)}H${g.mainX - 20}Q${g.mainX} ${gy(1)} ${g.mainX} ${gy(1) + 20}`} />
+          <path class="edge edge--done" d={`M${gx(1) + 20} ${gy(3)}H${g.mainX - 20}Q${g.mainX} ${gy(3)} ${g.mainX} ${gy(3) - 20}`} />
+          <path class="main" d={`M${g.mainX} ${gy(0) + 6}V${gy(4) - 6}`} />
+          <text class="main-label" x={g.mainX + 10} y={gy(0) + 14}>main</text>
+          {g.nodes.map((n) => (
             <g class={`node node--${n.state}`}>
               <polygon points={oct(n.x, n.y, 18)} />
-              {n.state === 'claimed' && <polygon class="half" points={oct(n.x, n.y, 18)} clip-path={`url(#half-${lang})`} />}
+              {n.state === 'claimed' && <polygon class="half" points={oct(n.x, n.y, 18)} clip-path={`url(#half-${lang}-${g.key})`} />}
               {n.state === 'done' && <path class="check" d={`M${n.x - 7} ${n.y}l5 5 9-10`} />}
               <text class="node-id" x={n.x} y={n.y + 36} text-anchor="middle">{n.id}</text>
               <text class="node-name" x={n.x} y={n.y + 50} text-anchor="middle">{n.name}</text>
               <text class="node-state" x={n.x} y={n.y - 26} text-anchor="middle">{n.label}</text>
             </g>
           ))}
-        </svg></div>
-        <figcaption class="tag tag--block">{t.hero.illustrative}</figcaption>
+        </svg>))}</div>
+        <figcaption class="graph-cap"><span class="addr" aria-hidden="true">HO · T001–T003</span><span class="tag">{t.hero.illustrative}</span></figcaption>
       </figure>
 
       <div class="card-text">
@@ -310,7 +319,7 @@ hypercoop ready</code></pre>
   <section id="together" class="fiche-card" aria-labelledby="together-title">
     <div class="strip strip--paper">
       <div class="strip-in">
-        <h2 id="together-title">{t.together.title}</h2>
+        <h2 id="together-title"><span class="addr" aria-hidden="true">G4</span>{t.together.title}</h2>
         <span class="strip-sub">{t.together.strip}</span>
         <span class="strip-id">HC × HO</span>
       </div>
@@ -318,7 +327,7 @@ hypercoop ready</code></pre>
     <div class="card-body card-body--split">
       <p class="together-text">{t.together.body}</p>
       <figure class="packet">
-        <figcaption><span>{t.together.packet} · T001 {t.coop.tasks.t1}</span><span class="tag">{t.hero.illustrative}</span></figcaption>
+        <figcaption><span><span class="addr" aria-hidden="true">G4</span>{t.together.packet} · T001 {t.coop.tasks.t1}</span><span class="tag">{t.hero.illustrative}</span></figcaption>
         <dl>
           <dt>AC-002</dt>
           <dd>{t.together.criterion}</dd>
@@ -332,7 +341,7 @@ hypercoop ready</code></pre>
   </section>
 
   <section id="install" class="close" aria-labelledby="close-title">
-    <h2 id="close-title">{t.close.title}</h2>
+    <h2 id="close-title"><span class="addr" aria-hidden="true">N7</span>{t.close.title}</h2>
     <div class="close-slips">
       {slips.map((s) => (
         <div class={`slip slip--${s.tone}`}>
