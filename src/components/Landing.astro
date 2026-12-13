@@ -1,5 +1,6 @@
 ---
 import { INSTALL, REPO, strings, type Lang } from '../i18n';
+import Mark from './Mark.astro';
 
 interface Props {
   lang: Lang;
@@ -29,7 +30,7 @@ for (let r = 0; r < ROWS; r++) {
     }));
     const fold = rand() < 0.28 ? 1 + Math.floor(rand() * (n - 2)) : -1;
     const tool = rand() < 0.5 ? 'mint' : 'violet';
-    frames.push({ x, y, lines, fold, tool, id: `${COLS[c]}${r + 1}` });
+    frames.push({ x, y, lines, fold, tool, c, r, id: `${COLS[c]}${r + 1}` });
   }
 }
 const target = frames.find((f) => f.id === 'C3')!;
@@ -62,19 +63,16 @@ const slips = [
   { key: 'hypercoop', name: 'Hypercoop', tone: 'violet', cmd: INSTALL.hypercoop, repo: REPO.hypercoop },
 ] as const;
 ---
+<script is:inline>
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('motion');
+</script>
 <a class="skip" href="#top">{lang === 'es' ? 'Saltar al contenido' : 'Skip to content'}</a>
 
 <header class="strip strip--paper">
   <div class="strip-in">
     <a class="wordmark" href={home[lang]} aria-label="HyperAI">
-      <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
-        <rect width="32" height="32" rx="5" fill="#121315" />
-        <rect x="5" y="5" width="22" height="5" rx="1" fill="#e9e6df" />
-        <rect x="5" y="13" width="6" height="6" fill="#6fd8bd" /><rect x="13" y="13" width="6" height="6" fill="#6fd8bd" />
-        <rect x="21" y="13" width="6" height="6" fill="#ab85ed" /><rect x="5" y="21" width="6" height="6" fill="#ab85ed" />
-        <rect x="13" y="21" width="14" height="6" fill="#4a4d52" />
-      </svg>
-      <span>HyperAI</span>
+      <Mark size={30} />
+      <span aria-hidden="true">Hyper<span class="wordmark-ai">AI</span></span>
     </a>
     <nav class="nav" aria-label={t.nav.label}>
       <a href="#compact">{t.nav.compact}</a>
@@ -115,6 +113,13 @@ const slips = [
 
     <div class="reader-glass">
       <svg class="fiche" viewBox={`0 0 ${ficheW} ${ficheH}`} role="img" aria-label={t.hero.gridLabel}>
+        <defs>
+          <linearGradient id={`scan-light-${lang}`} x2="1">
+            <stop offset="0" stop-color="#6fd8bd" stop-opacity="0" />
+            <stop offset="0.85" stop-color="#6fd8bd" stop-opacity="0.35" />
+            <stop offset="1" stop-color="#e9e6df" stop-opacity="0.8" />
+          </linearGradient>
+        </defs>
         {COLS.map((c, i) => (
           <text class="coord" x={M + i * (FW + GAP) + FW / 2} y="13" text-anchor="middle">{c}</text>
         ))}
@@ -122,7 +127,7 @@ const slips = [
           <text class="coord" x="9" y={M + r * (FH + GAP) + FH / 2 + 4} text-anchor="middle">{r + 1}</text>
         ))}
         {frames.map((f) => (
-          <g class={f.id === 'C3' ? 'frame frame--target' : 'frame'}>
+          <g class={f.id === 'C3' ? 'frame frame--target is-lit' : 'frame'} data-c={f.c} data-r={f.r} style={`--col:${f.c};--row:${f.r}`}>
             <rect x={f.x} y={f.y} width={FW} height={FH} rx="1.5" />
             <rect class={`band band--${f.tool}`} x={f.x} y={f.y} width={FW} height="4" />
             {f.lines.map((l, i) =>
@@ -134,9 +139,12 @@ const slips = [
             )}
           </g>
         ))}
-        <circle class="lens" cx={lensX} cy={lensY} r="38" />
-        <path class="lens-tick" d={`M${lensX} ${lensY - 44}v8M${lensX} ${lensY + 36}v8M${lensX - 44} ${lensY}h8M${lensX + 36} ${lensY}h8`} />
+        <g class="lens-g" style={`--seek-x:${M + FW / 2 - lensX}px;--seek-y:${M + FH / 2 - lensY}px`}>
+          <circle class="lens" cx={lensX} cy={lensY} r="38" />
+          <path class="lens-tick" d={`M${lensX} ${lensY - 44}v8M${lensX} ${lensY + 36}v8M${lensX - 44} ${lensY}h8M${lensX + 36} ${lensY}h8`} />
+        </g>
         <path class="leader" d={`M${lensX + 27} ${lensY + 27}L${lensX + 150} ${lensY + 150}`} />
+        <rect class="scan" fill={`url(#scan-light-${lang})`} x={M - 70} y="0" width="70" height={ficheH} style={`--scan-to:${ficheW + 70}px`} />
       </svg>
 
       <figure class="projection">
@@ -256,8 +264,8 @@ tests/test_calc.py::test_regular_249 PASSED
           {Array.from({ length: 10 }, (_, i) => (
             <text class="coord" x={gx(i)} y="12" text-anchor="middle">{COLS[i]}</text>
           ))}
-          <path class="edge" d={`M${gx(1) + 20} ${gy(1)}H${gx(5) - 20}`} />
-          <path class="edge" d={`M${gx(5) + 20} ${gy(1)}H${mainX - 20}Q${mainX} ${gy(1)} ${mainX} ${gy(1) + 20}`} />
+          <path pathLength="1" class="edge" d={`M${gx(1) + 20} ${gy(1)}H${gx(5) - 20}`} />
+          <path pathLength="1" class="edge" d={`M${gx(5) + 20} ${gy(1)}H${mainX - 20}Q${mainX} ${gy(1)} ${mainX} ${gy(1) + 20}`} />
           <path class="edge edge--done" d={`M${gx(1) + 20} ${gy(4)}H${mainX - 20}Q${mainX} ${gy(4)} ${mainX} ${gy(4) - 20}`} />
           <path class="main" d={`M${mainX} ${gy(0) + 6}V${gy(5) - 6}`} />
           <text class="main-label" x={mainX + 10} y={gy(0) + 14}>main</text>
@@ -340,6 +348,33 @@ hypercoop ready</code></pre>
 </footer>
 
 <p class="sr-only" aria-live="polite" id="copy-status"></p>
+
+<script is:inline define:vars={{ step: [FW + GAP, FH + GAP], cols: COLS.length, rows: ROWS, m: M }}>
+  // Reader lens: snaps to the frame under the pointer, returns to C3 on leave.
+  const fiche = document.querySelector('.fiche');
+  const lens = fiche?.querySelector('.lens-g');
+  if (fiche && lens) {
+    let lit = fiche.querySelector('.frame.is-lit');
+    const home = lit;
+    const light = (frame, c, r) => {
+      lit?.classList.remove('is-lit');
+      lit = frame;
+      lit?.classList.add('is-lit');
+      lens.style.setProperty('--lx', `${(c - 2) * step[0]}px`);
+      lens.style.setProperty('--ly', `${(r - 2) * step[1]}px`);
+      fiche.classList.toggle('roaming', c !== 2 || r !== 2);
+    };
+    fiche.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(fiche.getScreenCTM().inverse());
+      const c = Math.max(0, Math.min(cols - 1, Math.floor((p.x - m) / step[0])));
+      const r = Math.max(0, Math.min(rows - 1, Math.floor((p.y - m) / step[1])));
+      const frame = fiche.querySelector(`.frame[data-c="${c}"][data-r="${r}"]`);
+      if (frame !== lit) light(frame, c, r);
+    });
+    fiche.addEventListener('pointerleave', () => light(home, 2, 2));
+  }
+</script>
 
 <script is:inline define:vars={{ labels: t.copy }}>
   const status = document.getElementById('copy-status');

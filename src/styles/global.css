@@ -650,6 +650,7 @@ h1 {
 .measure {
   display: grid;
   gap: 8px;
+  overflow-x: clip;
 }
 .bar {
   display: flex;
@@ -940,14 +941,350 @@ h1 {
   }
 }
 
+
+
+/* ---------- Motion layer ----------
+   Focal moment: the fiche is exposed column by column under the reader's
+   scan light, then the lens travels to frame C3 and the projection focuses.
+   Content is visible by default; `html.motion` (set only when the visitor
+   allows motion) opts into the load sequence. */
+
+/* Wordmark */
+.wordmark .hx-mark {
+  overflow: visible;
+}
+.wordmark-ai {
+  background: var(--paper-ink);
+  color: var(--paper);
+  padding: 0 5px;
+  margin-left: 1px;
+}
+.wordmark:hover .hx-fold {
+  stroke-dashoffset: -4.4;
+  transition: stroke-dashoffset 600ms var(--ease-out);
+}
+
+.motion .wordmark .hx-c,
+.motion .wordmark .hx-o {
+  animation: stem-rise 620ms var(--ease-out) both;
+}
+.motion .wordmark .hx-o {
+  animation-delay: 90ms;
+}
+.motion .wordmark .hx-bar {
+  animation: bar-file 560ms var(--ease-out) 260ms both;
+}
+@keyframes stem-rise {
+  from {
+    clip-path: inset(100% 0 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes bar-file {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+/* Fiche exposure: each frame develops as the scan light passes its column. */
+.motion .fiche .frame {
+  animation: expose 520ms var(--ease-out) both;
+  animation-delay: calc(120ms + var(--col) * 45ms + var(--row) * 12ms);
+}
+@keyframes expose {
+  from {
+    opacity: 0.08;
+  }
+  55% {
+    opacity: 1;
+    filter: brightness(1.6);
+  }
+}
+.scan {
+  opacity: 0;
+  pointer-events: none;
+}
+.motion .scan {
+  animation: scan 900ms cubic-bezier(0.45, 0, 0.2, 1) 80ms both;
+}
+@keyframes scan {
+  0% {
+    opacity: 0.9;
+    transform: translateX(0);
+  }
+  85% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(var(--scan-to));
+  }
+}
+
+/* Lens: travels from A1 to C3 on load, then follows the pointer frame by frame. */
+.lens-g {
+  transform: translate(var(--lx, 0px), var(--ly, 0px));
+  transition: transform 320ms var(--ease-out);
+}
+.motion .lens-g {
+  animation: lens-seek 900ms var(--ease-out) 700ms backwards;
+}
+@keyframes lens-seek {
+  from {
+    transform: translate(var(--seek-x), var(--seek-y));
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+}
+.frame.is-lit rect:first-child {
+  fill: var(--film-hi);
+  stroke: var(--ink-soft);
+}
+.frame.is-lit .ln {
+  fill: #6b6f76;
+}
+.frame--target.is-lit rect:first-child {
+  stroke: var(--mint);
+}
+.frame rect:first-child,
+.frame .ln {
+  transition: fill 200ms var(--ease-out), stroke 200ms var(--ease-out);
+}
+.fiche {
+  cursor: crosshair;
+}
+.leader {
+  transition: opacity 240ms var(--ease-out);
+}
+.fiche.roaming .leader {
+  opacity: 0;
+}
+
+/* Projection focuses after the lens lands. */
+.projection {
+  animation: none;
+}
+.motion .projection {
+  animation: focus-in 700ms var(--ease-out) 1250ms both;
+}
+.motion .reader-copy > * {
+  animation: rise-in 640ms var(--ease-out) both;
+}
+.motion .reader-copy > :nth-child(2) {
+  animation-delay: 90ms;
+}
+.motion .reader-copy > :nth-child(3) {
+  animation-delay: 180ms;
+}
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+    filter: blur(3px);
+  }
+}
+
+/* Recall: the omitted lines develop top to bottom inside the lens light. */
+.recall[open] .unfolded {
+  animation: develop 560ms var(--ease-out) both;
+}
+@keyframes develop {
+  from {
+    clip-path: inset(0 0 100% 0);
+    filter: blur(4px);
+    opacity: 0.4;
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+.recall summary {
+  position: relative;
+  overflow: hidden;
+  transition: background-color 200ms var(--ease-out);
+}
+.recall summary::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgb(111 216 189 / 0.22), transparent);
+  transform: translateX(-100%);
+  pointer-events: none;
+}
+.recall summary:hover::after,
+.recall summary:focus-visible::after {
+  transform: translateX(100%);
+  transition: transform 700ms var(--ease-out);
+}
+.recall-act {
+  transition: background-color 160ms var(--ease-out), transform 160ms var(--ease-out);
+}
+.recall summary:active .recall-act {
+  transform: scale(0.97);
+}
+
+/* Nav: underline files in from the left. */
+.nav a {
+  background: linear-gradient(currentColor, currentColor) 0 100% / 0 2px no-repeat;
+  transition: background-size 260ms var(--ease-out);
+}
+.nav a:hover,
+.nav a:focus-visible {
+  text-decoration: none;
+  background-size: 100% 2px;
+}
+
+/* Slips: the copy acknowledgement flashes the tool strip. */
+
+.slip:has(.copy[data-state='ok']) .slip-name {
+  animation: stamp 520ms var(--ease-out);
+}
+@keyframes stamp {
+  30% {
+    filter: brightness(1.35);
+  }
+}
+
+/* Scroll-linked: cards slide into the reader, compaction measures itself,
+   task edges draw toward main. Static where unsupported. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .fiche-card > .strip {
+      animation-name: card-in;
+      animation-duration: auto;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 80%;
+    }
+    @keyframes card-in {
+      from {
+        clip-path: inset(0 100% 0 0);
+        transform: translateX(-3%);
+      }
+      to {
+        clip-path: inset(0 0 0 0);
+        transform: none;
+      }
+    }
+    .bar--after::before {
+      animation-name: compact;
+      animation-duration: auto;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: view();
+      animation-range: entry 40% cover 45%;
+    }
+    @keyframes compact {
+      from {
+        transform: scaleX(3.997);
+      }
+      to {
+        transform: scaleX(1);
+      }
+    }
+    .bar--after > span,
+    .dim {
+      animation-name: settle;
+      animation-duration: auto;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: view();
+      animation-range: entry 60% cover 50%;
+    }
+    @keyframes settle {
+      from {
+        opacity: 0;
+      }
+    }
+    .graph .edge {
+      animation-name: draw;
+      animation-duration: auto;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: view();
+      animation-range: entry 20% cover 45%;
+    }
+    @keyframes draw {
+      from {
+        stroke-dashoffset: 1;
+      }
+      to {
+        stroke-dashoffset: 0;
+      }
+    }
+    .graph .node {
+      animation-name: settle;
+      animation-duration: auto;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: view();
+      animation-range: entry 10% cover 30%;
+    }
+    .close h2 {
+      animation-name: card-in;
+      animation-duration: auto;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 90%;
+    }
+  }
+}
+.graph .edge {
+  stroke-dasharray: 1;
+}
+.bar--after {
+  position: relative;
+  isolation: isolate;
+  background: transparent;
+}
+.bar--after::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--mint);
+  border-radius: 3px;
+  transform-origin: left center;
+}
+
+/* Reduced motion: no travel, scan, blur, or scroll choreography; state
+   changes still fade so cause and result stay legible. */
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
-  *,
-  *::before,
-  *::after {
-    animation: none !important;
-    transition: none !important;
+  .lens-g {
+    transition: none;
+  }
+  .recall[open] .unfolded {
+    animation: fade 150ms linear both;
+  }
+  .recall summary::after {
+    display: none;
+  }
+  .slip:has(.copy[data-state='ok']) .slip-name {
+    animation: none;
+  }
+  .wordmark:hover .hx-fold,
+  .nav a,
+  .leader {
+    transition: none;
+  }
+  .recall summary:active .recall-act {
+    transform: none;
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
   }
 }
