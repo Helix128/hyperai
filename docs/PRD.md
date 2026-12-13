@@ -6,6 +6,7 @@ Ship a static HyperAI landing page (Hypercompact + Hypercoop) for GitHub Pages a
 
 - Astro static site with EN (`/hyperai/`) and ES (`/hyperai/es/`) pages and a language switch.
 - Microfiche Archive visual world: neutral dark ground, mint and violet tool accents.
+- A redesigned HyperAI mark and an orchestrated motion layer.
 - Install slips with copy buttons, illustrative examples, the README benchmark with method.
 - GitHub Actions workflow for Pages deployment (file only).
 
@@ -37,4 +38,6 @@ Ship a static HyperAI landing page (Hypercompact + Hypercoop) for GitHub Pages a
 - AC-007: Barlow Condensed is self-hosted with its OFL license; no third-party requests at runtime.
 - AC-008: `.github/workflows/pages.yml` builds with pnpm and deploys via `actions/deploy-pages`.
 - AC-009: No direction-contract text appears in `dist/`.
+- AC-011: A distinct HyperAI mark (inline SVG, also the favicon) that reads at 16px and at header size, built from the fiche world and tying the mint and violet tools together.
+- AC-012: An orchestrated motion layer in the fiche world (load sequence, scroll-driven reveals, signature lens and recall motion, hover states) using CSS/SVG/WAAPI only; content is visible without motion, nothing animates under `prefers-reduced-motion`, and only transform/opacity/filter/clip-path animate.
 - AC-010: `DESIGN.md` and `.impeccable/design.json` document the built world (tokens, type, components); brand marks are inline SVG, so no shipping rasters need provenance.
