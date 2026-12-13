@@ -1,0 +1,15 @@
+{
+  "name": "hyperai-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check": "echo ok"
+  },
+  "dependencies": {
+    "astro": "^7.5.1"
+  },
+  "packageManager": "pnpm@12.6.0"
+}
