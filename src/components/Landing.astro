@@ -1,0 +1,367 @@
+---
+import { INSTALL, REPO, strings, type Lang } from '../i18n';
+
+interface Props {
+  lang: Lang;
+}
+const { lang } = Astro.props;
+const t = strings[lang];
+const base = import.meta.env.BASE_URL;
+const home = { en: base, es: `${base}es/` };
+
+// Fiche: 14 columns (A–N) by 7 rows of saved-output frames, drawn as geometry.
+const COLS = 'ABCDEFGHIJKLMN'.split('');
+const ROWS = 7;
+const FW = 40, FH = 52, GAP = 8, M = 22;
+const ficheW = M + COLS.length * (FW + GAP);
+const ficheH = M + ROWS * (FH + GAP);
+let seed = 7;
+const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+const frames = [];
+for (let r = 0; r < ROWS; r++) {
+  for (let c = 0; c < COLS.length; c++) {
+    const x = M + c * (FW + GAP);
+    const y = M + r * (FH + GAP);
+    const n = 5 + Math.floor(rand() * 4);
+    const lines = Array.from({ length: n }, (_, i) => ({
+      y: y + 10 + i * 5,
+      w: 8 + rand() * 24,
+    }));
+    const fold = rand() < 0.28 ? 1 + Math.floor(rand() * (n - 2)) : -1;
+    const tool = rand() < 0.5 ? 'mint' : 'violet';
+    frames.push({ x, y, lines, fold, tool, id: `${COLS[c]}${r + 1}` });
+  }
+}
+const target = frames.find((f) => f.id === 'C3')!;
+const lensX = target.x + FW / 2;
+const lensY = target.y + FH / 2;
+
+// Illustrative test run from the Hypercompact README: 250 passes, one failure.
+const pad = (n: number) => String(n).padStart(3, '0');
+const omitted = Array.from({ length: 248 }, (_, i) => `tests/test_calc.py::test_regular_${pad(i + 1)} PASSED`);
+const callNumber = 'hypercomp show 0123456789ab --lines 2:249';
+
+// Hypercoop octagon nodes.
+const oct = (cx: number, cy: number, r: number) =>
+  Array.from({ length: 8 }, (_, i) => {
+    const a = Math.PI / 8 + (i * Math.PI) / 4;
+    return `${(cx + r * Math.cos(a)).toFixed(1)},${(cy + r * Math.sin(a)).toFixed(1)}`;
+  }).join(' ');
+const GC = 48; // graph cell
+const gx = (col: number) => 30 + col * GC;
+const gy = (row: number) => 30 + row * GC;
+const nodes = [
+  { id: 'T001', name: t.coop.tasks.t1, state: 'claimed', label: t.coop.legend.claimed, x: gx(1), y: gy(1) },
+  { id: 'T002', name: t.coop.tasks.t2, state: 'done', label: t.coop.legend.done, x: gx(1), y: gy(4) },
+  { id: 'T003', name: t.coop.tasks.t3, state: 'blocked', label: t.coop.legend.blocked, x: gx(5), y: gy(1) },
+];
+const mainX = gx(9);
+
+const slips = [
+  { key: 'hypercompact', name: 'Hypercompact', tone: 'mint', cmd: INSTALL.hypercompact, repo: REPO.hypercompact },
+  { key: 'hypercoop', name: 'Hypercoop', tone: 'violet', cmd: INSTALL.hypercoop, repo: REPO.hypercoop },
+] as const;
+---
+<a class="skip" href="#top">{lang === 'es' ? 'Saltar al contenido' : 'Skip to content'}</a>
+
+<header class="strip strip--paper">
+  <div class="strip-in">
+    <a class="wordmark" href={home[lang]} aria-label="HyperAI">
+      <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
+        <rect width="32" height="32" rx="5" fill="#121315" />
+        <rect x="5" y="5" width="22" height="5" rx="1" fill="#e9e6df" />
+        <rect x="5" y="13" width="6" height="6" fill="#6fd8bd" /><rect x="13" y="13" width="6" height="6" fill="#6fd8bd" />
+        <rect x="21" y="13" width="6" height="6" fill="#ab85ed" /><rect x="5" y="21" width="6" height="6" fill="#ab85ed" />
+        <rect x="13" y="21" width="14" height="6" fill="#4a4d52" />
+      </svg>
+      <span>HyperAI</span>
+    </a>
+    <nav class="nav" aria-label={t.nav.label}>
+      <a href="#compact">{t.nav.compact}</a>
+      <a href="#coop">{t.nav.coop}</a>
+      <a href="#together">{t.nav.together}</a>
+      <a href="#install">{t.nav.install}</a>
+    </nav>
+    <nav class="langs" aria-label={t.nav.lang}>
+      <a href={home.en} hreflang="en" lang="en" aria-current={lang === 'en' ? 'page' : undefined}>EN</a>
+      <a href={home.es} hreflang="es" lang="es" aria-current={lang === 'es' ? 'page' : undefined}>ES</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <section class="reader" aria-labelledby="hero-title">
+    <div class="reader-copy">
+      <h1 id="hero-title">{t.hero.title}</h1>
+      <p class="lede">{t.hero.lede}</p>
+      <div class="slips" role="group" aria-label={t.hero.slip}>
+        <p class="slips-title">{t.hero.slip}</p>
+        {slips.map((s) => (
+          <div class={`slip slip--${s.tone}`}>
+            <span class="slip-name">{s.name}</span>
+            <div class="slip-row">
+              <code id={`hero-${s.key}`} tabindex="0">{s.cmd}</code>
+              <button class="copy" type="button" data-copy={`hero-${s.key}`} hidden>{t.copy.copy}</button>
+            </div>
+          </div>
+        ))}
+        <p class="slips-note">{t.hero.slipNote}</p>
+      </div>
+    </div>
+
+    <div class="reader-glass">
+      <svg class="fiche" viewBox={`0 0 ${ficheW} ${ficheH}`} role="img" aria-label={t.hero.gridLabel}>
+        {COLS.map((c, i) => (
+          <text class="coord" x={M + i * (FW + GAP) + FW / 2} y="13" text-anchor="middle">{c}</text>
+        ))}
+        {Array.from({ length: ROWS }, (_, r) => (
+          <text class="coord" x="9" y={M + r * (FH + GAP) + FH / 2 + 4} text-anchor="middle">{r + 1}</text>
+        ))}
+        {frames.map((f) => (
+          <g class={f.id === 'C3' ? 'frame frame--target' : 'frame'}>
+            <rect x={f.x} y={f.y} width={FW} height={FH} rx="1.5" />
+            <rect class={`band band--${f.tool}`} x={f.x} y={f.y} width={FW} height="4" />
+            {f.lines.map((l, i) =>
+              i === f.fold ? (
+                <rect class="fold" x={f.x + 4} y={l.y - 1} width={FW - 8} height="3" />
+              ) : (
+                <rect class="ln" x={f.x + 4} y={l.y} width={l.w} height="1.6" />
+              ),
+            )}
+          </g>
+        ))}
+        <circle class="lens" cx={lensX} cy={lensY} r="38" />
+        <path class="lens-tick" d={`M${lensX} ${lensY - 44}v8M${lensX} ${lensY + 36}v8M${lensX - 44} ${lensY}h8M${lensX + 36} ${lensY}h8`} />
+        <path class="leader" d={`M${lensX + 27} ${lensY + 27}L${lensX + 150} ${lensY + 150}`} />
+      </svg>
+
+      <figure class="projection">
+        <figcaption>
+          <span class="proj-frame">{t.hero.frame}</span>
+          <span class="tag">{t.hero.illustrative}</span>
+        </figcaption>
+        <div class="log" role="group" aria-label={t.hero.frame}>
+          <p class="log-ln"><span class="no">1</span>tests/test_calc.py::test_regular_000 PASSED</p>
+          <details class="recall">
+            <summary>
+              <span class="no">↳</span>
+              <span class="recall-body">
+                <span class="recall-meta">[hypercompact: {t.hero.folded}]</span>
+                <code class="call">{callNumber}</code>
+                <span class="recall-act" aria-hidden="true"><span class="when-closed">{t.hero.recall}</span><span class="when-open">{t.hero.refold}</span></span>
+              </span>
+            </summary>
+            <ol class="unfolded" start="2" tabindex="0" aria-label={t.hero.recall}>
+              {omitted.map((l) => <li>{l}</li>)}
+            </ol>
+          </details>
+          <p class="log-ln"><span class="no">250</span>tests/test_calc.py::test_regular_249 PASSED</p>
+          <p class="log-ln log-ln--fail"><span class="no">251</span>FAILED tests/test_calc.py::test_vip_discount_exact - AssertionError: expected 80 got 100</p>
+        </div>
+        <p class="proj-hint">{t.hero.recallHint}</p>
+      </figure>
+    </div>
+  </section>
+
+  <section id="compact" class="fiche-card" aria-labelledby="compact-title">
+    <div class="strip strip--mint">
+      <div class="strip-in">
+        <svg class="mark" viewBox="0 0 40 32" width="34" height="27" aria-hidden="true">
+          <path d="M3 3v26M15 3v26M3 16h12M37 6l-3-3H24l-3 3v20l3 3h10l3-3" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linejoin="round" />
+          <path d="M25 13h8M25 19h5" stroke="currentColor" stroke-width="3" />
+        </svg>
+        <h2 id="compact-title">{t.compact.title}</h2>
+        <span class="strip-sub">{t.compact.strip}</span>
+        <span class="strip-id">HC</span>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="card-text">
+        <p>{t.compact.body}</p>
+        <div class={`slip slip--mint`}>
+          <span class="slip-name">Hypercompact · {t.compact.platforms}</span>
+          <div class="slip-row">
+            <code id="hc-install" tabindex="0">{INSTALL.hypercompact}</code>
+            <button class="copy" type="button" data-copy="hc-install" hidden>{t.copy.copy}</button>
+          </div>
+        </div>
+        <p class="small">{t.compact.then} <code>hypercomp hooks status</code></p>
+        <p class="small">{t.compact.security} <a href={`${REPO.hypercompact}/blob/main/SECURITY.md`}>{t.compact.securityLink}</a></p>
+      </div>
+
+      <div class="pair">
+        <figure class="film">
+          <figcaption><span>{t.compact.before}</span><span class="count">251 {t.compact.lines}</span></figcaption>
+          <pre><code>tests/test_calc.py::test_regular_000 PASSED
+tests/test_calc.py::test_regular_001 PASSED
+tests/test_calc.py::test_regular_002 PASSED
+tests/test_calc.py::test_regular_003 PASSED
+<span class="faded">… 245 …</span>
+tests/test_calc.py::test_regular_249 PASSED
+<span class="amber">FAILED tests/test_calc.py::test_vip_discount_exact</span></code></pre>
+        </figure>
+        <figure class="film film--after">
+          <figcaption><span>{t.compact.after}</span><span class="count">4 {t.compact.lines}</span></figcaption>
+          <pre><code>tests/test_calc.py::test_regular_000 PASSED
+<span class="mint">[hypercompact: omitted 248 passing test lines
+ (original lines 2-249); recover:
+ hypercomp show 0123456789ab --lines 2:249]</span>
+tests/test_calc.py::test_regular_249 PASSED
+<span class="amber">FAILED tests/test_calc.py::test_vip_discount_exact</span></code></pre>
+        </figure>
+        <p class="tag tag--block">{t.hero.illustrative}</p>
+      </div>
+
+      <div class="bench">
+        <h3>{t.compact.benchTitle}</h3>
+        <p>{t.compact.benchBody}</p>
+        <div class="measure" role="img" aria-label={`${t.compact.benchBefore} 221,953 bytes, ${t.compact.benchAfter} 55,534 bytes, 74.98% ${t.compact.benchSmaller}`}>
+          <div class="bar bar--before"><span>{t.compact.benchBefore}</span><span class="num">221,953 B</span></div>
+          <div class="bar bar--after"><span>{t.compact.benchAfter}</span><span class="num">55,534 B</span></div>
+          <div class="dim"><span class="num">−74.98%</span></div>
+        </div>
+        <p class="small">{t.compact.benchScope} <a href={`${REPO.hypercompact}/blob/main/docs/benchmarks/results.md#local-native-hook-comparison`}>{t.compact.benchLink}</a></p>
+      </div>
+    </div>
+  </section>
+
+  <section id="coop" class="fiche-card" aria-labelledby="coop-title">
+    <div class="strip strip--violet">
+      <div class="strip-in">
+        <svg class="mark" viewBox="0 0 220 160" width="38" height="28" aria-hidden="true">
+          <path d="M49 79h52l30-47h24M101 79l30 47h24" fill="none" stroke="currentColor" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M12 66l13-13h27l13 13v27l-13 13H25L12 93zM155 19l13-13h27l13 13v27l-13 13h-27l-13-13zM155 113l13-13h27l13 13v27l-13 13h-27l-13-13z" fill="currentColor" />
+        </svg>
+        <h2 id="coop-title">{t.coop.title}</h2>
+        <span class="strip-sub">{t.coop.strip}</span>
+        <span class="strip-id">HO</span>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="card-text">
+        <p>{t.coop.body}</p>
+        <blockquote class="prompt"><p>{t.coop.prompt}</p></blockquote>
+        <p class="small">{t.coop.files}: <code>docs/PRD.md</code> · <code>docs/ARCHITECTURE.md</code> · <code>docs/TASKS.md</code></p>
+      </div>
+
+      <figure class="graph">
+        <div class="graph-scroll" tabindex="0" role="group" aria-label={t.coop.graphLabel}><svg viewBox={`0 0 ${mainX + 60} ${gy(5) + 8}`} role="img" aria-label={t.coop.graphLabel}>
+          <defs>
+            <clipPath id={`half-${lang}`}><rect x="0" y={gy(1)} width="100%" height="30" /></clipPath>
+          </defs>
+          {Array.from({ length: 10 }, (_, i) => (
+            <text class="coord" x={gx(i)} y="12" text-anchor="middle">{COLS[i]}</text>
+          ))}
+          <path class="edge" d={`M${gx(1) + 20} ${gy(1)}H${gx(5) - 20}`} />
+          <path class="edge" d={`M${gx(5) + 20} ${gy(1)}H${mainX - 20}Q${mainX} ${gy(1)} ${mainX} ${gy(1) + 20}`} />
+          <path class="edge edge--done" d={`M${gx(1) + 20} ${gy(4)}H${mainX - 20}Q${mainX} ${gy(4)} ${mainX} ${gy(4) - 20}`} />
+          <path class="main" d={`M${mainX} ${gy(0) + 6}V${gy(5) - 6}`} />
+          <text class="main-label" x={mainX + 10} y={gy(0) + 14}>main</text>
+          {nodes.map((n) => (
+            <g class={`node node--${n.state}`}>
+              <polygon points={oct(n.x, n.y, 18)} />
+              {n.state === 'claimed' && <polygon class="half" points={oct(n.x, n.y, 18)} clip-path={`url(#half-${lang})`} />}
+              {n.state === 'done' && <path class="check" d={`M${n.x - 7} ${n.y}l5 5 9-10`} />}
+              <text class="node-id" x={n.x} y={n.y + 36} text-anchor="middle">{n.id}</text>
+              <text class="node-name" x={n.x} y={n.y + 50} text-anchor="middle">{n.name}</text>
+              <text class="node-state" x={n.x} y={n.y - 26} text-anchor="middle">{n.label}</text>
+            </g>
+          ))}
+        </svg></div>
+        <figcaption class="tag tag--block">{t.hero.illustrative}</figcaption>
+      </figure>
+
+      <div class="card-text">
+        <p>{t.coop.commands}</p>
+        <pre class="cmds"><code>hypercoop validate
+hypercoop dispatch
+hypercoop ready</code></pre>
+        <p>{t.coop.review}</p>
+        <div class="slip slip--violet">
+          <span class="slip-name">Hypercoop · {t.coop.platforms}</span>
+          <div class="slip-row">
+            <code id="ho-install" tabindex="0">{INSTALL.hypercoop}</code>
+            <button class="copy" type="button" data-copy="ho-install" hidden>{t.copy.copy}</button>
+          </div>
+        </div>
+        <p class="small">{t.coop.doctor} <code>hypercoop doctor --target all</code></p>
+      </div>
+    </div>
+  </section>
+
+  <section id="together" class="fiche-card" aria-labelledby="together-title">
+    <div class="strip strip--paper">
+      <div class="strip-in">
+        <h2 id="together-title">{t.together.title}</h2>
+        <span class="strip-sub">{t.together.strip}</span>
+        <span class="strip-id">HC × HO</span>
+      </div>
+    </div>
+    <div class="card-body card-body--split">
+      <p class="together-text">{t.together.body}</p>
+      <figure class="packet">
+        <figcaption><span>{t.together.packet} · T001 {t.coop.tasks.t1}</span><span class="tag">{t.hero.illustrative}</span></figcaption>
+        <dl>
+          <dt>AC-002</dt>
+          <dd>{t.together.criterion}</dd>
+          <dt>{t.together.evidence}</dt>
+          <dd><code class="call">hypercomp show 4f1c09a2be77 --lines 88:96</code></dd>
+          <dt>QA</dt>
+          <dd class="amber">{t.together.verdict}</dd>
+        </dl>
+      </figure>
+    </div>
+  </section>
+
+  <section id="install" class="close" aria-labelledby="close-title">
+    <h2 id="close-title">{t.close.title}</h2>
+    <div class="close-slips">
+      {slips.map((s) => (
+        <div class={`slip slip--${s.tone}`}>
+          <span class="slip-name">{s.name}</span>
+          <div class="slip-row">
+            <code id={`close-${s.key}`} tabindex="0">{s.cmd}</code>
+            <button class="copy" type="button" data-copy={`close-${s.key}`} hidden>{t.copy.copy}</button>
+          </div>
+          <a class="repo" href={s.repo}>{t.close.source}: github.com/Helix128/{s.key}</a>
+        </div>
+      ))}
+    </div>
+    <p class="small">{t.close.license}</p>
+  </section>
+</main>
+
+<footer class="foot">
+  <p>{t.footer}</p>
+</footer>
+
+<p class="sr-only" aria-live="polite" id="copy-status"></p>
+
+<script is:inline define:vars={{ labels: t.copy }}>
+  const status = document.getElementById('copy-status');
+  for (const btn of document.querySelectorAll('button[data-copy]')) {
+    btn.hidden = false;
+    btn.addEventListener('click', async () => {
+      const code = document.getElementById(btn.dataset.copy);
+      let ok = false;
+      try {
+        await navigator.clipboard.writeText(code.textContent.trim());
+        ok = true;
+      } catch {
+        const range = document.createRange();
+        range.selectNodeContents(code);
+        const sel = getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+      }
+      btn.textContent = ok ? labels.copied : labels.failed;
+      btn.dataset.state = ok ? 'ok' : 'fail';
+      status.textContent = btn.textContent;
+      clearTimeout(btn._t);
+      btn._t = setTimeout(() => {
+        btn.textContent = labels.copy;
+        delete btn.dataset.state;
+      }, 2200);
+    });
+  }
+</script>
