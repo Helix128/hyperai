@@ -66,7 +66,8 @@ function selfTest() {
     `<link rel="stylesheet" href="https://fonts.googleapis.com/css">`,
     `a{background:url(https://cdn.example/x.png)}`,
     `@import "https://cdn.example/x.css";`,
-    ...CONTRACT_MARKERS.map((m) => `<p>${m} x</p>`),
+    // Fixed samples, independent of CONTRACT_MARKERS, so shrinking that list fails here.
+    ...['THESIS:', 'OWN-WORLD:', 'STORY:', 'FIRST VIEWPORT:', 'FORM:', 'FINISH:', 'seed:'].map((m) => `<p>${m} x</p>`),
   ];
   for (const sample of bad) assert.ok(scan(sample).length > 0, `self-test: missed ${sample}`);
   const good = [
