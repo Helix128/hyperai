@@ -31,7 +31,7 @@ Ship a static HyperAI landing page (Hypercompact + Hypercoop) for GitHub Pages a
 
 - AC-001: `pnpm build` produces `dist/index.html` (`lang="en"`) and `dist/es/index.html` (`lang="es"`) with reciprocal `hreflang` alternates and a visible EN/ES switch.
 - AC-002: In `dist/`, root-relative internal URLs start with `/hyperai/`, absolute same-site URLs start with `https://helix128.github.io/hyperai/`; external links (GitHub) are exempt.
-- AC-003: Both pages show both install commands verbatim as in `PRODUCT.md`, each with a copy button that falls back to selectable text. With JS disabled, both commands and the folded C3 frame with its call number render in the static HTML.
+- AC-003: Both pages show both install commands verbatim as in `PRODUCT.md`, each with a copy button that falls back to selectable text. With JS disabled, both commands and the folded example with its recovery command render in the static HTML.
 - AC-004: The benchmark shows 221,953 → 55,534 bytes (74.98% smaller), 27 fixtures, all recovered exactly, with its scope (bytes only, no model calls); examples are labeled illustrative; no other performance, savings, usage, or customer numbers (numbers inside illustrative examples and platform notes are allowed).
 - AC-005: At 1280×800 show navigation, headline, animated artwork and both tool entry points. Install commands are reachable directly. Keyboard and mouse can expand and collapse the omitted example lines.
 - AC-006: WCAG 2.2 AA basics: text contrast ≥ 4.5:1, visible focus, `prefers-reduced-motion` honored, no horizontal scroll at 320px. Verified in a headless browser at 320px and 1280px with emulated reduced motion and keyboard Tab.

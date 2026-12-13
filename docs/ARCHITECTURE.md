@@ -1,6 +1,6 @@
 ## Stack
 
-Astro (static output), pnpm, Node 22+. No UI framework, no CSS framework. One small inline script per page for copy and unfold.
+Astro (static output), pnpm, Node 22+. No UI framework, no CSS framework. Native details disclosure and client-side clipboard feedback.
 
 ## Directory Structure
 
