@@ -12,7 +12,7 @@ Astro (static output), pnpm, Node 22+. No UI framework, no CSS framework. One sm
 - `src/styles/global.css`: tokens and layout.
 - `src/pages/index.astro`, `src/pages/es/index.astro`: thin wrappers.
 - `public/fonts/barlow-condensed-700.woff2`, `public/fonts/OFL.txt`, `public/favicon.svg`. Brand marks (HC monogram, Hypercoop octagon branch) are inline SVG in components; no raster assets.
-- `scripts/check.mjs`: post-build assertions for AC-001..004, AC-007, AC-009 (added in T003; until then `pnpm check` is a no-op).
+- `scripts/check.mjs`: post-build assertions for AC-001..004, AC-007, AC-009, with a built-in self-test on bad samples (AC-014).
 - `.github/workflows/pages.yml`.
 
 ## Data Model
