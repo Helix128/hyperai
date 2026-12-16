@@ -695,18 +695,57 @@ body.is-paused .motion-dot {
     gap: 10px;
   }
 
-  /* Keep Docs reachable without a JS menu; in-page anchors are hidden. */
-  .site-nav a:not(:last-child) {
-    display: none;
+  /* Landing: brand and controls on row one, a scrolling section strip on row two,
+     so every section stays one tap away without a JS menu. */
+  :root:has(.page-shell) {
+    --header-height-mobile: 104px;
   }
 
-  .site-nav {
+  .page-shell .header-bar {
+    height: auto;
+    flex-wrap: wrap;
+    row-gap: 0;
+    padding-top: 8px;
+  }
+
+  .page-shell .site-nav {
+    order: 3;
+    flex: 1 0 100%;
+    margin: 0;
+    gap: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    border-top: 1px solid var(--line);
+    margin-inline: calc(var(--container-gutter) * -1);
+    padding-inline: var(--container-gutter);
+  }
+
+  .page-shell .site-nav a {
+    flex: none;
+    padding: 12px 8px;
+    white-space: nowrap;
+  }
+
+  .page-shell .site-nav a:first-child {
+    margin-left: -8px;
+  }
+
+  .page-shell .site-nav a::after {
+    bottom: 6px;
+  }
+
+  .docs-body .site-nav {
     margin-inline: 8px auto;
   }
 
   .header-controls {
     margin-left: auto;
     gap: 6px;
+  }
+
+  /* The shader keeps running behind a hidden canvas; drop the paint cost on phones. */
+  #silk-backdrop {
+    display: none;
   }
 
   #repos {
@@ -758,6 +797,15 @@ body.is-paused .motion-dot {
 
   .motion-btn {
     font-size: 0.7rem;
+  }
+}
+
+@media (pointer: coarse) {
+  .header-btn,
+  .lang-switch a,
+  .brand,
+  .footer-links a {
+    min-height: 44px;
   }
 }
 

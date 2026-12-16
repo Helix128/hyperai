@@ -528,8 +528,19 @@ const modules = [
   }
 
   @media (pointer: coarse) {
+    .hero-jump,
+    .module-name {
+      min-height: 44px;
+      align-items: center;
+    }
+
+    .module-name {
+      display: inline-flex;
+    }
+
     .copy-btn {
-      height: 32px;
+      height: 44px;
+      min-width: 44px;
     }
   }
 
@@ -543,18 +554,22 @@ const modules = [
       line-height: 1.5;
     }
 
+    /* One line per command, scrolled inside the box instead of ragged wrapping. */
     .cmd-code {
-      overflow-wrap: anywhere;
+      white-space: pre;
+      overflow-x: auto;
+      overflow-wrap: normal;
+      padding-bottom: 6px;
+      scrollbar-width: thin;
+      scrollbar-color: var(--scrollbar-thumb) transparent;
+    }
+
+    .cmd-code wbr {
+      display: none;
     }
 
     .cmd-well {
-      grid-template-columns: auto minmax(0, 1fr);
-    }
-
-    .copy-btn {
-      grid-column: 1 / -1;
-      justify-self: end;
-      margin-top: 4px;
+      align-items: center;
     }
   }
 </style>

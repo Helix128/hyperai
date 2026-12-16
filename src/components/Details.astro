@@ -1292,8 +1292,51 @@ const evidenceCmd = 'hypercomp show 4f1c09a2be77 --lines 88:96';
   }
 
   @media (max-width: 600px) {
+    /* Compact pipeline: one row per step (id, title and meta, state) instead of five cards. */
+    .dag-arena {
+      padding: 14px 12px;
+    }
+
+    .dag-grid,
+    .dag-col-stack {
+      gap: 6px;
+    }
+
     .dag-col-stack {
       grid-template-columns: minmax(0, 1fr);
+      padding-left: 12px;
+      border-left: 1px solid var(--violet-line);
+    }
+
+    .dag-node {
+      display: grid;
+      grid-template-columns: 3rem minmax(0, 1fr) auto;
+      align-items: center;
+      column-gap: 8px;
+      padding: 9px 10px;
+    }
+
+    .node-top {
+      display: contents;
+    }
+
+    .node-id {
+      grid-column: 1;
+      grid-row: 1 / span 2;
+    }
+
+    .node-state {
+      grid-column: 3;
+      grid-row: 1 / span 2;
+    }
+
+    .node-title,
+    .node-meta {
+      grid-column: 2;
+    }
+
+    .node-meta {
+      margin-top: 2px;
     }
 
     .packet-row {
@@ -1303,6 +1346,13 @@ const evidenceCmd = 'hypercomp show 4f1c09a2be77 --lines 88:96';
 
     .lens-stage {
       height: 196px;
+    }
+  }
+
+  @media (pointer: coarse) {
+    .phase-tab,
+    .copy-btn {
+      min-height: 44px;
     }
   }
 
