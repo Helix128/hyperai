@@ -501,6 +501,7 @@ const modules = [
       grid-column: 1 / -1;
     }
 
+
     /* Install console follows the lede; the jump link drops below it. */
     .hero-left {
       display: contents;
@@ -524,6 +525,13 @@ const modules = [
       order: 4;
       grid-column: 1 / -1;
       justify-self: start;
+    }
+  }
+
+  /* Global scroll-padding already clears the taller mobile header. */
+  @media (max-width: 820px) {
+    .hero-right {
+      scroll-margin-top: 0;
     }
   }
 

@@ -407,15 +407,6 @@ pre,
   gap: 16px;
 }
 
-.section-index {
-  font-family: var(--font-mono);
-  font-size: 0.8125rem;
-  font-weight: 500;
-  color: var(--ink-muted);
-  letter-spacing: 0.04em;
-  flex-shrink: 0;
-}
-
 .meta-note {
   font-size: 0.875rem;
   line-height: 1.55;
@@ -686,8 +677,13 @@ body.is-paused .motion-dot {
 }
 
 @media (max-width: 820px) {
+  /* scroll-padding covers the sticky header here; the per-element margins would double it. */
   :root {
     scroll-padding-top: calc(var(--header-height-mobile) + 14px);
+  }
+
+  .stratum {
+    scroll-margin-top: 0;
   }
 
   .header-bar {
@@ -698,7 +694,7 @@ body.is-paused .motion-dot {
   /* Landing: brand and controls on row one, a scrolling section strip on row two,
      so every section stays one tap away without a JS menu. */
   :root:has(.page-shell) {
-    --header-height-mobile: 104px;
+    --header-height-mobile: 87px;
   }
 
   .page-shell .header-bar {
@@ -743,7 +739,7 @@ body.is-paused .motion-dot {
     gap: 6px;
   }
 
-  /* The shader keeps running behind a hidden canvas; drop the paint cost on phones. */
+  /* The script also stops the shader at this width. */
   #silk-backdrop {
     display: none;
   }
@@ -806,6 +802,14 @@ body.is-paused .motion-dot {
   .brand,
   .footer-links a {
     min-height: 44px;
+  }
+
+  .header-btn,
+  .lang-switch a,
+  .site-nav a {
+    min-width: 44px;
+    justify-content: center;
+    text-align: center;
   }
 }
 

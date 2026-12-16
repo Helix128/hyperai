@@ -556,17 +556,6 @@ function createCompactInstrument(): (dt: number, elapsed: number) => void {
       ctx.stroke();
     }
 
-    // Ambient mint glow behind aperture
-    const glowRadius = 78 + fusionGlow * 54;
-    const lensGlow = ctx.createRadialGradient(lensX, centerY, 4, lensX, centerY, glowRadius);
-    lensGlow.addColorStop(0, `rgba(30, 229, 168, ${(0.14 + fusionGlow * 0.22).toFixed(3)})`);
-    lensGlow.addColorStop(0.58, `rgba(30, 229, 168, ${(0.035 + fusionGlow * 0.05).toFixed(3)})`);
-    lensGlow.addColorStop(1, 'rgba(30, 229, 168, 0)');
-    ctx.fillStyle = lensGlow;
-    ctx.beginPath();
-    ctx.arc(lensX, centerY, glowRadius, 0, Math.PI * 2);
-    ctx.fill();
-
     // Concentric optical aperture rings
     const irisScale = 1 - c * 0.24;
     [52, 34, 18].forEach((r, idx) => {
@@ -647,20 +636,13 @@ function createCompactInstrument(): (dt: number, elapsed: number) => void {
     ctx.lineTo(outX, centerY);
     ctx.stroke();
 
-    // Luminous photon pulse along beam when folded
+    // Pulse dot along the beam when folded
     if (c > 0.25) {
       const pulseU = (elapsed * 0.52) % 1;
       const px = lensX + (outX - lensX) * pulseU;
-      const pg = ctx.createRadialGradient(px, centerY, 0, px, centerY, 14);
-      pg.addColorStop(0, `rgba(30, 229, 168, ${(0.85 * c).toFixed(3)})`);
-      pg.addColorStop(1, 'rgba(30, 229, 168, 0)');
-      ctx.fillStyle = pg;
-      ctx.beginPath();
-      ctx.arc(px, centerY, 14, 0, Math.PI * 2);
-      ctx.fill();
       ctx.fillStyle = '#e6fff7';
       ctx.beginPath();
-      ctx.arc(px, centerY, 2.2, 0, Math.PI * 2);
+      ctx.arc(px, centerY, 2.6, 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -712,7 +694,6 @@ interface EdgeHandle {
   delay: number;
   glowPath: SVGPathElement;
   packet: SVGCircleElement;
-  halo: SVGCircleElement;
   length: number;
 }
 
@@ -836,7 +817,6 @@ function createCoopPipeline(): (dt: number, elapsed: number) => void {
       const isPast = cfg.pastEdges.includes(id);
       edge.glowPath.style.opacity = isAct ? '1' : isPast ? '0.35' : '0.08';
       edge.packet.style.opacity = isAct ? '1' : '0';
-      edge.halo.style.opacity = isAct ? '0.68' : '0';
     });
   };
 
@@ -860,9 +840,6 @@ function createCoopPipeline(): (dt: number, elapsed: number) => void {
     edges.clear();
 
     const ns = 'http://www.w3.org/2000/svg';
-    const defs = document.createElementNS(ns, 'defs');
-    defs.innerHTML = `<filter id="pkt-glow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="3.5" /></filter>`;
-    svg.appendChild(defs);
 
     for (const def of EDGE_DEFS) {
       const fromPin = arena.querySelector<HTMLElement>(`[data-pin="${def.from}"]`);
@@ -893,12 +870,6 @@ function createCoopPipeline(): (dt: number, elapsed: number) => void {
       glowPath.style.transition = 'opacity 320ms ease';
       svg.appendChild(glowPath);
 
-      const halo = document.createElementNS(ns, 'circle');
-      halo.setAttribute('r', '6.5');
-      halo.setAttribute('fill', def.color);
-      halo.setAttribute('filter', 'url(#pkt-glow)');
-      svg.appendChild(halo);
-
       const packet = document.createElementNS(ns, 'circle');
       packet.setAttribute('r', '2.8');
       packet.setAttribute('fill', '#ffffff');
@@ -908,7 +879,6 @@ function createCoopPipeline(): (dt: number, elapsed: number) => void {
         ...def,
         glowPath,
         packet,
-        halo,
         length: glowPath.getTotalLength(),
       });
     }
@@ -941,8 +911,6 @@ function createCoopPipeline(): (dt: number, elapsed: number) => void {
       const pt = edge.glowPath.getPointAtLength(eased * edge.length);
       edge.packet.setAttribute('cx', pt.x.toFixed(1));
       edge.packet.setAttribute('cy', pt.y.toFixed(1));
-      edge.halo.setAttribute('cx', pt.x.toFixed(1));
-      edge.halo.setAttribute('cy', pt.y.toFixed(1));
     });
   };
 }
@@ -959,9 +927,11 @@ const renderCoop = createCoopPipeline();
 
 let lastTs = performance.now();
 let simTime = 1.6;
+const narrowQuery = window.matchMedia('(max-width: 820px)');
+const silkRuns = () => !narrowQuery.matches && !reducedMotionQuery.matches;
 
 // Paint rich first frame immediately (even under reduced-motion or pause)
-renderSilk(simTime);
+if (silkRuns()) renderSilk(simTime);
 renderCompact(0.016, simTime);
 renderCoop(0, simTime);
 
@@ -971,7 +941,7 @@ function tick(now: number): void {
 
   if (!isPaused) {
     simTime += dt;
-    renderSilk(simTime);
+    if (silkRuns()) renderSilk(simTime);
   }
 
   renderCompact(isPaused ? 0 : dt, simTime);
