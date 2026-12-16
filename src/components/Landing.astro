@@ -273,8 +273,12 @@ const modules = [
     display: block;
   }
 
+  .hero-line-1 {
+    color: var(--mint);
+  }
+
   .hero-line-2 {
-    color: var(--ink-silver);
+    color: var(--violet-bright);
   }
 
   .hero-lede {
@@ -428,6 +432,23 @@ const modules = [
     border: 1px solid var(--line);
     border-radius: var(--radius);
     transition: border-color var(--dur-state) var(--ease-swiss), background-color var(--dur-state) var(--ease-swiss);
+  }
+
+  /* Whole-row flash on copy success (CSS-only, driven by existing data-flash) */
+  .deploy-module {
+    transition: background-color var(--dur-state) var(--ease-swiss);
+  }
+
+  .deploy-module:has([data-flash='mint']) {
+    background: color-mix(in srgb, var(--bg-slab) 90%, var(--mint));
+  }
+
+  .deploy-module:has([data-flash='violet']) {
+    background: color-mix(in srgb, var(--bg-slab) 90%, var(--violet));
+  }
+
+  .deploy-module:has([data-flash]) .cmd-prompt {
+    transform: translateX(2px);
   }
 
   .cmd-well[data-flash='mint'] {

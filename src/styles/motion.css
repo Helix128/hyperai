@@ -10,6 +10,10 @@ button:active,
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .cmd-prompt {
+    transition: transform var(--dur-state) var(--ease-out-expo);
+  }
+
   html.has-motion {
     scroll-behavior: smooth;
   }
