@@ -2,6 +2,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
+import { gzipSync } from 'node:zlib';
 
 const DIST = new URL('../dist/', import.meta.url).pathname;
 const BASE = '/hyperai/';
@@ -195,5 +196,27 @@ for (const f of text.filter((f) => !f.endsWith('OFL.txt'))) {
 }
 assert.ok(all.some((f) => f.endsWith('fonts/barlow-condensed-700.woff2')), 'self-hosted font');
 assert.ok(all.some((f) => f.endsWith('fonts/OFL.txt')), 'font license');
+
+// Performance budget (T020). Ceilings sit ~10% above the measured values at the time they were set:
+// landing HTML+CSS+JS gzip 21.5 KB -> 24 KB; all shipped woff2 faces 105.8 KB -> 116 KB.
+export const BUDGET = { landingTextGzip: 24_000, fontsTotal: 116_000 };
+const ttf = all.filter((f) => /\.ttf$/i.test(f));
+assert.deepEqual(ttf, [], `fonts must ship as woff2, found TTF: ${ttf.join(', ')}`);
+for (const rel of ['index.html', 'es/index.html']) {
+  const html = readFileSync(join(DIST, rel), 'utf8');
+  const fontHrefs = [...html.matchAll(/<link[^>]*rel="preload"[^>]*as="font"[^>]*>/g)].map((m) => m[0]);
+  assert.ok(fontHrefs.length > 0, `${rel}: font preload present`);
+  for (const tag of fontHrefs) assert.ok(/type="font\/woff2"/.test(tag) && /\bcrossorigin\b/.test(tag), `${rel}: preload must be woff2 + crossorigin: ${tag}`);
+}
+const fontFiles = all.filter((f) => /\/fonts\/.*\.woff2$/.test(f));
+assert.ok(fontFiles.length >= 8, `woff2 faces missing (found ${fontFiles.length})`);
+const fontBytes = fontFiles.reduce((n, f) => n + statSync(f).size, 0);
+assert.ok(fontBytes <= BUDGET.fontsTotal, `font budget: ${fontBytes} > ${BUDGET.fontsTotal} bytes`);
+for (const rel of ['index.html', 'es/index.html']) {
+  const html = readFileSync(join(DIST, rel), 'utf8');
+  const refs = [...html.matchAll(/(?:href|src)="\/hyperai\/(_astro\/[^"]+\.(?:css|js))"/g)].map((m) => m[1]);
+  const gz = [rel, ...refs].reduce((n, r) => n + gzipSync(readFileSync(join(DIST, r === rel ? rel : r)), { level: 9 }).length, 0);
+  assert.ok(gz <= BUDGET.landingTextGzip, `${rel}: HTML+CSS+JS gzip ${gz} > ${BUDGET.landingTextGzip} bytes`);
+}
 
 console.log(`check: ok (self-test passed, ${text.length} text files, ${docsKeys.length} docs pages)`);

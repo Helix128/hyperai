@@ -30,8 +30,8 @@
       ],
       "letterSpacing": "-0.03em",
       "selfHosted": [
-        "/hyperai/fonts/Bricolage_Grotesque_SemiBold.ttf",
-        "/hyperai/fonts/Bricolage_Grotesque_Bold.ttf"
+        "/hyperai/fonts/Bricolage_Grotesque_SemiBold.woff2",
+        "/hyperai/fonts/Bricolage_Grotesque_Bold.woff2"
       ]
     },
     "sans": {
@@ -43,9 +43,9 @@
       ],
       "measure": "54ch",
       "selfHosted": [
-        "/hyperai/fonts/Figtree-Regular.ttf",
-        "/hyperai/fonts/Figtree-Medium.ttf",
-        "/hyperai/fonts/Figtree-SemiBold.ttf"
+        "/hyperai/fonts/Figtree-Regular.woff2",
+        "/hyperai/fonts/Figtree-Medium.woff2",
+        "/hyperai/fonts/Figtree-SemiBold.woff2"
       ]
     },
     "mono": {
@@ -56,8 +56,8 @@
       ],
       "fontVariantNumeric": "tabular-nums",
       "selfHosted": [
-        "/hyperai/fonts/IBM_Plex_Mono.ttf",
-        "/hyperai/fonts/IBM_Plex_Mono_Medium.ttf"
+        "/hyperai/fonts/IBM_Plex_Mono.woff2",
+        "/hyperai/fonts/IBM_Plex_Mono_Medium.woff2"
       ]
     }
   },
@@ -84,5 +84,16 @@
     "coop": "Full-width scatter-gather worktree pipeline chamber with 3 clickable CLI phase tabs (validate, dispatch, ready)",
     "together": "12-col 5/7 ledger with vermilion-topped AC-002 review packet and copyable hypercomp recovery command",
     "docs": "Docs shell: header + 3-column grid (15rem product sidebar / 74ch prose / 13rem outline; 2 columns <1100px, 1 + Menu disclosure <820px); accent mint for Hypercompact, violet-bright for Hypercoop; 3px radius on sidebar links, inline code and copy button; Shiki github-dark code blocks on slab-deep with comment grey lifted to muted ink (6.2:1); JS-injected .code-copy buttons; every page twinned at /es/docs with lang and reciprocal hreflang"
+  },
+  "performanceBudget": {
+    "landingHtmlCssJsGzipBytesMax": 24000,
+    "fontsWoff2TotalBytesMax": 116000,
+    "ttfAllowed": false,
+    "fontFormat": "woff2 Latin+Latin-1 subset",
+    "measuredEnLandingBytes": {
+      "before": 289655,
+      "after": 107209
+    },
+    "enforcedBy": "scripts/check.mjs"
   }
 }

@@ -4,7 +4,7 @@
   font-weight: 600;
   font-style: normal;
   font-display: swap;
-  src: url('/hyperai/fonts/Bricolage_Grotesque_SemiBold.ttf') format('truetype');
+  src: url('/hyperai/fonts/Bricolage_Grotesque_SemiBold.woff2') format('woff2');
 }
 
 @font-face {
@@ -12,7 +12,7 @@
   font-weight: 700;
   font-style: normal;
   font-display: swap;
-  src: url('/hyperai/fonts/Bricolage_Grotesque_Bold.ttf') format('truetype');
+  src: url('/hyperai/fonts/Bricolage_Grotesque_Bold.woff2') format('woff2');
 }
 
 @font-face {
@@ -20,7 +20,7 @@
   font-weight: 400;
   font-style: normal;
   font-display: swap;
-  src: url('/hyperai/fonts/Figtree-Regular.ttf') format('truetype');
+  src: url('/hyperai/fonts/Figtree-Regular.woff2') format('woff2');
 }
 
 @font-face {
@@ -28,7 +28,7 @@
   font-weight: 500;
   font-style: normal;
   font-display: swap;
-  src: url('/hyperai/fonts/Figtree-Medium.ttf') format('truetype');
+  src: url('/hyperai/fonts/Figtree-Medium.woff2') format('woff2');
 }
 
 @font-face {
@@ -36,7 +36,7 @@
   font-weight: 600;
   font-style: normal;
   font-display: swap;
-  src: url('/hyperai/fonts/Figtree-SemiBold.ttf') format('truetype');
+  src: url('/hyperai/fonts/Figtree-SemiBold.woff2') format('woff2');
 }
 
 @font-face {
@@ -44,7 +44,7 @@
   font-weight: 400;
   font-style: normal;
   font-display: swap;
-  src: url('/hyperai/fonts/IBM_Plex_Mono.ttf') format('truetype');
+  src: url('/hyperai/fonts/IBM_Plex_Mono.woff2') format('woff2');
 }
 
 @font-face {
@@ -52,7 +52,7 @@
   font-weight: 500;
   font-style: normal;
   font-display: swap;
-  src: url('/hyperai/fonts/IBM_Plex_Mono_Medium.ttf') format('truetype');
+  src: url('/hyperai/fonts/IBM_Plex_Mono_Medium.woff2') format('woff2');
 }
 
 /* Cross-document EN <-> ES View Transitions */
