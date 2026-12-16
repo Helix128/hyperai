@@ -121,9 +121,9 @@ const pageTitle = t.htmlTitle(title);
     <div class="wrap docs-shell" data-accent={product ?? 'none'}>
       <aside class="docs-sidebar" id="docs-sidebar" aria-label={t.sidebar}>
         {products.map((p) => (
-          <section class="docs-prod" data-product={p.prod}>
-            <h2 translate="no"><a href={urlFor(lang, p.prod)}>{PRODUCT_NAME[p.prod]}</a></h2>
-            {(product === null || p.prod === product) && p.groups.map((g) => (
+          <details class="docs-prod" data-product={p.prod} open={product === null || p.prod === product}>
+            <summary translate="no">{PRODUCT_NAME[p.prod]}</summary>
+            {p.groups.map((g) => (
               <div class="docs-group">
                 <h3>{g.label}</h3>
                 <ul>
@@ -135,7 +135,7 @@ const pageTitle = t.htmlTitle(title);
                 </ul>
               </div>
             ))}
-          </section>
+          </details>
         ))}
       </aside>
 

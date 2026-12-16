@@ -43,15 +43,27 @@ html[data-product='coop'] .docs-body {
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
 }
 .docs-prod + .docs-prod { margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--line); }
-.docs-prod h2 {
+.docs-prod summary {
+  display: flex; align-items: center; gap: 8px;
+  cursor: pointer; list-style: none;
   font-family: var(--font-display);
   font-size: 1rem;
   font-weight: 700;
   letter-spacing: -0.02em;
-  margin: 0 0 10px;
+  padding-block: 6px;
 }
-.docs-prod[data-product='compact'] h2 a { color: var(--mint); }
-.docs-prod[data-product='coop'] h2 a { color: var(--violet-bright); }
+.docs-prod summary::-webkit-details-marker { display: none; }
+.docs-prod summary::before {
+  content: '';
+  width: 7px; height: 7px;
+  border: solid currentColor; border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+  transition: transform var(--dur-state) var(--ease-swiss);
+}
+.docs-prod[open] > summary::before { transform: rotate(45deg) translate(-1px, -1px); }
+.docs-prod summary:hover { text-decoration: underline; text-underline-offset: 4px; }
+.docs-prod[data-product='compact'] summary { color: var(--mint); }
+.docs-prod[data-product='coop'] summary { color: var(--violet-bright); }
 .docs-group { margin-top: 14px; }
 .docs-group h3 {
   margin: 0 0 4px;
