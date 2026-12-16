@@ -36,7 +36,6 @@
   --vermilion: #ff5349;
   --vermilion-bright: #ff857d;
   --vermilion-dim: rgba(255, 83, 73, 0.13);
-  --vermilion-line: rgba(255, 83, 73, 0.46);
 
   /* Browser Surfaces */
   --selection-bg: rgba(30, 229, 168, 0.24);
@@ -63,7 +62,6 @@
   /* Motion Curves & Durations */
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-swiss: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
   --dur-detent: 90ms;
   --dur-state: 200ms;
   --dur-reveal: 520ms;

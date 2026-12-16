@@ -55,6 +55,15 @@ export function scan(body) {
   return errors;
 }
 
+// Humanize guard: no em dash (U+2014) in visible text. Code, pre, script, style and tag attributes are exempt.
+export function emDashes(html) {
+  const text = html
+    .replace(/<(pre|code|script|style)\b[\s\S]*?<\/\1>/gi, '')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<[^>]*>/g, ' ');
+  return text.includes('\u2014') ? ['visible text contains an em dash (U+2014)'] : [];
+}
+
 // AC-014: the detector must still catch what it exists to catch.
 function selfTest() {
   const bad = [
@@ -80,6 +89,8 @@ function selfTest() {
     `@font-face{src:url(/hyperai/fonts/barlow-condensed-700.woff2)}`,
   ];
   for (const sample of good) assert.deepEqual(scan(sample), [], `self-test: false alarm on ${sample}`);
+  for (const sample of [`<p>one \u2014 two</p>`, `<li><a href="/hyperai/">go \u2014 now</a></li>`]) assert.ok(emDashes(sample).length > 0, `self-test: missed em dash in ${sample}`);
+  for (const sample of [`<pre>a \u2014 b</pre>`, `<p>use <code>a \u2014 b</code></p>`, `<meta content="a \u2014 b">`, `<p>a \u2013 b</p>`]) assert.deepEqual(emDashes(sample), [], `self-test: em dash false alarm on ${sample}`);
 }
 
 // AC-018 / AC-020: docs pages. Pure over a {relPath: html} map so the self-test can feed bad samples.
@@ -189,6 +200,8 @@ for (const k of ['docs/coop/workflows/index.html', 'es/docs/coop/workflows/index
   assert.match(htmlPages[k], /<figure class="flow"[^>]*>\s*<svg\b[^>]*role="img"/, `${k}: figure.flow svg`);
 }
 
+for (const [rel, html] of Object.entries(htmlPages)) assert.deepEqual(emDashes(html), [], `${rel}: ${emDashes(html).join(', ')}`);
+
 // OFL.txt is the font's license text, not markup; it is exempt from the scan.
 for (const f of text.filter((f) => !f.endsWith('OFL.txt'))) {
   const errors = scan(readFileSync(f, 'utf8'));
@@ -197,10 +210,12 @@ for (const f of text.filter((f) => !f.endsWith('OFL.txt'))) {
 assert.ok(all.some((f) => f.endsWith('fonts/barlow-condensed-700.woff2')), 'self-hosted font');
 assert.ok(all.some((f) => f.endsWith('fonts/OFL.txt')), 'font license');
 
-// Performance budget (T020). Ceilings sit ~10% above the measured values at the time they were set:
-// landing HTML+CSS+JS gzip 21.5 KB -> 24 KB; all shipped woff2 faces 105.8 KB -> 116 KB;
-// heaviest docs page (es/docs/coop/workflows) HTML+CSS+JS gzip 13.4 KB -> 14.7 KB (T021).
-export const BUDGET = { landingTextGzip: 24_000, fontsTotal: 116_000, docsPageTextGzip: 14_700 };
+// Performance budget. Ceilings sit ~10% above measured values; they only ever go down.
+// T033 (2026-12-16), after the humanize pass removed glows, blur, counters, cards and the mobile shader:
+// landing HTML+CSS+JS gzip 21.5 KB (EN 21,245 / ES 21,477) -> 23.7 KB; woff2 faces 105.8 KB -> 116 KB
+// (unchanged; 22 KB of it is the unreferenced barlow-condensed face, drop it to reach ~83 KB);
+// heaviest docs page (es/docs/coop/workflows) 13.5 KB -> 14.7 KB.
+export const BUDGET = { landingTextGzip: 23_700, fontsTotal: 116_000, docsPageTextGzip: 14_700 };
 const ttf = all.filter((f) => /\.ttf$/i.test(f));
 assert.deepEqual(ttf, [], `fonts must ship as woff2, found TTF: ${ttf.join(', ')}`);
 for (const rel of ['index.html', 'es/index.html']) {
