@@ -140,6 +140,16 @@ const pageTitle = t.htmlTitle(title);
       </aside>
 
       <main id="main" class="docs-main" tabindex="-1">
+        {outline.length > 0 && (
+          <details class="docs-outline-m">
+            <summary>{t.onThisPage}</summary>
+            <ul>
+              {outline.map((h) => (
+                <li class={`d${h.depth}`}><a href={`#${h.slug}`}>{h.text}</a></li>
+              ))}
+            </ul>
+          </details>
+        )}
         <slot />
         {(prev || next) && (
           <nav class="docs-pager" aria-label={t.pager.label}>
@@ -173,6 +183,14 @@ const pageTitle = t.htmlTitle(title);
 
     <script>
       import '../scripts/docs.ts';
+      // Scrollable flowchart figures need an accessible name; reuse the SVG's own label.
+      document.querySelectorAll<HTMLElement>('figure.flow').forEach((fig) => {
+        const name = fig.querySelector('svg')?.getAttribute('aria-label');
+        if (name && !fig.hasAttribute('aria-label')) {
+          fig.setAttribute('role', 'group');
+          fig.setAttribute('aria-label', name);
+        }
+      });
     </script>
   </body>
 </html>
