@@ -63,7 +63,7 @@ Registra el servidor con `hypercoop setup`. `hypercoop mcp` lista estas herramie
 | Herramienta | Equivalente en la CLI |
 | --- | --- |
 | `validate_specs` | `validate` |
-| `get_next_task` | siguiente tarea elegible |
+| `get_next_task` | siguiente tarea disponible |
 | `get_ready_tasks` | `ready` |
 | `dispatch_plan` | `dispatch` |
 | `evaluate_ab` | `ab-eval` |

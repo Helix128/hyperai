@@ -5,7 +5,7 @@ order: 3
 group: Inicio
 ---
 
-Tras la instalación no es necesario ejecutar Hypercompact a mano: lo llama el cliente. Tú y el agente usan los comandos de recuperación cuando necesitan las líneas omitidas.
+Tras la instalación el cliente llama a Hypercompact, así que casi nunca lo ejecutas a mano. Tú y el agente usan los comandos de recuperación cuando necesitan las líneas omitidas.
 
 ## Qué se compacta
 
@@ -44,11 +44,11 @@ hypercomp hooks stats --agent claude
 hypercomp hooks sessions
 ```
 
-Los contadores incluyen eventos elegibles, eventos modificados y los bytes antes y después.
+Los contadores incluyen eventos que se pueden compactar, eventos modificados y los bytes antes y después.
 
 ## Modo observe
 
-`--mode observe` registra la salida elegible y los contadores sin cambiar lo que lee el modelo. El modo por defecto es `compact`.
+`--mode observe` registra la salida que se puede compactar y los contadores sin cambiar lo que lee el modelo. El modo por defecto es `compact`.
 
 ```sh
 hypercomp install --mode observe
@@ -56,8 +56,8 @@ hypercomp install --mode observe
 
 ## Funciones opcionales
 
-- Router consciente del costo (experimental): define `HC_ROUTER=1` o pasa `--router` a `hypercomp handle` o `hypercomp exec`. Desactivado por defecto.
-- Fallback con Haiku: en modo compact con el router activado, `HC_AI_FALLBACK=1` junto con `ANTHROPIC_API_KEY` permite enviar a Anthropic la salida elegible que quedó literal. La ruta por defecto es local.
+- Router según el costo (experimental): define `HC_ROUTER=1` o pasa `--router` a `hypercomp handle` o `hypercomp exec`. Desactivado por defecto.
+- Fallback con Haiku: en modo compact con el router activado, `HC_AI_FALLBACK=1` junto con `ANTHROPIC_API_KEY` permite enviar a Anthropic la salida compactable que quedó literal. La ruta por defecto es local.
 - Skill de respuesta: el repositorio incluye una skill en `skills/hypercompact`. Cópiala en `.agents/skills/` (Codex) o `.claude/skills/` (Claude Code) y pide al agente que la use.
 
 ## Verificar la configuración

@@ -5,15 +5,15 @@ order: 22
 group: Referencia
 ---
 
-Claude Code llama a `hypercomp handle claude` en sus eventos de ciclo de vida. Una sesión normal carga la configuración escrita por `hypercomp hooks install claude`; el lanzador de una sola ejecución pasa un conjunto más pequeño mediante `--settings`. Consulta la [guía de Claude Code](/hyperai/es/docs/compact/clients/claude/).
+Claude Code llama a `hypercomp handle claude` en sus eventos de ciclo de vida. Una sesión normal carga la configuración escrita por `hypercomp hooks install claude`; el lanzador de una sola ejecución pasa un conjunto más pequeño con `--settings`. Consulta la [guía de Claude Code](/hyperai/es/docs/compact/clients/claude/).
 
 ## Contrato de eventos
 
 | Evento | Comportamiento |
 | --- | --- |
 | `SessionStart` | En un inicio normal, añade una pista de recuperación. Con `source: compact`, restaura hasta ocho IDs de recuperación locales y ocho salidas distintas de cero de shell registradas, cuando están disponibles. |
-| `PreToolUse` para `Bash` | Reescribe un comando elegible en primer plano mediante `updatedInput.command` para que la salida pase por `hypercomp exec`. Los comandos con efectos persistentes quedan sin envolver para que `PostToolUse` vea el comando y el código de salida. |
-| `PostToolUse` para `Bash` | Puede reemplazar el campo `stdout` de un comando elegible en primer plano y conserva stderr y los demás campos. Cuando `exitCode` está presente y es distinto de cero, la vista plegada comienza con `[hypercompact: exit=N]`; los códigos de 128 o más añaden `terminated by signal; output may be partial`. |
+| `PreToolUse` para `Bash` | Reescribe un comando compactable en primer plano con `updatedInput.command` para que la salida pase por `hypercomp exec`. Los comandos con efectos persistentes quedan sin envolver para que `PostToolUse` vea el comando y el código de salida. |
+| `PostToolUse` para `Bash` | Puede reemplazar el campo `stdout` de un comando compactable en primer plano y conserva stderr y los demás campos. Cuando `exitCode` está presente y es distinto de cero, la vista plegada comienza con `[hypercompact: exit=N]`; los códigos de 128 o más añaden `terminated by signal; output may be partial`. |
 | `PostToolUse` para `Grep`, `Glob`, `WebFetch`, `WebSearch`, `mcp__*` | Extrae el texto compatible, lo compacta si la vista cumple los umbrales y lo devuelve con la forma reconocida correspondiente. |
 | `PostToolUseFailure` | Registra el fallo y captura un `Exit code N` informado para `Bash`. El contexto restaurado omite comandos, texto de error y salida. |
 | `PreCompact` | Registra el evento y emite una guía en texto plano para mantener el enfoque, las decisiones, las restricciones y los resultados de pruebas. |

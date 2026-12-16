@@ -5,7 +5,7 @@ order: 21
 group: Referencia
 ---
 
-`hypercomp proxy` ejecuta un relay HTTP de loopback para sesiones de Codex que usan una clave de API. Úsalo para medir el uso de tokens del proveedor o para acortar la salida elegible de Cargo en una solicitud a la Responses API. Para las sesiones normales de Codex con hooks instalados, ejecuta `codex` como de costumbre. Consulta la [guía de Codex](/hyperai/es/docs/compact/clients/codex/).
+`hypercomp proxy` ejecuta un relay HTTP de loopback para sesiones de Codex que usan una clave de API. Úsalo para medir el uso de tokens del proveedor o para acortar la salida de Cargo que se puede compactar en una petición a la Responses API. Para las sesiones normales de Codex con hooks instalados, ejecuta `codex` como de costumbre. Consulta la [guía de Codex](/hyperai/es/docs/compact/clients/codex/).
 
 ## Comandos
 
@@ -37,11 +37,11 @@ hypercomp proxy around <REF_ID>
 
 ## Transporte
 
-El relay se enlaza a `127.0.0.1` en un puerto efímero. Codex se autentica con él mediante un bearer token local aleatorio; el relay usa la clave de API upstream y elimina las cabeceras hop-by-hop. Acepta HTTP y SSE en `POST /v1/responses` y `POST /v1/responses/compact`, y permite upstreams HTTP planos para fixtures de loopback.
+El relay se enlaza a `127.0.0.1` en un puerto efímero. Codex se autentica con él con un bearer token local aleatorio; el relay usa la clave de API upstream y elimina las cabeceras hop-by-hop. Acepta HTTP y SSE en `POST /v1/responses` y `POST /v1/responses/compact`, y permite upstreams HTTP planos para fixtures de loopback.
 
 ## Compactación y recuperación
 
-El modo observe reenvía el cuerpo de la solicitud sin cambios y registra el uso disponible. El modo compact busca resultados exitosos de `cargo build`, `cargo check` y `cargo test` cuyos call IDs coincidan con llamadas de shell de una respuesta anterior. Los resultados con marcadores de truncamiento, modo TTY o permisos escalados quedan literales. El relay modifica solo las cadenas de salida seleccionadas y deja intactos los demás bytes de la solicitud.
+El modo observe reenvía el cuerpo de la petición sin cambios y registra el uso disponible. El modo compact busca resultados exitosos de `cargo build`, `cargo check` y `cargo test` cuyos call IDs coincidan con llamadas de shell de una respuesta anterior. Los resultados con marcadores de truncamiento, modo TTY o permisos escalados quedan literales. El relay modifica solo las cadenas de salida seleccionadas y deja intactos los demás bytes de la petición.
 
 El relay guarda cada decisión y cada original modificado antes de reenviar, de modo que los reintentos reutilizan las vistas guardadas, incluido `/v1/responses/compact`. Una discrepancia de modelo, un historial transformado divergente o un estado perdido devuelve HTTP 409 de forma local. Una sesión admite hasta 64 MiB y las sesiones cerradas expiran a las 24 horas.
 

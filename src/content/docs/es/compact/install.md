@@ -1,11 +1,11 @@
 ---
 title: Instalación
-description: Instala Hypercompact en Linux o Windows, elige el alcance de los hooks, actualiza o compila desde el código fuente.
+description: Instala Hypercompact en Linux o Windows, elige dónde se instalan los hooks, actualiza o compila desde el código fuente.
 order: 2
 group: Inicio
 ---
 
-Los releases son compatibles con Linux y Windows en x64 y ARM64. En Linux, el instalador de releases coloca `hypercomp` en `~/.local/bin` y registra los hooks de los clientes que encuentra.
+Hay releases para Linux y Windows en x64 y ARM64. En Linux, el instalador de releases coloca `hypercomp` en `~/.local/bin` y registra los hooks de los clientes que encuentra.
 
 ## Instalación rápida en Linux
 
@@ -28,9 +28,9 @@ Inicia una nueva sesión del cliente y revisa los avisos de hooks que aparezcan.
 
 El script también acepta `--dry-run` y `--help`.
 
-## Elegir el alcance manualmente
+## Elegir el ámbito manualmente
 
-Instala el binario sin configurar clientes y luego configura solo lo que necesites. Para el alcance de proyecto, ejecuta el comando desde la raíz del repositorio.
+Instala el binario sin configurar clientes y luego configura solo lo que necesites. Para el ámbito de proyecto, ejecuta el comando desde la raíz del repositorio.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/Helix128/hypercompact/main/scripts/install-release.sh | HYPERCOMPACT_SKIP_SETUP=1 sh
@@ -43,9 +43,9 @@ export PATH="$HOME/.local/bin:$PATH"
 | Solo Claude Code | `hypercomp install claude` |
 | Solo OpenCode | `hypercomp install opencode` |
 | Solo Codex en este repositorio | `hypercomp install codex --scope project` |
-| Medir la salida elegible sin modificarla | `hypercomp install --mode observe` |
+| Medir la salida que se puede compactar sin modificarla | `hypercomp install --mode observe` |
 
-`hypercomp install` sin destino abre una TUI interactiva en una terminal y, en caso contrario, configura todos los clientes. Ejecuta `hypercomp hooks status` para comprobar el registro y luego reinicia el cliente. Para quitar un registro de proyecto, usa el mismo destino y alcance:
+`hypercomp install` sin indicar cliente abre una TUI interactiva en una terminal y, en caso contrario, configura todos los clientes. Ejecuta `hypercomp hooks status` para comprobar el registro y luego reinicia el cliente. Para quitar un registro de proyecto, usa el mismo destino y alcance:
 
 ```sh
 hypercomp hooks uninstall codex --scope project

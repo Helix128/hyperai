@@ -22,8 +22,8 @@ El plugin incluye `plugin.json` y `hooks.json`.
 
 | Evento | Comportamiento |
 | --- | --- |
-| `SessionStart` | Inyecta una pista de recuperación mediante `injectSteps`. |
-| `PreToolUse` | Envuelve las llamadas elegibles a `run_command` con `hypercomp exec` mediante `overwrite.CommandLine`, con `"decision": "ask"`. El cliente puede pedir aprobación; sus avisos de permisos y reglas de sandbox siguen vigentes. |
+| `SessionStart` | Inyecta una pista de recuperación con `injectSteps`. |
+| `PreToolUse` | Envuelve las llamadas compactables a `run_command` con `hypercomp exec` con `overwrite.CommandLine`, con `"decision": "ask"`. El cliente puede pedir aprobación; sus avisos de permisos y reglas de sandbox siguen vigentes. |
 | `PostInvocation` | Informa los bytes en una insignia de actividad (`user_markdown`). |
 
 Si el cliente no detecta el cambio, revisa el directorio del plugin indicado arriba.
