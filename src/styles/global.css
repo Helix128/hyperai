@@ -329,6 +329,21 @@ button {
   border-top: 2px solid var(--vermilion);
 }
 
+/* Restrained hover: slab border lifts toward its brand color */
+@media (hover: hover) {
+  .slab {
+    transition: border-color var(--dur-state) var(--ease-swiss);
+  }
+
+  .slab-mint:hover {
+    border-color: var(--mint-line);
+  }
+
+  .slab-violet:hover {
+    border-color: var(--violet-line);
+  }
+}
+
 /* Typography Hierarchy (zero kickers, zero gradient text) */
 h1,
 h2,
