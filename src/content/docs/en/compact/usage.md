@@ -5,7 +5,7 @@ order: 3
 group: Start
 ---
 
-After installation you do not run Hypercompact by hand. The client calls it. You and the agent use the recovery commands when you need omitted lines.
+After installation the client calls Hypercompact, so you rarely run it by hand. You and the agent use the recovery commands when you need omitted lines.
 
 ## What gets compacted
 

@@ -7,7 +7,7 @@ group: Benchmarks
 
 ## Local recovery benchmark
 
-In the local recovery benchmark, 27 Claude Code and Codex fixtures went from **221,953 to 55,534 bytes** combined, which is 74.98% smaller. All 27 originals were recovered exactly, and four controls were left untouched.
+In the local recovery benchmark, 27 Claude Code and Codex fixtures went from 221,953 to 55,534 bytes combined, which is 74.98% smaller. All 27 originals were recovered exactly, and four controls were left untouched.
 
 ### Scope
 
@@ -16,7 +16,7 @@ In the local recovery benchmark, 27 Claude Code and Codex fixtures went from **2
 - It used synthetic Claude and Codex hook payloads, five iterations per case.
 - It compares the integrated compact-mode build with the pre-integration build from commit `b869f3e`, which returned 79,260 bytes (64.29% smaller) on the same fixtures.
 
-It does not measure task success, token cost or latency. Interactive compaction delivery and its effect on task success are not measured here.
+Task success, token cost, latency and interactive compaction delivery are not measured here.
 
 ### Results
 

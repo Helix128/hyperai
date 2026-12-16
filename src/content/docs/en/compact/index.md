@@ -7,7 +7,7 @@ group: Start
 
 Hypercompact (`hypercomp`) shortens repetitive tool output for Claude Code, Codex CLI, Antigravity and OpenCode. It saves the exact original on disk, so the agent can recover any omitted line with `hypercomp show`, even after the code has changed.
 
-It works on its own. You can also pair it with Hypercoop; neither tool requires the other.
+It works on its own and also pairs with Hypercoop.
 
 ## How it works
 
