@@ -61,7 +61,7 @@ export function layoutFlow(g) {
   const byId = new Map(g.nodes.map((n) => [n.id, n]));
   // node sizes; m = main axis (flow direction), c = cross axis
   for (const n of g.nodes) {
-    n.lines = wrap(n.text, n.decision ? 18 : 24);
+    n.lines = wrap(n.text, n.decision ? 16 : 18);
     const tw = Math.max(...n.lines.map((l) => l.length)) * CW;
     const th = n.lines.length * LH;
     n.w = n.decision ? tw * 1.8 + 24 : tw + 28;
@@ -92,12 +92,12 @@ export function layoutFlow(g) {
     });
   const L = Math.max(...g.nodes.map((n) => n.layer)) + 1;
   const layers = Array.from({ length: L }, (_, l) => g.nodes.filter((n) => n.layer === l));
-  const lw = (e) => (e.label ? e.label.length * CW + 12 : 0);
+  const lw = (e) => (e.label ? (TD ? 20 : e.label.length * CW + 12) : 0);
   const layerMs = layers.map((ns) => Math.max(...ns.map((n) => n.ms)));
-  const gaps = Array.from({ length: Math.max(L - 1, 0) }, () => 64);
+  const gaps = Array.from({ length: Math.max(L - 1, 0) }, () => (TD ? 44 : 40));
   g.edges.forEach((e, i) => {
     const a = byId.get(e.from).layer, b = byId.get(e.to).layer;
-    if (b === a + 1 && !back.has(i)) gaps[a] = Math.max(gaps[a], lw(e) + 44);
+    if (b === a + 1 && !back.has(i)) gaps[a] = Math.max(gaps[a], lw(e) + (TD ? 24 : 28));
   });
   const isAround = (i, e) => back.has(i) || byId.get(e.to).layer - byId.get(e.from).layer > 1;
   // around-edges need horizontal span for their labels
@@ -108,7 +108,7 @@ export function layoutFlow(g) {
     let span = layerMs[lo] / 2 + layerMs[hi] / 2;
     for (let l = lo; l < hi; l++) span += gaps[l];
     for (let l = lo + 1; l < hi; l++) span += layerMs[l];
-    const need = lw(e) + 48;
+    const need = lw(e) + (TD ? 24 : 32);
     if (span < need) gaps[hi - 1] += need - span;
   });
   // positions
@@ -177,9 +177,18 @@ export function layoutFlow(g) {
   return { TD, routes, back, byId };
 }
 
-export function renderFlow(src, lang = 'en') {
+export function renderFlow(src, lang = 'en', maxWidth = 940) {
   const g = parseFlow(src);
   if (!g) return null;
+  let r = measure(g);
+  if (g.dir === 'LR' && r.W > maxWidth) {
+    g.dir = 'TD';
+    r = measure(g);
+  }
+  return draw(g, r, lang);
+}
+
+function measure(g) {
   const { TD, routes } = layoutFlow(g);
   const P = ([m, c]) => (TD ? [c, m] : [m, c]);
   // bounds
@@ -199,6 +208,10 @@ export function renderFlow(src, lang = 'en') {
   for (const r of routes) for (const p of r.pts) { const [x, y] = P(p); grow(x, y); }
   const pad = 16;
   const W = Math.ceil(x1 - x0 + pad * 2), H = Math.ceil(y1 - y0 + pad * 2);
+  return { TD, routes, labels, P, x0, y0, pad, W, H };
+}
+
+function draw(g, { TD, routes, labels, P, x0, y0, pad, W, H }, lang) {
   const tx = (x) => f(x - x0 + pad), ty = (y) => f(y - y0 + pad);
   const id = `flow-arrow-${++counter}`;
   let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="min-width:${W}px;max-width:${W}px" font-size="${FS}" role="img" aria-label="${esc(lang === 'es' ? `Diagrama de flujo con ${g.nodes.length} pasos. La lista de conexiones sigue después del diagrama.` : `Flowchart with ${g.nodes.length} steps. The list of connections follows the diagram.`)}">`;
