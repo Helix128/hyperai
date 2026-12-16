@@ -169,7 +169,7 @@ html[data-product='coop'] .docs-body {
 .docs-prose pre code { font-family: inherit; white-space: pre; background: none; border: 0; padding: 0; }
 .docs-prose pre:focus-visible { outline: 2px solid var(--accent); }
 .code-block { position: relative; margin: 0 0 1.2em; }
-.code-block pre { margin: 0; padding-right: 88px; }
+.code-block pre { margin: 0; padding-right: 104px; }
 .code-copy {
   position: absolute;
   top: 8px;
