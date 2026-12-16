@@ -593,7 +593,6 @@ const evidenceCmd = 'hypercomp show 4f1c09a2be77 --lines 88:96';
     height: 100%;
     width: 25.02%;
     background: var(--mint);
-    box-shadow: 0 0 18px rgba(30, 229, 168, 0.35);
   }
 
   .bench-ledger {
@@ -656,7 +655,6 @@ const evidenceCmd = 'hypercomp show 4f1c09a2be77 --lines 88:96';
     position: relative;
     height: 244px;
     background:
-      radial-gradient(280px 180px at 56% 50%, rgba(30, 229, 168, 0.08), transparent 72%),
       #06080c;
     border-bottom: 1px solid var(--line);
     overflow: hidden;
@@ -864,10 +862,7 @@ const evidenceCmd = 'hypercomp show 4f1c09a2be77 --lines 88:96';
   .dag-arena {
     position: relative;
     padding: clamp(24px, 3vw, 40px) clamp(16px, 2.4vw, 30px);
-    background:
-      radial-gradient(420px 220px at 32% 50%, rgba(144, 116, 255, 0.07), transparent 72%),
-      radial-gradient(360px 220px at 84% 50%, rgba(30, 229, 168, 0.06), transparent 72%),
-      #07090e;
+    background: #07090e;
     overflow: hidden;
   }
 
@@ -916,7 +911,7 @@ const evidenceCmd = 'hypercomp show 4f1c09a2be77 --lines 88:96';
 
   /* Authentic Staging: inactive nodes dim cleanly */
   .dag-node.is-dim {
-    opacity: 0.32;
+    opacity: 0.58;
   }
 
   .dag-node.is-done {
@@ -928,14 +923,14 @@ const evidenceCmd = 'hypercomp show 4f1c09a2be77 --lines 88:96';
     opacity: 1;
     border-color: var(--violet);
     background: rgba(18, 20, 34, 0.98);
-    box-shadow: var(--specular), 0 0 24px rgba(144, 116, 255, 0.16);
+    box-shadow: var(--specular);
   }
 
   .dag-node.is-mint-active {
     opacity: 1;
     border-color: var(--mint);
     background: var(--bg-mint-active);
-    box-shadow: var(--specular), 0 0 24px rgba(30, 229, 168, 0.16);
+    box-shadow: var(--specular);
   }
 
   .dag-node-gate {
@@ -947,7 +942,6 @@ const evidenceCmd = 'hypercomp show 4f1c09a2be77 --lines 88:96';
     inset: 0 auto 0 0;
     width: 2px;
     background: var(--mint);
-    box-shadow: 0 0 14px var(--mint);
     opacity: 0;
     pointer-events: none;
   }
@@ -995,6 +989,15 @@ const evidenceCmd = 'hypercomp show 4f1c09a2be77 --lines 88:96';
 
   .node-id-mint {
     color: var(--mint);
+  }
+
+  /* Illustrative label: plain caption, not a pill */
+  .badge-illustrative {
+    border: 0;
+    background: none;
+    padding: 0;
+    color: var(--ink-muted);
+    font-style: italic;
   }
 
   .node-state {
