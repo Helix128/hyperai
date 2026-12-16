@@ -99,12 +99,14 @@
     "headlineInk": "flat --ink, no gradient text",
     "terminalDots": "none; console and terminal use a plain text title",
     "rules": "neutral 1px --line; 2px role top rule only on install console and QA packet",
-    "labelFloorRem": 0.8,
     "glowAndBlur": "none; no backdrop-filter, no filter blur, no glow shadows (only --specular 1px inset)",
     "countersAndCards": "removed; docs home uses ruled rows",
     "mobileDag": "compact layout on narrow screens",
     "mobileHeader": "<=820px: brand and controls row plus scrolling section strip (87px on landing)",
     "shader": "off at <=820px and under prefers-reduced-motion",
-    "emDashGuard": "scripts/check.mjs fails on U+2014 in visible HTML text outside code/pre"
+    "emDashGuard": "scripts/check.mjs fails on U+2014 in visible HTML text outside code/pre",
+    "labelFloor": "primary labels, console bar and badges >= 0.8rem; secondary text in global.css, Landing.astro and Details.astro still goes lower (known exceptions)",
+    "labelMinRem": 0.64,
+    "labelMinNote": "smallest is .node-state in Details.astro (0.64rem); docs .flow-lbl is 12px; mobile .motion-btn 0.7rem, 0.65rem at narrowest"
   }
 }

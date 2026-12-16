@@ -72,7 +72,7 @@ Removed the marks that read as machine-made. Current rules:
 - **Headline ink**: hero and section headlines are flat `--ink`, no gradient or tinted text.
 - **No terminal dots**: the install console and agent terminal have a plain text title, no traffic-light dots. The only dot left is the state mark on the Pause motion button.
 - **Rules**: neutral `1px` `--line` rules between bands and rows; the `2px` role-colored top rule stays only on the install console and the QA packet.
-- **Label floor**: no UI text under `0.8rem`.
+- **Label floor**: primary labels, the console bar and badges are `0.8rem` or more. Known exceptions, secondary text still smaller (24 `font-size` declarations): `global.css` header and footer meta (`0.75rem`, `0.78rem`) and the mobile `.motion-btn` (`0.7rem`, `0.65rem` at the narrowest); `Landing.astro` (`0.75rem`); `Details.astro` terminal, ledger and DAG node text (`0.7rem` to `0.78rem`, DAG `.node-state` `0.64rem`); docs `.flow-lbl` SVG label (`12px`). The true minimum is `0.64rem`. Raising these is open work.
 - **No glows, no blur**: no `backdrop-filter`, no `filter: blur`, no glow shadows. The only shadow token is `--specular`, a `1px` inset edge.
 - **No counters or cards**: animated counters and card grids are gone. The docs home lists products as ruled rows, not cards.
 - **Compact mobile DAG**: the Hypercoop pipeline uses a compact layout on narrow screens.
