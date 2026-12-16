@@ -14,7 +14,7 @@ Agrega `--scope project` o `--mode observe` según necesites. La configuración 
 
 ## Cómo funciona el hook
 
-Los hooks de Codex no pueden reescribir la salida de una herramienta de shell después de que se ejecuta. En su lugar, el hook `PreToolUse` envuelve los comandos de shell elegibles con `hypercomp exec`. El wrapper ejecuta el comando, guarda la salida original y devuelve una vista más corta cuando se cumple el umbral de ahorro. Si el sandbox de solo lectura de Codex bloquea el guardado, imprime la salida literal.
+Los hooks de Codex no pueden reescribir la salida de una herramienta de shell después de que se ejecuta. En su lugar, el hook `PreToolUse` envuelve los comandos de shell compactables con `hypercomp exec`. El wrapper ejecuta el comando, guarda la salida original y devuelve una vista más corta cuando se cumple el umbral de ahorro. Si el sandbox de solo lectura de Codex bloquea el guardado, imprime la salida literal.
 
 El wrapper conserva el código de salida y registra las salidas distintas de cero cuando el estado local es escribible. Tras la compactación, `SessionStart` con `source: compact` puede restaurar hasta ocho IDs de recuperación y ocho salidas registradas de la misma sesión.
 
@@ -27,13 +27,13 @@ hypercomp hooks stats --agent codex
 
 Para sesiones con clave de API, `hypercomp codex --profile api` inicia un relay de loopback y hace que Codex lo use durante esa sesión. Define `OPENAI_API_KEY` o pasa `--api-key-env VAR`.
 
-Registra la salida elegible y el uso del proveedor sin cambiar la solicitud:
+Registra la salida compactable y el uso del proveedor sin cambiar la petición:
 
 ```sh
 hypercomp codex --profile api --mode observe -- exec "Run cargo test"
 ```
 
-Acorta en la solicitud la salida exitosa de `cargo build`, `cargo check` y `cargo test`:
+Acorta en la petición la salida exitosa de `cargo build`, `cargo check` y `cargo test`:
 
 ```sh
 hypercomp codex --profile api --mode compact -- exec "Run cargo test"

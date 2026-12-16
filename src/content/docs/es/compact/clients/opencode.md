@@ -22,9 +22,9 @@ OpenCode detecta ambas ubicaciones por sí mismo; no se edita ningún archivo de
 
 ## Qué ve OpenCode
 
-Cuando termina `shell`, `grep`, `glob`, `webfetch`, `websearch` o una herramienta MCP, el plugin envía el resultado a `hypercomp handle opencode`. La salida elegible vuelve como una vista más corta con un puntero `hypercomp show`. En `shell`, solo cambia la parte de salida; la parte del código de salida se mantiene. Las llamadas fallidas solo actualizan los contadores. Las llamadas hechas dentro de un script de Code Mode no se tocan. Si el binario falla o tarda más de 10 segundos, la salida original pasa sin cambios.
+Cuando termina `shell`, `grep`, `glob`, `webfetch`, `websearch` o una herramienta MCP, el plugin envía el resultado a `hypercomp handle opencode`. La salida compactable vuelve como una vista más corta con un puntero `hypercomp show`. En `shell`, solo cambia la parte de salida; la parte del código de salida se mantiene. Las llamadas fallidas solo actualizan los contadores. Las llamadas hechas dentro de un script de Code Mode no se tocan. Si el binario falla o tarda más de 10 segundos, la salida original pasa sin cambios.
 
-Además, cada solicitud recibe una breve nota de sistema sobre la recuperación. Las solicitudes de compactación reciben una guía para preservar el enfoque, las decisiones, las restricciones y los resultados de pruebas.
+Además, cada petición recibe una breve nota de sistema sobre la recuperación. Las peticiones de compactación reciben una guía para preservar el enfoque, las decisiones, las restricciones y los resultados de pruebas.
 
 El plugin registra un servidor MCP local `hypercompact-skills`, iniciado como `hypercomp skills mcp --evidence-workspace .`, salvo que tu configuración ya defina uno con ese nombre. Cuando `shell` no está disponible, el modelo recupera los resultados plegados con la herramienta `artifact_evidence` de ese servidor, pasando el ID de recuperación como `ref`. Una entrada de servidor que definas tú mismo necesita el mismo flag `--evidence-workspace` para ofrecer esa herramienta.
 
@@ -47,5 +47,5 @@ La desinstalación borra únicamente un `hypercompact.js` escrito por Hypercompa
 ## Limitaciones
 
 - La compactación se aplica después de que se ejecuta la herramienta; nada envuelve el comando antes.
-- Instalar en los alcances de usuario y de proyecto a la vez ejecuta el plugin dos veces. Elige uno.
+- Instalar en los ámbitos de usuario y de proyecto a la vez ejecuta el plugin dos veces. Elige uno.
 - El plugin solo reenvía las sesiones iniciadas en el workspace donde se ejecuta OpenCode.

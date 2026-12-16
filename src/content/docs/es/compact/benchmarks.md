@@ -1,13 +1,13 @@
 ---
 title: Benchmarks
-description: El benchmark local de recuperación de los hooks de Hypercompact, con su alcance, método y límites.
+description: El benchmark local de recuperación de los hooks de Hypercompact, con lo que cubre, su método y límites.
 order: 40
 group: Benchmarks
 ---
 
 ## Benchmark local de recuperación
 
-En el benchmark local de recuperación, 27 fixtures de Claude Code y Codex pasaron de **221,953 a 55,534 bytes** en conjunto, es decir, 74.98 % más pequeños. Los 27 originales se recuperaron exactamente y cuatro controles quedaron intactos.
+En el benchmark local de recuperación, 27 fixtures de Claude Code y Codex pasaron de 221,953 a 55,534 bytes en conjunto, es decir, 74.98 % más pequeños. Los 27 originales se recuperaron exactamente y cuatro controles quedaron intactos.
 
 ### Alcance
 
@@ -16,7 +16,7 @@ En el benchmark local de recuperación, 27 fixtures de Claude Code y Codex pasar
 - Usó payloads de hooks sintéticos de Claude y Codex, cinco iteraciones por caso.
 - Compara la compilación integrada en modo compact con la compilación previa a la integración del commit `b869f3e`, que devolvió 79,260 bytes (64.29 % más pequeños) con los mismos fixtures.
 
-No mide el éxito de las tareas, el costo en tokens ni la latencia. Tampoco se mide aquí la entrega interactiva de la compactación ni su efecto en el éxito de las tareas.
+Aquí no se miden el éxito de las tareas, el costo en tokens, la latencia ni la entrega interactiva de la compactación.
 
 ### Resultados
 
@@ -43,4 +43,4 @@ El harness genera los fixtures, envía los payloads de hooks y comprueba la recu
 
 ## Otras evaluaciones
 
-El repositorio también contiene evaluaciones en vivo anteriores (Claude Opus 5.5, Claude Sonnet 5.5, Codex CLI) que usaron compilaciones distintas y muestras pequeñas para medir el éxito de las tareas y el costo estimado de API. No se reproducen aquí. Consulta el [results.md](https://github.com/Helix128/hypercompact/blob/main/docs/benchmarks/results.md) completo para ver sus datos y limitaciones.
+El repositorio también contiene evaluaciones anteriores con modelos reales (Claude Opus 5.5, Claude Sonnet 5.5, Codex CLI) que usaron compilaciones distintas y muestras pequeñas para medir el éxito de las tareas y el costo estimado de API. No se reproducen aquí. Consulta el [results.md](https://github.com/Helix128/hypercompact/blob/main/docs/benchmarks/results.md) completo para ver sus datos y limitaciones.

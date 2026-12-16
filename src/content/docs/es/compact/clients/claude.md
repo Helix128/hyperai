@@ -18,7 +18,7 @@ La configuración de usuario es `~/.claude/settings.json`; la de proyecto es `.c
 
 ## Qué ve Claude
 
-Después de que se ejecuta una herramienta, el hook `PostToolUse` puede reemplazar la salida elegible por una vista más corta. En Bash modifica el campo `stdout` reconocido y no toca stderr. También procesa la salida compatible de `Grep`, `Glob`, `WebFetch`, `WebSearch` y `mcp__*`. Claude Code conserva el control de los permisos y la ejecución.
+Después de que se ejecuta una herramienta, el hook `PostToolUse` puede reemplazar la salida compactable por una vista más corta. En Bash modifica el campo `stdout` reconocido y no toca stderr. También procesa la salida compatible de `Grep`, `Glob`, `WebFetch`, `WebSearch` y `mcp__*`. Claude Code conserva el control de los permisos y la ejecución.
 
 Antes de la compactación nativa, `PreCompact` añade una guía en texto plano para preservar tu enfoque, decisiones, restricciones y resultados de pruebas. Cuando una sesión se reanuda tras la compactación, `SessionStart` puede restaurar hasta ocho IDs de recuperación locales y ocho salidas distintas de cero de shell registradas. `PostCompact` solo registra el evento.
 
@@ -26,7 +26,7 @@ Consulta el [contrato de los hooks](/hyperai/es/docs/compact/reference/claude-ho
 
 ## Probar los hooks en una sola ejecución
 
-El lanzador pasa una configuración temporal mediante `--settings` sin modificar la configuración persistente.
+El lanzador pasa una configuración temporal con `--settings` sin modificar la configuración persistente.
 
 ```sh
 hypercomp claude --mode compact

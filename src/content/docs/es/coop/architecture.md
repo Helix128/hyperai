@@ -4,12 +4,12 @@ description: "Cómo está construido Hypercoop: contratos, dispatch, worktrees, 
 order: 30
 group: Arquitectura
 ---
-Hypercoop es un binario en Rust que expone un único conjunto de operaciones mediante dos interfaces: una CLI y un servidor MCP por stdio. El código está en [GitHub](https://github.com/Helix128/hypercoop).
+Hypercoop es un binario en Rust que expone un único conjunto de operaciones con dos interfaces: una CLI y un servidor MCP por stdio. El código está en [GitHub](https://github.com/Helix128/hypercoop).
 
 ## Principios
 
 - Los contratos son la fuente de verdad: `docs/PRD.md`, `docs/ARCHITECTURE.md`, `docs/TASKS.md`.
-- Hypercoop no ejecuta clientes de IA. El cliente inicia a los agentes; Hypercoop planifica, registra y controla el paso.
+- Hypercoop planifica, registra y controla el paso, pero tu cliente inicia a los agentes.
 - Git sigue siendo la autoridad sobre el código. El estado vive en `.hypercoop/`, y el servidor de una sesión compartida guarda solo metadatos de coordinación.
 
 ## Módulos
@@ -28,7 +28,7 @@ Hypercoop es un binario en Rust que expone un único conjunto de operaciones med
 
 ## Flujo basado en contratos
 
-Discovery produce los tres contratos; `validate` comprueba que las dependencias de las tareas, los alcances de archivos y las referencias `AC-XXX` sean coherentes. El modo strict agrega un paso de aprobación humana. El hash de los contratos normaliza los finales de línea e ignora las casillas marcadas, de modo que integrar una tarea no invalida el vínculo con una sesión.
+Discovery produce los tres contratos; `validate` comprueba que las dependencias de las tareas, los archivos que toca cada una y las referencias `AC-XXX` sean coherentes. El modo strict agrega un paso de aprobación humana. El hash de los contratos normaliza los finales de línea e ignora las casillas marcadas, de modo que integrar una tarea no invalida el vínculo con una sesión.
 
 ## Dispatch
 
@@ -36,7 +36,7 @@ Discovery produce los tres contratos; `validate` comprueba que las dependencias 
 
 ## Worktrees y reservas
 
-`claim` registra una reserva y crea un worktree bajo `worktree_dir` en la rama `hc/tXXX`. Se rechazan los alcances de archivos que se solapan entre reservas activas, salvo que se pase `--allow-overlap`. Las reservas de investigación toman una instantánea del árbol de trabajo, y `complete` rechaza la tarea si cambiaron archivos fuera de `.hypercoop/`.
+`claim` registra una reserva y crea un worktree bajo `worktree_dir` en la rama `hc/tXXX`. Se rechazan las reservas activas que tocan los mismos archivos, salvo que se pase `--allow-overlap`. Las reservas de investigación toman una instantánea del árbol de trabajo, y `complete` rechaza la tarea si cambiaron archivos fuera de `.hypercoop/`.
 
 ## Revisión y compuerta de merge
 

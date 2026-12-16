@@ -6,7 +6,7 @@ group: Guías
 ---
 El uso local no necesita servidor. Una sesión compartida permite que compañeros en clones distintos reserven tareas y sigan el progreso en un dashboard. El servidor guarda solo metadatos de coordinación. El código, los comandos de pruebas y las credenciales de los proveedores permanecen en cada máquina, y cada clon ejecuta sus propios agentes y operaciones de Git.
 
-Cada participante necesita un clon independiente, contratos validados que coincidan y un remoto `origin` que identifique el mismo repositorio. Mantén una sesión por repositorio y equipo; revisa el plan cuando cambie el alcance en lugar de crear una sesión nueva.
+Cada participante necesita un clon independiente, contratos validados que coincidan y un remoto `origin` que identifique el mismo repositorio. Mantén una sesión por repositorio y equipo; revisa el plan cuando cambie lo que se quiere construir en lugar de crear una sesión nueva.
 
 ## Ejecutar el servidor
 
@@ -67,7 +67,7 @@ hypercoop session open
 hypercoop session dashboard
 ```
 
-`session open` abre el navegador con un ticket de inicio de sesión de un solo uso y no imprime ninguna credencial. `session dashboard` imprime la dirección, el nombre de la sesión y tu credencial, así que ejecútalo tú mismo en una terminal. El dashboard es de solo lectura para los miembros comunes y muestra lo que requiere atención, el equipo, el grafo de tareas con la ruta crítica, un tablero y un inspector de tareas. Los cambios llegan en vivo; las reservas, liberaciones y finalizaciones siguen pasando por la CLI o MCP.
+`session open` abre el navegador con un ticket de inicio de sesión de un solo uso y no imprime ninguna credencial. `session dashboard` imprime la dirección, el nombre de la sesión y tu credencial, así que ejecútalo tú mismo en una terminal. El dashboard es de solo lectura para los miembros comunes y muestra lo que requiere atención, el equipo, el grafo de tareas con la ruta crítica, un tablero y un inspector de tareas. Los cambios aparecen al instante; las reservas, liberaciones y finalizaciones siguen pasando por la CLI o MCP.
 
 Cuando `hypercoop mcp` inicia en un proyecto vinculado, abre el dashboard como máximo una vez por sesión cada 12 horas. Se omite si `[dashboard] auto_open = false` está definido en `.hypercoop/config.toml`, si `HYPERCOOP_NO_BROWSER` o `CI` están definidas, o, en Linux, si no hay `DISPLAY` ni `WAYLAND_DISPLAY`. `HYPERCOOP_BROWSER` selecciona el único lanzador de navegador que se intentará.
 

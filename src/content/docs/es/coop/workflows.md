@@ -4,7 +4,7 @@ description: Discovery, grafo de tareas, dispatch, worktrees, revisión aislada 
 order: 3
 group: Guías
 ---
-Esta página sigue una funcionalidad desde la solicitud hasta el merge. Las skills de agente que aparecen abajo son instrucciones que tu cliente carga; no agregan subcomandos a la CLI. Después de actualizar, ejecuta `hypercoop init` de nuevo para que tu cliente las reciba.
+Esta página sigue una función desde que se pide hasta el merge. Las skills de agente que aparecen abajo son instrucciones que tu cliente carga; no agregan subcomandos a la CLI. Después de actualizar, ejecuta `hypercoop init` de nuevo para que tu cliente las reciba.
 
 ## Contratos
 
@@ -14,7 +14,7 @@ Discovery te entrevista en rondas cortas y escribe tres archivos:
 | --- | --- |
 | `docs/PRD.md` | Criterios de aceptación numerados, `AC-001`, `AC-002`, etcétera. |
 | `docs/ARCHITECTURE.md` | Interfaces y límites. |
-| `docs/TASKS.md` | Una tarea por línea, con dependencias y alcances de archivos. |
+| `docs/TASKS.md` | Una tarea por línea, con dependencias y archivos que toca. |
 
 Una línea de tarea se ve así:
 
@@ -62,7 +62,7 @@ Tu cliente puede imponer límites más estrictos que los que recomienda el plan.
 hypercoop claim T001
 ```
 
-Reservar una tarea de implementación crea un worktree de Git bajo `worktree_dir` (por defecto `.hypercoop/worktrees`) en una rama llamada `hc/t001`. El worker edita solo ese worktree y hace commit allí. `--no-worktree` reserva sin crear uno, y `--allow-overlap` permite alcances de archivos que se solapan. `hypercoop release T001` devuelve una tarea.
+Reservar una tarea de implementación crea un worktree de Git bajo `worktree_dir` (por defecto `.hypercoop/worktrees`) en una rama llamada `hc/t001`. El worker edita solo ese worktree y hace commit allí. `--no-worktree` reserva sin crear uno, y `--allow-overlap` permite que dos tareas toquen los mismos archivos. `hypercoop release T001` devuelve una tarea.
 
 Las tareas de investigación no usan worktree. Su worker escribe los hallazgos en `.hypercoop/artifacts/<TASK_ID>.md`. Al reservar, Hypercoop toma una instantánea del árbol de trabajo fuera de `.hypercoop/`, y `complete` rechaza la tarea si cambiaron otros archivos.
 
@@ -109,17 +109,17 @@ En cada límite de ola, el lead escribe `.hypercoop/handoff/wave-N.md` (hecho, d
 
 Pide una skill por su nombre completo:
 
-> Use hypercoop-teamwork to implement account-level rate limits, test HTTP 429 responses and update the guide. Have a separate reviewer check the result.
+> Usa hypercoop-teamwork para implementar límites de peticiones por cuenta, probar las respuestas HTTP 429 y actualizar la guía. Que otro revisor compruebe el resultado.
 
 Roles de agente incluidos con las skills: `architect`, `worker`, `qa-auditor`, `researcher` y `product-analyst`.
 
 ## Boost, grafo y decisiones
 
-- **Boost.** Agrega `| boost: 2` a una tarea de implementación para obtener hasta dos rondas de desafío. Un retador en un contexto limpio devuelve una reproducción ejecutable; detente cuando una ronda no encuentre nueva evidencia de fallo. `boost_tasks` aparece en `hypercoop dispatch --json`.
-- **Grafo.** `hypercoop graph --edges depends,files,ac,state` imprime un grafo Mermaid. Por defecto, solo dependencias.
-- **Decisiones A/B.** `hypercoop ab-eval --save` registra la comparación de dos posiciones juzgadas en ambos órdenes de presentación. Un veredicto que se invierte pasa a ser un empate.
-- **Uso.** `hypercoop record-usage` guarda los tokens y el costo medidos; `hypercoop usage` y `hypercoop status` informan los totales.
+- Boost: agrega `| boost: 2` a una tarea de implementación para obtener hasta dos rondas de desafío. Un retador en un contexto limpio devuelve una reproducción ejecutable; detente cuando una ronda no encuentre nueva evidencia de fallo. `boost_tasks` aparece en `hypercoop dispatch --json`.
+- `hypercoop graph --edges depends,files,ac,state` imprime un grafo Mermaid; por defecto, solo dependencias.
+- `hypercoop ab-eval --save` registra la comparación de dos posiciones juzgadas en ambos órdenes de presentación. Un veredicto que se invierte pasa a ser un empate.
+- `hypercoop record-usage` guarda los tokens y el costo medidos; `hypercoop usage` y `hypercoop status` informan los totales.
 
 ## Subagentes en segundo plano
 
-Algunos clientes, como OpenCode, ejecutan subagentes en segundo plano. El lead inicia a todos los workers de una ola en un solo lote, espera el aviso de finalización en lugar de sondear, y retoma una tarea fallida continuando la misma sesión hija con los hallazgos de la revisión. Los roles de worker tienen prohibido iniciar más subagentes.
+Algunos clientes, como OpenCode, ejecutan subagentes en segundo plano. El lead inicia a todos los workers de una ola en un solo lote, espera el aviso de finalización en lugar de hacer polling, y retoma una tarea fallida continuando la misma sesión secundaria con los hallazgos de la revisión. Los roles de worker no pueden iniciar más subagentes.

@@ -38,7 +38,7 @@ hypercomp sessions [--agent AGENT] [--dir PATH] [--json]
 | --- | --- |
 | `--scope user\|project` | Escribe en la configuración de la cuenta o en el checkout actual. |
 | `--dir PATH` | Apunta a otro checkout. |
-| `--mode observe\|compact` | `observe` registra la salida elegible sin modificarla. El valor por defecto es `compact`. |
+| `--mode observe\|compact` | `observe` registra la salida compactable sin modificarla. El valor por defecto es `compact`. |
 | `--skill` | Instala además el `SKILL.md` de Hypercompact para los agentes de destino. |
 | `--tui` | Instalador interactivo. |
 | `--json` | Salida legible por máquinas. |
@@ -68,7 +68,7 @@ hypercomp around <REF_ID> [--dir PATH] [--context N] [search options] [--] [QUER
 
 - `show` devuelve el original exacto o un rango de líneas inclusivo basado en 1. `REF_ID` puede ser cualquier prefijo único de al menos 8 dígitos hexadecimales; los IDs antiguos de 32 dígitos hexadecimales siguen funcionando. Un prefijo ambiguo falla; indica más dígitos o usa `--session`.
 - `facts` informa los conteos de bytes y líneas y los conteos heurísticos de evidencia, sin texto fuente.
-- `search` encuentra líneas originales exactas mediante una consulta literal, o RE2 con `--regex`. `--related` ordena las líneas según las palabras de una pregunta en lenguaje natural. `--kind` por sí solo explora la evidencia candidata. Las búsquedas distinguen mayúsculas de minúsculas; usa `--` antes de una consulta que empiece con guion.
+- `search` encuentra líneas originales exactas con una consulta literal, o RE2 con `--regex`. `--related` ordena las líneas según las palabras de una pregunta en lenguaje natural. `--kind` por sí solo explora la evidencia candidata. Las búsquedas distinguen mayúsculas de minúsculas; usa `--` antes de una consulta que empiece con guion.
 - `around` devuelve las coincidencias con su contexto (por defecto, dos líneas a cada lado).
 
 Los resultados son JSON con rangos de líneas basados en 1. Cada página devuelve hasta 10 coincidencias y hasta 8 KiB de texto fuente; pasa el `next_after` devuelto como `--after` para continuar. Los clasificadores heurísticos indexan solo líneas candidatas, así que usa búsqueda literal o regex para identificadores exactos.
@@ -81,7 +81,7 @@ Cuando `hypercomp exec` imprime una vista plegada de una salida distinta de cero
 hypercomp skills mcp --evidence-workspace /absolute/path/to/project
 ```
 
-Esto añade una herramienta `artifact_evidence` de solo lectura, fijada a ese workspace. La ruta puede ser relativa y se resuelve respecto al directorio de trabajo del servidor. Pasa el ID de recuperación como `ref`; usa `query`, `regex: true`, `kind`, `context` y `after` para replicar la CLI. Omite `query` y `kind` para obtener los conteos del artefacto. Lee el almacén de hooks; los artefactos del relay se leen mediante `hypercomp proxy`.
+Esto añade una herramienta `artifact_evidence` de solo lectura, fijada a ese workspace. La ruta puede ser relativa y se resuelve respecto al directorio de trabajo del servidor. Pasa el ID de recuperación como `ref`; usa `query`, `regex: true`, `kind`, `context` y `after` para replicar la CLI. Omite `query` y `kind` para obtener los conteos del artefacto. Lee el almacén de hooks; los artefactos del relay se leen con `hypercomp proxy`.
 
 ## Actualizar
 
@@ -100,6 +100,6 @@ Ejecuta los comandos de recuperación desde el mismo workspace. El almacén de h
 | `HC_HOOKS_STATE_DIR` | Directorio de estado de los hooks. |
 | `XDG_STATE_HOME` | Base de la ruta de estado por defecto. |
 | `HC_ROUTER` | `1` activa el router experimental consciente del costo. Equivale a `--router` en `handle` y `exec`. |
-| `HC_AI_FALLBACK` | Junto con `ANTHROPIC_API_KEY`, permite que la salida literal elegible vaya a Anthropic en modo compact con el router activado. |
+| `HC_AI_FALLBACK` | Junto con `ANTHROPIC_API_KEY`, permite que la salida literal compactable vaya a Anthropic en modo compact con el router activado. |
 | `HC_CODEX_STATE_DIR` | Directorio de estado del relay (ruta absoluta). Consulta la [referencia del relay](/hyperai/es/docs/compact/reference/proxy/). |
 | `CODEX_HOME` | Reemplaza el directorio de configuración de usuario de Codex. |

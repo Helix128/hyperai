@@ -1,6 +1,6 @@
 ---
 title: Arquitectura
-description: Estructura de paquetes, reglas de dependencia y flujo de solicitudes de los hooks de Hypercompact y del relay de Codex.
+description: Estructura de paquetes, reglas de dependencia y flujo de peticiones de los hooks de Hypercompact y del relay de Codex.
 order: 30
 group: Arquitectura
 ---
@@ -8,7 +8,7 @@ group: Arquitectura
 Hypercompact es un único binario, `hypercomp`, con dos puntos de entrada que comparten las mismas reglas de compactación y de sesión:
 
 - Hooks: el cliente llama a `hypercomp` cada vez que emite un evento de ciclo de vida.
-- Relay: en las sesiones de Codex con clave de API, `hypercomp proxy` compacta la salida elegible dentro de la solicitud saliente a la Responses API.
+- Relay: en las sesiones de Codex con clave de API, `hypercomp proxy` compacta la salida compactable dentro de la petición saliente a la Responses API.
 
 El sistema de archivos, los protocolos de los agentes y HTTP viven en adaptadores en el borde. El núcleo no realiza E/S.
 
@@ -23,7 +23,7 @@ El sistema de archivos, los protocolos de los agentes y HTTP viven en adaptadore
 | | `internal/domain/skills` | Definiciones de skills que se sirven a los agentes. |
 | | `internal/domain/trajectory` | Planificación por presión de capacidad y checkpoints. |
 | Aplicación | `internal/application/hooks` | Envoltura de comandos, proyección de salida, eventos, búsqueda de recuperación, estadísticas. |
-| | `internal/application/proxy` | Manejo de solicitudes y respuestas mediante interfaces de codec y almacén. |
+| | `internal/application/proxy` | Manejo de peticiones y respuestas con interfaces de codec y almacén. |
 | | `internal/application/update` | Resuelve un release, verifica el SHA-256 y valida el paquete. |
 | Adaptadores | `internal/adapters/storage/fs` | Persiste los datos de sesión. |
 | | `internal/adapters/protocol/{claude,codex,agy,opencode}` | Analizan el formato de cada hook y dan forma a su respuesta. |
@@ -40,7 +40,7 @@ Los paquetes de dominio solo importan otros paquetes de dominio. Los paquetes de
 Para un resultado exitoso de Bash:
 
 1. Claude Code envía el evento y la salida de la herramienta al adaptador de protocolo de Claude.
-2. El adaptador consulta a `domain/policy` si el comando es elegible.
+2. El adaptador consulta a `domain/policy` si el comando se puede compactar.
 3. El adaptador llama a `application/hooks` para proyectar la salida.
 4. El almacén de sesión produce una vista compactada reversible y guarda el original.
 5. El adaptador devuelve la vista como `updatedToolOutput`.
@@ -49,16 +49,16 @@ Las demás herramientas reconocidas siguen la misma ruta de proyección una vez 
 
 ## Wrapper PreToolUse de Codex y Antigravity
 
-Estos clientes no pueden reescribir la salida después de que se ejecuta la herramienta. El adaptador revisa el evento y `application/hooks` planifica el comando con `domain/policy`. Si el comando es elegible, el adaptador devuelve un comando actualizado que se ejecuta mediante `hypercomp exec`. El runner lo ejecuta, captura la salida, proyecta la salida elegible, persiste la decisión e imprime la salida compactada o la original. Los comandos no elegibles reciben una respuesta neutra.
+Estos clientes no pueden reescribir la salida después de que se ejecuta la herramienta. El adaptador revisa el evento y `application/hooks` planifica el comando con `domain/policy`. Si el comando se puede compactar, el adaptador devuelve un comando actualizado que se ejecuta con `hypercomp exec`. El runner lo ejecuta, captura la salida, proyecta la salida compactable, persiste la decisión e imprime la salida compactada o la original. Los comandos no compactables reciben una respuesta neutra.
 
 ## Relay
 
-El relay local autentica al cliente, pide al coordinador de aplicación que valide y prepare el JSON de la solicitud, lo reenvía al upstream y luego registra la respuesta.
+El relay local autentica al cliente, pide al coordinador de aplicación que valide y prepare el JSON de la petición, lo reenvía al upstream y luego registra la respuesta.
 
 1. Codex envía `POST /v1/responses` con el bearer token local.
 2. El relay valida el host, el token, la ruta y el tamaño del cuerpo (límite de 64 MiB).
 3. El coordinador verifica el estado almacenado y el codec de Responses modifica solo las cadenas de salida seleccionadas.
-4. Una solicitud inválida o una sesión inconsistente devuelve un error JSON (solicitud incorrecta o conflicto). En caso contrario, el relay reenvía con la clave de API upstream y devuelve la respuesta en streaming.
+4. Una petición inválida o una sesión inconsistente devuelve un error JSON (petición incorrecta o conflicto). En caso contrario, el relay reenvía con la clave de API upstream y devuelve la respuesta en streaming.
 5. El coordinador registra las llamadas, los límites y las estadísticas.
 
 En modo compact, perder el estado transformado devuelve un conflicto en lugar de enviar bytes distintos. El almacén mantiene estable el formato JSON de la sesión, la recuperación comprueba las vistas guardadas contra el original, y el replay del relay conserva cada byte fuera de los campos proyectados.
