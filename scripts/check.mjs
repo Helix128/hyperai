@@ -198,8 +198,9 @@ assert.ok(all.some((f) => f.endsWith('fonts/barlow-condensed-700.woff2')), 'self
 assert.ok(all.some((f) => f.endsWith('fonts/OFL.txt')), 'font license');
 
 // Performance budget (T020). Ceilings sit ~10% above the measured values at the time they were set:
-// landing HTML+CSS+JS gzip 21.5 KB -> 24 KB; all shipped woff2 faces 105.8 KB -> 116 KB.
-export const BUDGET = { landingTextGzip: 24_000, fontsTotal: 116_000 };
+// landing HTML+CSS+JS gzip 21.5 KB -> 24 KB; all shipped woff2 faces 105.8 KB -> 116 KB;
+// heaviest docs page (es/docs/coop/workflows) HTML+CSS+JS gzip 13.4 KB -> 14.7 KB (T021).
+export const BUDGET = { landingTextGzip: 24_000, fontsTotal: 116_000, docsPageTextGzip: 14_700 };
 const ttf = all.filter((f) => /\.ttf$/i.test(f));
 assert.deepEqual(ttf, [], `fonts must ship as woff2, found TTF: ${ttf.join(', ')}`);
 for (const rel of ['index.html', 'es/index.html']) {
@@ -217,6 +218,12 @@ for (const rel of ['index.html', 'es/index.html']) {
   const refs = [...html.matchAll(/(?:href|src)="\/hyperai\/(_astro\/[^"]+\.(?:css|js))"/g)].map((m) => m[1]);
   const gz = [rel, ...refs].reduce((n, r) => n + gzipSync(readFileSync(join(DIST, r === rel ? rel : r)), { level: 9 }).length, 0);
   assert.ok(gz <= BUDGET.landingTextGzip, `${rel}: HTML+CSS+JS gzip ${gz} > ${BUDGET.landingTextGzip} bytes`);
+}
+for (const rel of docsKeys) {
+  const html = htmlPages[rel];
+  const refs = [...html.matchAll(/(?:href|src)="\/hyperai\/(_astro\/[^"]+\.(?:css|js))"/g)].map((m) => m[1]);
+  const gz = gzipSync(Buffer.from(html), { level: 9 }).length + refs.reduce((n, r) => n + gzipSync(readFileSync(join(DIST, r)), { level: 9 }).length, 0);
+  assert.ok(gz <= BUDGET.docsPageTextGzip, `${rel}: docs HTML+CSS+JS gzip ${gz} > ${BUDGET.docsPageTextGzip} bytes`);
 }
 
 console.log(`check: ok (self-test passed, ${text.length} text files, ${docsKeys.length} docs pages)`);
