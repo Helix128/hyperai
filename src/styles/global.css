@@ -694,8 +694,13 @@ body.is-paused .motion-dot {
     gap: 10px;
   }
 
-  .site-nav {
+  /* Keep Docs reachable without a JS menu; in-page anchors are hidden. */
+  .site-nav a:not(:last-child) {
     display: none;
+  }
+
+  .site-nav {
+    margin-inline: 8px auto;
   }
 
   .header-controls {
@@ -752,5 +757,36 @@ body.is-paused .motion-dot {
 
   .motion-btn {
     font-size: 0.7rem;
+  }
+}
+
+@media (max-width: 360px) {
+  .header-bar {
+    gap: 6px;
+  }
+
+  .header-controls {
+    gap: 4px;
+  }
+
+  .site-nav {
+    margin-inline: 4px auto;
+    font-size: 0.75rem;
+  }
+
+  .brand-name {
+    font-size: 0.9rem;
+  }
+
+  .lang-switch a {
+    padding: 4px 5px;
+  }
+
+  .header-btn {
+    padding-inline: 6px;
+  }
+
+  .motion-btn {
+    font-size: 0.65rem;
   }
 }
