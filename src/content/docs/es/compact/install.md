@@ -45,7 +45,7 @@ export PATH="$HOME/.local/bin:$PATH"
 | Solo Codex en este repositorio | `hypercomp install codex --scope project` |
 | Medir la salida que se puede compactar sin modificarla | `hypercomp install --mode observe` |
 
-`hypercomp install` sin indicar cliente abre una TUI interactiva en una terminal y, en caso contrario, configura todos los clientes. Ejecuta `hypercomp hooks status` para comprobar el registro y luego reinicia el cliente. Para quitar un registro de proyecto, usa el mismo destino y alcance:
+`hypercomp install` sin indicar cliente abre una TUI interactiva en una terminal y, en caso contrario, configura todos los clientes. Ejecuta `hypercomp hooks status` para comprobar el registro y luego reinicia el cliente. Para quitar un registro de proyecto, usa el mismo cliente y ámbito:
 
 ```sh
 hypercomp hooks uninstall codex --scope project
