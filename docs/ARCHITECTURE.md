@@ -46,3 +46,9 @@ Same Astro site, no new dependency. Content is Markdown in a content collection.
 - Internal links in Markdown are absolute: `/hyperai/docs/...` in EN, `/hyperai/es/docs/...` in ES. External links go to GitHub.
 - Files: `src/layouts/Docs.astro` (shell, header, sidebar, outline, pager), `src/styles/docs.css`, `src/scripts/docs.ts` (copy buttons, mobile nav), `src/pages/docs/[...slug].astro`, `src/pages/es/docs/[...slug].astro`, `src/pages/docs/index.astro`, `src/pages/es/docs/index.astro`, docs chrome strings in `src/docs-i18n.ts`.
 - Docs home owns the two product cards; it is not a collection entry.
+
+
+## Flowcharts and Landing Passes
+
+- Flowcharts: `scripts/remark-flowchart.mjs` (remark plugin, registered in `astro.config.mjs` `markdown.remarkPlugins`, no dependency) turns a ```mermaid fenced block that starts with `flowchart LR|TD` into a `<figure class="flow">` with inline SVG. Supported subset: `A["label"]`, `A{"label"}` decision, `A --> B`, `A -- "label" --> B`. Layered auto layout, back edges routed around. Styles in `src/styles/docs.css` (violet on coop pages, mint on compact, vermilion never). Fallback: `<figcaption class="sr-only">` text list of edges.
+- Landing passes run sequentially on the same files: critique (read-only artifact `.hypercoop/artifacts/T016.md`), layout, delight, polish, optimize. Optimize adds a size/request budget to `scripts/check.mjs`.
