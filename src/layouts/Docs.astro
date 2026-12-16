@@ -123,7 +123,7 @@ const pageTitle = t.htmlTitle(title);
         {products.map((p) => (
           <section class="docs-prod" data-product={p.prod}>
             <h2 translate="no"><a href={urlFor(lang, p.prod)}>{PRODUCT_NAME[p.prod]}</a></h2>
-            {p.groups.map((g) => (
+            {(product === null || p.prod === product) && p.groups.map((g) => (
               <div class="docs-group">
                 <h3>{g.label}</h3>
                 <ul>
