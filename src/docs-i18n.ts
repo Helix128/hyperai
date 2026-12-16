@@ -25,12 +25,11 @@ const en = {
     title: 'Documentation',
     description:
       'How to install and use Hypercompact and Hypercoop with Claude Code, Codex CLI, OpenCode and Antigravity.',
-    lead: 'Guides and reference for the two HyperAI tools.',
-    open: 'Open docs',
+    lead: 'Install steps, client setup and command reference for Hypercompact and Hypercoop.',
     cards: {
       compact: {
         role: 'Folds repetitive tool output on disk',
-        body: 'Install the hooks, connect your client, and recover folded output with `hypercomp show`.',
+        body: 'Install the hooks, connect your client, and recover folded output with hypercomp show.',
       },
       coop: {
         role: 'Isolated Git worktrees for parallel tasks',
@@ -59,16 +58,15 @@ const es: typeof en = {
     title: 'Documentación',
     description:
       'Cómo instalar y usar Hypercompact y Hypercoop con Claude Code, Codex CLI, OpenCode y Antigravity.',
-    lead: 'Guías y referencia de las dos herramientas de HyperAI.',
-    open: 'Abrir docs',
+    lead: 'Instalación, conexión con tu cliente y referencia de comandos de Hypercompact y Hypercoop.',
     cards: {
       compact: {
         role: 'Pliega en disco la salida repetitiva de herramientas',
-        body: 'Instala los hooks, conecta tu cliente y recupera la salida plegada con `hypercomp show`.',
+        body: 'Instala los hooks, conecta tu cliente y recupera la salida plegada con hypercomp show.',
       },
       coop: {
         role: 'Worktrees de Git aislados para tareas en paralelo',
-        body: 'Valida contratos, reparte el trabajo, revisa con QA aislado y fusiona con una compuerta de merge.',
+        body: 'Valida contratos, reparte el trabajo en paralelo, revisa con QA aislado y fusiona con una compuerta de merge.',
       },
     },
   },

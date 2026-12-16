@@ -121,7 +121,7 @@ const en = {
       parallel: 'PARALLEL',
       waiting: 'WAITING',
       ready: 'READY',
-      qa: 'VERIFY',
+      qa: 'REVIEW',
       merged: 'MERGED',
       head: 'HEAD',
     },
@@ -261,7 +261,7 @@ const es: Widen<Strings> = {
     },
   },
   together: {
-    title: 'Cada una funciona sola. Juntas se complementan.',
+    title: 'Cada una funciona sola. También se pueden usar juntas.',
     body: 'Si las combinas, un paquete de revisión de Hypercoop lleva una referencia de recuperación de Hypercompact para abrir las líneas exactas del fallo sin repetir toda la suite.',
     packetTitle: 'Paquete de revisión · T001',
     criterion: 'Devuelve HTTP 429 tras 60 peticiones en un minuto',
