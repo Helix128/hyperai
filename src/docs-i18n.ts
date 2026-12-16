@@ -24,17 +24,17 @@ const en = {
   home: {
     title: 'Documentation',
     description:
-      'Install, configure and operate Hypercompact and Hypercoop with Claude Code, Codex CLI, OpenCode and Antigravity.',
+      'How to install and use Hypercompact and Hypercoop with Claude Code, Codex CLI, OpenCode and Antigravity.',
     lead: 'Guides and reference for the two HyperAI tools.',
     open: 'Open docs',
     cards: {
       compact: {
         role: 'Folds repetitive tool output on disk',
-        body: 'Install the hooks and proxy, connect your client, and recover folded output on demand.',
+        body: 'Install the hooks, connect your client, and recover folded output with `hypercomp show`.',
       },
       coop: {
         role: 'Isolated Git worktrees for parallel tasks',
-        body: 'Validate contracts, dispatch workers, audit with isolated QA and merge through a gate.',
+        body: 'Validate contracts, run workers in parallel, review with isolated QA, merge through a gate.',
       },
     },
   },
@@ -44,7 +44,7 @@ const es: typeof en = {
   htmlTitle: (t: string) => `${t} · Docs de HyperAI`,
   skip: 'Saltar al contenido',
   nav: {
-    label: 'Principal de docs',
+    label: 'Navegación de las docs',
     home: 'Inicio',
     docs: 'Docs',
     lang: 'Idioma',
@@ -53,22 +53,22 @@ const es: typeof en = {
   },
   sidebar: 'Documentación',
   onThisPage: 'En esta página',
-  pager: { label: 'Páginas anterior y siguiente', prev: 'Anterior', next: 'Siguiente' },
+  pager: { label: 'Página anterior y siguiente', prev: 'Anterior', next: 'Siguiente' },
   copy: { label: 'Copiar código', done: 'Copiado', failed: 'No se pudo copiar' },
   home: {
     title: 'Documentación',
     description:
-      'Instala, configura y opera Hypercompact y Hypercoop con Claude Code, Codex CLI, OpenCode y Antigravity.',
+      'Cómo instalar y usar Hypercompact y Hypercoop con Claude Code, Codex CLI, OpenCode y Antigravity.',
     lead: 'Guías y referencia de las dos herramientas de HyperAI.',
     open: 'Abrir docs',
     cards: {
       compact: {
         role: 'Pliega en disco la salida repetitiva de herramientas',
-        body: 'Instala los hooks y el proxy, conecta tu cliente y recupera la salida plegada cuando la necesites.',
+        body: 'Instala los hooks, conecta tu cliente y recupera la salida plegada con `hypercomp show`.',
       },
       coop: {
         role: 'Worktrees de Git aislados para tareas en paralelo',
-        body: 'Valida contratos, despacha workers, audita con QA aislado y fusiona a través de una compuerta.',
+        body: 'Valida contratos, reparte el trabajo, revisa con QA aislado y fusiona con una compuerta de merge.',
       },
     },
   },
