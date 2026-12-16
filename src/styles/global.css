@@ -694,8 +694,13 @@ body.is-paused .motion-dot {
     gap: 10px;
   }
 
-  .site-nav {
+  /* Keep Docs reachable without a JS menu; in-page anchors are hidden. */
+  .site-nav a:not(:last-child) {
     display: none;
+  }
+
+  .site-nav {
+    margin-inline: 8px auto;
   }
 
   .header-controls {

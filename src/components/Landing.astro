@@ -293,7 +293,7 @@ const modules = [
     align-items: center;
     gap: 8px;
     padding-block: 4px;
-    border-bottom: 1px solid var(--line-mid);
+    border-bottom: 1px solid var(--ink-muted); /* 6.2:1 on slab; --line-strong measures only 1.8:1 */
     font-family: var(--font-mono);
     font-size: 0.8125rem;
     color: var(--ink-secondary);
@@ -447,8 +447,10 @@ const modules = [
     background: color-mix(in srgb, var(--bg-slab) 90%, var(--violet));
   }
 
-  .deploy-module:has([data-flash]) .cmd-prompt {
-    transform: translateX(2px);
+  @media (prefers-reduced-motion: no-preference) {
+    .deploy-module:has([data-flash]) .cmd-prompt {
+      transform: translateX(2px);
+    }
   }
 
   .cmd-well[data-flash='mint'] {
@@ -510,6 +512,10 @@ const modules = [
   .copy-btn:hover {
     background: var(--bg-raised-hover);
     border-color: var(--line-strong);
+  }
+
+  .copy-btn:active {
+    background: var(--bg-raised);
   }
 
   .copy-btn-mint[data-copied='true'] {
@@ -585,6 +591,12 @@ const modules = [
       order: 4;
       grid-column: 1 / -1;
       justify-self: start;
+    }
+  }
+
+  @media (pointer: coarse) {
+    .copy-btn {
+      height: 32px;
     }
   }
 
