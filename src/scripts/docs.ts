@@ -1,0 +1,59 @@
+const body = document.body;
+const root = document.documentElement;
+root.classList.add('docs-js');
+
+/* Mobile nav toggle */
+const btn = document.getElementById('docs-menu-btn') as HTMLButtonElement | null;
+const label = document.getElementById('docs-menu-label');
+const sidebar = document.getElementById('docs-sidebar');
+if (btn && sidebar && label) {
+  btn.hidden = false;
+  const set = (open: boolean) => {
+    btn.setAttribute('aria-expanded', String(open));
+    sidebar.classList.toggle('is-open', open);
+    label.textContent = (open ? body.dataset.labelClose : body.dataset.labelOpen) ?? label.textContent;
+  };
+  btn.addEventListener('click', () => set(btn.getAttribute('aria-expanded') !== 'true'));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && btn.getAttribute('aria-expanded') === 'true') {
+      set(false);
+      btn.focus();
+    }
+  });
+}
+
+/* Copy buttons on Markdown code blocks */
+const live = document.getElementById('live-status');
+document.querySelectorAll<HTMLPreElement>('.docs-prose pre').forEach((pre) => {
+  const wrap = document.createElement('div');
+  wrap.className = 'code-block';
+  pre.parentNode?.insertBefore(wrap, pre);
+  wrap.appendChild(pre);
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'code-copy';
+  const idle = body.dataset.copy ?? 'Copy';
+  b.textContent = idle;
+  b.setAttribute('aria-label', idle);
+  let timer: number | undefined;
+  b.addEventListener('click', async () => {
+    let msg = body.dataset.copied ?? 'Copied';
+    try {
+      await navigator.clipboard.writeText(pre.innerText.replace(/\n$/, ''));
+    } catch {
+      msg = body.dataset.copyFailed ?? 'Copy failed';
+      const sel = window.getSelection();
+      const r = document.createRange();
+      r.selectNodeContents(pre);
+      sel?.removeAllRanges();
+      sel?.addRange(r);
+    }
+    b.textContent = msg;
+    if (live) live.textContent = msg;
+    window.clearTimeout(timer);
+    timer = window.setTimeout(() => {
+      b.textContent = idle;
+    }, 1800);
+  });
+  wrap.appendChild(b);
+});

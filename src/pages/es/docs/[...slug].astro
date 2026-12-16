@@ -1,0 +1,24 @@
+---
+import { getCollection, render } from 'astro:content';
+import Docs from '../../../layouts/Docs.astro';
+
+export async function getStaticPaths() {
+  const all = await getCollection('docs');
+  return all
+    .filter((e) => e.id.startsWith('es/'))
+    .map((entry) => ({
+      params: { slug: entry.id.slice(3).replace(/\/?index$/, '') },
+      props: { entry },
+    }));
+}
+
+const { entry } = Astro.props;
+const { Content, headings } = await render(entry);
+const path = entry.id.slice(3).replace(/\/?index$/, '');
+---
+<Docs lang="es" title={entry.data.title} description={entry.data.description} path={path} headings={headings}>
+  <article class="docs-prose">
+    <h1>{entry.data.title}</h1>
+    <Content />
+  </article>
+</Docs>

@@ -1,0 +1,177 @@
+---
+import { getCollection } from 'astro:content';
+import '../styles/tokens.css';
+import '../styles/global.css';
+import '../styles/docs.css';
+import Mark from '../components/Mark.astro';
+import { docsStrings, PRODUCT_NAME, type DocsLang, type Product } from '../docs-i18n';
+
+interface Props {
+  lang: DocsLang;
+  title: string;
+  description: string;
+  /** Page path inside the language, e.g. "compact/clients/claude"; "" for docs home. */
+  path: string;
+  headings?: { depth: number; slug: string; text: string }[];
+}
+
+const { lang, title, description, path, headings = [] } = Astro.props;
+const t = docsStrings[lang];
+const base = import.meta.env.BASE_URL;
+const site = Astro.site!.origin;
+const other: DocsLang = lang === 'en' ? 'es' : 'en';
+
+const urlFor = (l: DocsLang, p: string) =>
+  `${base}${l === 'es' ? 'es/' : ''}docs/${p ? `${p}/` : ''}`;
+const idPath = (id: string) => id.replace(/^(en|es)\//, '').replace(/\/index$/, '');
+
+const all = await getCollection('docs');
+const paths = (l: DocsLang) => new Set(all.filter((e) => e.id.startsWith(`${l}/`)).map((e) => idPath(e.id)));
+const hasOther = path === '' || paths(other).has(path);
+const altPath = hasOther ? path : '';
+const selfUrl = `${site}${urlFor(lang, path)}`;
+const otherUrl = `${site}${urlFor(other, altPath)}`;
+const hreflangPair = hasOther
+  ? { en: lang === 'en' ? selfUrl : otherUrl, es: lang === 'es' ? selfUrl : otherUrl }
+  : null;
+
+const product = (path.split('/')[0] || null) as Product | null;
+const entries = all.filter((e) => e.id.startsWith(`${lang}/`));
+
+const products = (['compact', 'coop'] as Product[]).map((prod) => {
+  const items = entries
+    .filter((e) => e.id.split('/')[1] === prod)
+    .sort((a, b) => a.data.order - b.data.order);
+  const groups: { label: string; min: number; items: typeof items }[] = [];
+  for (const e of items) {
+    let g = groups.find((x) => x.label === e.data.group);
+    if (!g) groups.push((g = { label: e.data.group, min: e.data.order, items: [] }));
+    g.items.push(e);
+  }
+  groups.sort((a, b) => a.min - b.min);
+  return { prod, groups, flat: groups.flatMap((g) => g.items) };
+});
+
+const current = products.find((p) => p.prod === product);
+const idx = current ? current.flat.findIndex((e) => idPath(e.id) === path) : -1;
+const prev = current && idx > 0 ? current.flat[idx - 1] : null;
+const next = current && idx >= 0 ? current.flat[idx + 1] ?? null : null;
+const outline = headings.filter((h) => h.depth === 2 || h.depth === 3);
+const pageTitle = t.htmlTitle(title);
+---
+<!doctype html>
+<html lang={lang} data-product={product ?? 'none'}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{pageTitle}</title>
+    <meta name="description" content={description} />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#050608" />
+    <link rel="canonical" href={selfUrl} />
+    {hreflangPair && (
+      <>
+        <link rel="alternate" hreflang="en" href={hreflangPair.en} />
+        <link rel="alternate" hreflang="es" href={hreflangPair.es} />
+        <link rel="alternate" hreflang="x-default" href={hreflangPair.en} />
+      </>
+    )}
+    <link rel="icon" href={`${base}favicon.svg`} type="image/svg+xml" />
+    <link rel="preload" as="font" type="font/ttf" href={`${base}fonts/Bricolage_Grotesque_Bold.ttf`} crossorigin />
+    <link rel="preload" as="font" type="font/ttf" href={`${base}fonts/Figtree-Regular.ttf`} crossorigin />
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+  </head>
+  <body class="docs-body" data-label-open={t.nav.menu} data-label-close={t.nav.menuClose} data-copy={t.copy.label} data-copied={t.copy.done} data-copy-failed={t.copy.failed}>
+    <a class="skip-link" href="#main">{t.skip}</a>
+    <output id="live-status" class="sr-only" aria-live="polite"></output>
+
+    <header class="site-header">
+      <div class="wrap header-bar">
+        <a class="brand" href={lang === 'es' ? `${base}es/` : base}>
+          <Mark />
+          <span class="brand-name" translate="no">HyperAI</span>
+        </a>
+
+        <nav class="site-nav" aria-label={t.nav.label}>
+          <a href={lang === 'es' ? `${base}es/` : base}>{t.nav.home}</a>
+          <a href={urlFor(lang, '')} aria-current={path === '' ? 'page' : undefined}>{t.nav.docs}</a>
+          {products.map((p) => (
+            <a href={urlFor(lang, p.prod)} translate="no" aria-current={product === p.prod ? 'true' : undefined}>{PRODUCT_NAME[p.prod]}</a>
+          ))}
+        </nav>
+
+        <div class="header-controls">
+          <div class="lang-switch" aria-label={t.nav.lang} role="group">
+            {(['en', 'es'] as const).map((l) => (
+              <a lang={l} hreflang={l} aria-current={lang === l ? 'page' : undefined} href={urlFor(l, l === lang ? path : hasOther ? path : '')}>
+                {l.toUpperCase()}
+              </a>
+            ))}
+          </div>
+          <button type="button" class="header-btn docs-menu-btn" id="docs-menu-btn" aria-expanded="false" aria-controls="docs-sidebar" hidden>
+            <span id="docs-menu-label">{t.nav.menu}</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="wrap docs-shell" data-accent={product ?? 'none'}>
+      <aside class="docs-sidebar" id="docs-sidebar" aria-label={t.sidebar}>
+        {products.map((p) => (
+          <section class="docs-prod" data-product={p.prod}>
+            <h2 translate="no"><a href={urlFor(lang, p.prod)}>{PRODUCT_NAME[p.prod]}</a></h2>
+            {p.groups.map((g) => (
+              <div class="docs-group">
+                <h3>{g.label}</h3>
+                <ul>
+                  {g.items.map((e) => (
+                    <li>
+                      <a href={urlFor(lang, idPath(e.id))} aria-current={idPath(e.id) === path ? 'page' : undefined}>{e.data.title}</a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </section>
+        ))}
+      </aside>
+
+      <main id="main" class="docs-main" tabindex="-1">
+        <slot />
+        {(prev || next) && (
+          <nav class="docs-pager" aria-label={t.pager.label}>
+            {prev ? (
+              <a rel="prev" href={urlFor(lang, idPath(prev.id))}>
+                <span class="docs-pager-dir">{t.pager.prev}</span>
+                <span class="docs-pager-title">{prev.data.title}</span>
+              </a>
+            ) : <span />}
+            {next ? (
+              <a rel="next" class="docs-pager-next" href={urlFor(lang, idPath(next.id))}>
+                <span class="docs-pager-dir">{t.pager.next}</span>
+                <span class="docs-pager-title">{next.data.title}</span>
+              </a>
+            ) : <span />}
+          </nav>
+        )}
+      </main>
+
+      {outline.length > 0 && (
+        <nav class="docs-outline" aria-labelledby="docs-outline-title">
+          <h2 id="docs-outline-title">{t.onThisPage}</h2>
+          <ul>
+            {outline.map((h) => (
+              <li class={`d${h.depth}`}><a href={`#${h.slug}`}>{h.text}</a></li>
+            ))}
+          </ul>
+        </nav>
+      )}
+    </div>
+
+    <script>
+      import '../scripts/docs.ts';
+    </script>
+  </body>
+</html>
