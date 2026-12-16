@@ -499,9 +499,9 @@ function createCompactInstrument(): (dt: number, elapsed: number) => void {
   const ctx = canvas.getContext('2d');
   if (!ctx) return () => {};
 
-  const foldedLabel = canvas.getAttribute('data-folded-label') ?? '0123456789ab · 2:249';
+  const foldedLabel = canvas.getAttribute('data-folded-label') ?? 'Saved as 0123456789ab';
   const openLabel = canvas.getAttribute('data-open-label') ?? '250 lines recalled';
-  const cacheCaption = canvas.getAttribute('data-cache-caption') ?? 'local store · 0123456789ab';
+  const cacheCaption = canvas.getAttribute('data-cache-caption') ?? 'kept on your disk';
 
   const LINE_COUNT = 250;
   const lineWidths = new Float32Array(LINE_COUNT);
@@ -654,7 +654,7 @@ function createCompactInstrument(): (dt: number, elapsed: number) => void {
 
     // Output recovery badge inside canvas
     const pillText = c > 0.5 ? foldedLabel : openLabel;
-    ctx.font = '500 10.5px "IBM Plex Mono", monospace';
+    ctx.font = '600 11.5px Figtree, system-ui, sans-serif';
     const pillW = Math.ceil(ctx.measureText(pillText).width) + 22;
     const pillH = 26;
     const pillX = outX - pillW;
@@ -672,11 +672,10 @@ function createCompactInstrument(): (dt: number, elapsed: number) => void {
     ctx.fillText(pillText, pillX + pillW / 2, centerY + 0.5);
 
     // Subtle calibration labels
-    ctx.font = '400 9.5px "IBM Plex Mono", monospace';
+    ctx.font = '500 10.5px Figtree, system-ui, sans-serif';
     ctx.fillStyle = 'rgba(134, 146, 166, 0.8)';
     ctx.textAlign = 'left';
-    ctx.fillText('001', intakeX, padTop - 10);
-    ctx.fillText('250', intakeX, height - 10);
+    
 
     ctx.textAlign = 'center';
     ctx.fillText(cacheCaption, lensX, height - 10);

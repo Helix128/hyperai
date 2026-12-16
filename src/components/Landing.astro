@@ -273,7 +273,6 @@ const modules = [
     gap: 8px;
     padding-block: 4px;
     border-bottom: 1px solid var(--ink-muted); /* 6.2:1 on slab; --line-strong measures only 1.8:1 */
-    font-family: var(--font-mono);
     font-size: 0.8125rem;
     color: var(--ink-secondary);
     transition: color var(--dur-state) var(--ease-swiss), border-color var(--dur-state) var(--ease-swiss);
@@ -304,7 +303,6 @@ const modules = [
     padding: 11px 16px;
     background: var(--bg-slab-deep);
     border-bottom: 1px solid var(--line);
-    font-family: var(--font-mono);
     font-size: 0.8125rem;
     color: var(--ink-secondary);
   }
@@ -349,7 +347,8 @@ const modules = [
   }
 
   .module-role {
-    font-family: var(--font-mono);
+    flex-basis: 100%;
+    line-height: 1.45;
     font-size: 0.8rem;
     color: var(--ink-muted);
   }
@@ -430,7 +429,6 @@ const modules = [
     border: 1px solid var(--line-mid);
     background: var(--bg-raised);
     box-shadow: var(--specular);
-    font-family: var(--font-mono);
     font-size: 0.8rem;
     font-weight: 500;
     color: var(--ink-primary);
@@ -480,7 +478,6 @@ const modules = [
 
   .console-foot p {
     max-width: none;
-    font-family: var(--font-mono);
     font-size: 0.8rem;
     line-height: 1.5;
     color: var(--ink-muted);

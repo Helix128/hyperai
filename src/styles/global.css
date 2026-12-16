@@ -421,7 +421,6 @@ pre,
   border: 1px solid var(--line-mid);
   background: var(--bg-raised);
   color: var(--ink-secondary);
-  font-family: var(--font-mono);
   font-size: 0.8rem;
   font-weight: 500;
   line-height: 1.4;
