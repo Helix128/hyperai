@@ -56,9 +56,9 @@
   --header-height-mobile: 58px;
   --measure-prose: 54ch;
 
-  --radius: 2px;
+  --radius: 3px;
   --radius-slab: 3px;
-  --radius-pill: 999px;
+  --radius-pill: 3px;
 
   /* Motion Curves & Durations */
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
