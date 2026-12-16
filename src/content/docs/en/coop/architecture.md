@@ -9,7 +9,7 @@ Hypercoop is a Rust binary that exposes one set of operations through two front 
 ## Principles
 
 - Contracts are the source of truth: `docs/PRD.md`, `docs/ARCHITECTURE.md`, `docs/TASKS.md`.
-- Hypercoop does not run AI clients. The client starts agents; Hypercoop plans, tracks and gates.
+- Hypercoop plans, tracks and gates, but your client starts the agents.
 - Git stays authoritative for code. State lives under `.hypercoop/`, and the server of a shared session stores coordination metadata only.
 
 ## Modules

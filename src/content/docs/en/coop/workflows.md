@@ -115,10 +115,10 @@ Agent roles shipped with the skills: `architect`, `worker`, `qa-auditor`, `resea
 
 ## Boost, graph and decisions
 
-- **Boost.** Add `| boost: 2` to an implementation task for up to two challenge rounds. A challenger in a clean context returns an executable reproduction; stop when a round finds no new failing evidence. `boost_tasks` appears in `hypercoop dispatch --json`.
-- **Graph.** `hypercoop graph --edges depends,files,ac,state` prints a Mermaid graph. The default is dependencies only.
-- **A/B decisions.** `hypercoop ab-eval --save` records a comparison of two positions judged in both presentation orders. A verdict that flips becomes a tie.
-- **Usage.** `hypercoop record-usage` stores measured tokens and cost; `hypercoop usage` and `hypercoop status` report totals.
+- Boost: add `| boost: 2` to an implementation task for up to two challenge rounds. A challenger in a clean context returns an executable reproduction; stop when a round finds no new failing evidence. `boost_tasks` appears in `hypercoop dispatch --json`.
+- `hypercoop graph --edges depends,files,ac,state` prints a Mermaid graph. The default is dependencies only.
+- `hypercoop ab-eval --save` records a comparison of two positions judged in both presentation orders. A verdict that flips becomes a tie.
+- `hypercoop record-usage` stores measured tokens and cost; `hypercoop usage` and `hypercoop status` report totals.
 
 ## Background subagents
 
