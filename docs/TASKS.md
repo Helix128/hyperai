@@ -13,6 +13,6 @@
 - [x] T009: Docs shell: content collection, Docs layout with sidebar, outline, pager, copy buttons, EN/ES routes, docs home, header link from landing, brand-true docs styles | depends: T007 | accepts: AC-016, AC-018, AC-019 | files: src/content.config.ts, src/layouts/Docs.astro, src/styles/docs.css, src/scripts/docs.ts, src/docs-i18n.ts, src/pages/docs/[...slug].astro, src/pages/docs/index.astro, src/pages/es/docs/[...slug].astro, src/pages/es/docs/index.astro, src/components/Landing.astro, src/i18n.ts | class: impl | milestone: docs
 - [x] T010: Write Hypercompact EN docs from ../hypercompact sources | depends: T007 | accepts: AC-017 | files: src/content/docs/en/compact/ | class: impl | milestone: docs
 - [x] T011: Write Hypercoop EN docs from ../hypercoop sources | depends: T007 | accepts: AC-017 | files: src/content/docs/en/coop/ | class: impl | milestone: docs
-- [ ] T012: Spanish Hypercompact docs | depends: T010 | accepts: AC-019 | files: src/content/docs/es/compact/ | class: impl | milestone: docs
-- [ ] T013: Spanish Hypercoop docs | depends: T011 | accepts: AC-019 | files: src/content/docs/es/coop/ | class: impl | milestone: docs
-- [ ] T014: Docs checks in check.mjs, design records, browser verification at 320/1280 | depends: T009, T012, T013 | accepts: AC-018, AC-020 | files: scripts/check.mjs, DESIGN.md, .impeccable/design.json | class: impl | milestone: docs
+- [x] T012: Spanish Hypercompact docs | depends: T010 | accepts: AC-019 | files: src/content/docs/es/compact/ | class: impl | milestone: docs
+- [x] T013: Spanish Hypercoop docs | depends: T011 | accepts: AC-019 | files: src/content/docs/es/coop/ | class: impl | milestone: docs
+- [x] T014: Docs checks in check.mjs, design records, browser verification at 320/1280 | depends: T009, T012, T013 | accepts: AC-018, AC-020 | files: scripts/check.mjs, DESIGN.md, .impeccable/design.json | class: impl | milestone: docs
