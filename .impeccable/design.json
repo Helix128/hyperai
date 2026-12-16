@@ -66,13 +66,12 @@
     "pauseToggle": "#motion-toggle (visible text label toggle without aria-pressed)",
     "easings": {
       "outExpo": "cubic-bezier(0.16, 1, 0.3, 1)",
-      "swiss": "cubic-bezier(0.22, 1, 0.36, 1)",
-      "exit": "cubic-bezier(0.4, 0, 1, 1)"
+      "swiss": "cubic-bezier(0.22, 1, 0.36, 1)"
     },
     "mechanisms": [
-      "Fixed WebGL2 6-octave rotated FBM domain-warped dark silk shader with analytic normals and Canvas2D fallback",
+      "Fixed WebGL2 6-octave rotated FBM domain-warped dark silk shader with analytic normals and Canvas2D fallback; off at <=820px and under reduced motion",
       "High-DPI 60fps Canvas2D optical compressor funnel synchronized with native <details> WAAPI disclosure",
-      "Scatter-gather SVG Bézier DAG with glowing photon packets, inactive-node staging (opacity 0.32), and sweeping Merge Gate laser",
+      "Scatter-gather SVG Bézier DAG with flat packets, inactive-node staging (opacity 0.32)",
       "Cross-document EN <-> ES @view-transition under prefers-reduced-motion: no-preference",
       "Static-first safe [data-reveal] IntersectionObserver + passive scroll sweep"
     ]
@@ -83,10 +82,10 @@
     "compact": "12-col 5/7 asymmetric spread pairing single local benchmark ledger (-74.98%) with fused Optical Compressor Funnel + native <details> Agent Terminal",
     "coop": "Full-width scatter-gather worktree pipeline chamber with 3 clickable CLI phase tabs (validate, dispatch, ready)",
     "together": "12-col 5/7 ledger with vermilion-topped AC-002 review packet and copyable hypercomp recovery command",
-    "docs": "Docs shell: header + 3-column grid (15rem product sidebar / 74ch prose / 13rem outline; 2 columns <1100px, 1 + Menu disclosure <820px); accent mint for Hypercompact, violet-bright for Hypercoop; 3px radius on sidebar links, inline code and copy button; Shiki github-dark code blocks on slab-deep with comment grey lifted to muted ink (6.2:1); JS-injected .code-copy buttons; every page twinned at /es/docs with lang and reciprocal hreflang; shares landing tokens, 3px radius, type scale and 320px-fit header; copy buttons 28px (32px coarse) with ink-muted 3:1 border, :active, accent success state and whole-block tint, vermilion only on failure; hover border lifts only under (hover: hover); transitions gated by prefers-reduced-motion: no-preference; .flow figure strokes in ink-muted; docs page weight budget 14.7 KB gzip HTML+CSS+JS"
+    "docs": "Docs shell: header + 3-column grid (15rem product sidebar / 74ch prose / 13rem outline; 2 columns <1100px, 1 + Menu disclosure <820px); accent mint for Hypercompact, violet-bright for Hypercoop; 3px radius on sidebar links, inline code and copy button; Shiki github-dark code blocks on slab-deep with comment grey lifted to muted ink (6.2:1); JS-injected .code-copy buttons; every page twinned at /es/docs with lang and reciprocal hreflang; shares landing tokens, 3px radius, type scale and 320px-fit header; copy buttons 28px (32px coarse) with ink-muted 3:1 border, :active, accent success state and whole-block tint, vermilion only on failure; hover border lifts only under (hover: hover); transitions gated by prefers-reduced-motion: no-preference; .flow figure strokes in ink-muted; docs home as ruled rows; docs page weight budget 14.7 KB gzip HTML+CSS+JS"
   },
   "performanceBudget": {
-    "landingHtmlCssJsGzipBytesMax": 24000,
+    "landingHtmlCssJsGzipBytesMax": 23700,
     "fontsWoff2TotalBytesMax": 116000,
     "ttfAllowed": false,
     "fontFormat": "woff2 Latin+Latin-1 subset",
@@ -95,5 +94,17 @@
       "after": 107209
     },
     "enforcedBy": "scripts/check.mjs"
+  },
+  "humanize": {
+    "headlineInk": "flat --ink, no gradient text",
+    "terminalDots": "none; console and terminal use a plain text title",
+    "rules": "neutral 1px --line; 2px role top rule only on install console and QA packet",
+    "labelFloorRem": 0.8,
+    "glowAndBlur": "none; no backdrop-filter, no filter blur, no glow shadows (only --specular 1px inset)",
+    "countersAndCards": "removed; docs home uses ruled rows",
+    "mobileDag": "compact layout on narrow screens",
+    "mobileHeader": "<=820px: brand and controls row plus scrolling section strip (87px on landing)",
+    "shader": "off at <=820px and under prefers-reduced-motion",
+    "emDashGuard": "scripts/check.mjs fails on U+2014 in visible HTML text outside code/pre"
   }
 }
