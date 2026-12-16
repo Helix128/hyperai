@@ -181,6 +181,13 @@ assert.ok(docsKeys.length > 0, 'docs pages exist');
 const docsErrors = checkDocs(htmlPages, new Set(all.map((f) => f.slice(DIST.length))));
 assert.deepEqual(docsErrors, [], `docs:\n  ${docsErrors.join('\n  ')}`);
 
+// Flowcharts render at build time: no mermaid code block may survive, and the workflows pages carry the SVG.
+for (const k of docsKeys) assert.ok(!/class="[^"]*\blanguage-mermaid\b/.test(htmlPages[k]), `${k}: unrendered mermaid block`);
+for (const k of ['docs/coop/workflows/index.html', 'es/docs/coop/workflows/index.html']) {
+  assert.ok(k in htmlPages, `${k}: page exists`);
+  assert.match(htmlPages[k], /<figure class="flow"[^>]*>\s*<svg\b[^>]*role="img"/, `${k}: figure.flow svg`);
+}
+
 // OFL.txt is the font's license text, not markup; it is exempt from the scan.
 for (const f of text.filter((f) => !f.endsWith('OFL.txt'))) {
   const errors = scan(readFileSync(f, 'utf8'));
