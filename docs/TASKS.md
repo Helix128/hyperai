@@ -17,7 +17,7 @@
 - [x] T013: Spanish Hypercoop docs | depends: T011 | accepts: AC-019 | files: src/content/docs/es/coop/ | class: impl | milestone: docs
 - [x] T014: Docs checks in check.mjs, design records, browser verification at 320/1280 | depends: T009, T012, T013 | accepts: AC-018, AC-020 | files: scripts/check.mjs, DESIGN.md, .impeccable/design.json | class: impl | milestone: docs
 - [ ] T015: Render mermaid flowcharts as inline SVG via remark plugin, style, check | depends: T014 | accepts: AC-021 | files: scripts/remark-flowchart.mjs, astro.config.mjs, src/styles/docs.css, scripts/check.mjs | class: impl | milestone: polish
-- [ ] T016: Impeccable critique of the landing, EN and ES, desktop and 390px | depends: T014 | accepts: AC-022 | files: .hypercoop/artifacts/T016.md | class: research | milestone: polish
+- [x] T016: Impeccable critique of the landing, EN and ES, desktop and 390px | depends: T014 | accepts: AC-022 | files: .hypercoop/artifacts/T016.md | class: research | milestone: polish
 - [ ] T017: Layout pass on the landing from the critique | depends: T016 | accepts: AC-022 | files: src/components/Landing.astro, src/styles/global.css, src/styles/tokens.css | class: impl | milestone: polish
 - [ ] T018: Delight pass: purposeful motion and microinteractions | depends: T017 | accepts: AC-022 | files: src/components/Landing.astro, src/components/Mark.astro, src/styles/global.css, src/styles/motion.css | class: impl | milestone: polish
 - [ ] T019: Polish pass: alignment, states, copy, focus, a11y, both languages | depends: T018, T015 | accepts: AC-022 | files: src/components/Landing.astro, src/styles/global.css, src/styles/motion.css, src/i18n.ts | class: impl | milestone: polish
