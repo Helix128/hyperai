@@ -407,7 +407,7 @@ pre,
   display: inline-flex;
   align-items: center;
   padding: 2px 8px;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius);
   border: 1px solid var(--line-mid);
   background: var(--bg-raised);
   color: var(--ink-secondary);
