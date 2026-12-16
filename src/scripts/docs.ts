@@ -49,10 +49,12 @@ document.querySelectorAll<HTMLPreElement>('.docs-prose pre').forEach((pre) => {
       sel?.addRange(r);
     }
     b.textContent = msg;
+    b.dataset.copied = msg === (body.dataset.copied ?? 'Copied') ? 'true' : 'failed';
     if (live) live.textContent = msg;
     window.clearTimeout(timer);
     timer = window.setTimeout(() => {
       b.textContent = idle;
+      delete b.dataset.copied;
     }, 1800);
   });
   wrap.appendChild(b);
