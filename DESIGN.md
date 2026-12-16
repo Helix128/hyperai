@@ -51,3 +51,12 @@ typography:
 
 - **Static-First Safety**: All content renders at `opacity: 1; transform: none` without JavaScript or under `prefers-reduced-motion: reduce`; native `<details>` recall works without JS.
 - **Single-Clock Motion Control**: One master `requestAnimationFrame` clock drives the WebGL2 silk shader (with Canvas2D fallback), Canvas2D optical compressor funnel, and SVG DAG packets; clicking `Pause motion` or enabling `prefers-reduced-motion: reduce` halts all ambient and autonomous motion cleanly while keeping manual controls responsive.
+
+## Docs
+
+- **Shell (`Docs.astro`, `docs.css`)**: Same header and tokens as the landing, on a quiet `void → ground` reading surface. Three columns at desktop (`15rem` product sidebar / `74ch` prose / `13rem` page outline), two under `1100px`, one under `820px` where the sidebar becomes a `Menu` disclosure (static and open without JS).
+- **Accent by product**: Mint for Hypercompact pages, `violet-bright` for Hypercoop pages and the docs home cards. Accent drives links, current-page rail (`1px` left rule on a `*-dim` wash), focus ring, and blockquote rule. Sidebar links, inline code, and the copy button use the sharp `3px` slab radius.
+- **Code blocks**: Shiki `github-dark` tokens over the `slab-deep` surface with a `3px` corner and specular edge; scrolls inside the box, focusable `<pre>` with accent ring. Comment grey is lifted to `--ink-muted` (`6.2:1`, the Shiki default is `4.1:1`). Every other token measures `7.5:1` or better.
+- **Copy buttons**: One `.code-copy` per block, injected by `docs.ts` only when JS runs; label flips to a confirmation, nothing else moves.
+- **EN / ES**: Every page has a twin at `/es/docs/...`, `<html lang>` set per language, reciprocal `hreflang`, and the `EN / ES` switch lands on the same page. `scripts/check.mjs` enforces twins, one `<h1>`, and resolving links and anchors.
+

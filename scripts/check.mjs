@@ -81,6 +81,75 @@ function selfTest() {
   for (const sample of good) assert.deepEqual(scan(sample), [], `self-test: false alarm on ${sample}`);
 }
 
+// AC-018 / AC-020: docs pages. Pure over a {relPath: html} map so the self-test can feed bad samples.
+const idsOf = (html) => new Set([...html.matchAll(/\bid\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi)].map(value));
+
+export function checkDocs(pages, assets) {
+  const errors = [];
+  const keys = Object.keys(pages);
+  const en = keys.filter((k) => k.startsWith('docs/'));
+  const es = keys.filter((k) => k.startsWith('es/docs/'));
+  for (const k of en) if (!(`es/${k}` in pages)) errors.push(`${k}: no Spanish twin es/${k}`);
+  for (const k of es) if (!(k.slice(3) in pages)) errors.push(`${k}: no English twin ${k.slice(3)}`);
+  for (const k of [...en, ...es]) {
+    const html = pages[k];
+    const lang = k.startsWith('es/') ? 'es' : 'en';
+    const other = lang === 'es' ? 'en' : 'es';
+    const h1 = (html.match(/<h1[\s>]/gi) ?? []).length;
+    if (h1 !== 1) errors.push(`${k}: expected exactly one <h1>, found ${h1}`);
+    if (!new RegExp(`<html[^>]*\\blang=["']?${lang}\\b`, 'i').test(html)) errors.push(`${k}: <html lang> is not ${lang}`);
+    const alt = (l) => new RegExp(`<link[^>]*hreflang=["']?${l}["']?[^>]*>`, 'i');
+    const twin = other === 'es' ? `es/${k}` : k.slice(3);
+    const twinUrl = SITE + twin.replace(/index\.html$/, '');
+    const selfUrl = SITE + k.replace(/index\.html$/, '');
+    const otherTag = html.match(alt(other))?.[0] ?? '';
+    const selfTag = html.match(alt(lang))?.[0] ?? '';
+    if (!otherTag.includes(`href="${twinUrl}"`)) errors.push(`${k}: hreflang ${other} should point to ${twinUrl}`);
+    if (!selfTag.includes(`href="${selfUrl}"`)) errors.push(`${k}: hreflang ${lang} should point to ${selfUrl}`);
+    for (const m of html.matchAll(/<a\b[^>]*>/gi)) {
+      const h = [...m[0].matchAll(attr('href'))].map(value)[0];
+      if (!h || !h.startsWith(BASE)) continue;
+      const [path, rawHash] = h.split('#');
+      const hash = rawHash && decodeURIComponent(rawHash);
+      const rel = path.slice(BASE.length);
+      const target = rel === '' || rel.endsWith('/') ? `${rel}index.html` : rel;
+      if (target in pages) {
+        if (hash && !idsOf(pages[target]).has(hash)) errors.push(`${k}: anchor #${hash} missing in ${target}`);
+      } else if (assets.has(target)) {
+        // plain asset (css, svg, font): exists
+      } else if (assets.has(`${rel.replace(/\/$/, '')}/index.html`)) {
+        // directory without trailing slash resolves to its index
+      } else errors.push(`${k}: broken internal link ${h}`);
+    }
+  }
+  return errors;
+}
+
+function docsSelfTest() {
+  const page = (lang, h1 = '<h1>t</h1>', body = '', rel = 'docs/a/index.html') => {
+    const en = SITE + rel.replace(/^es\//, '').replace('index.html', '');
+    const es = SITE + 'es/' + rel.replace(/^es\//, '').replace('index.html', '');
+    return `<html lang="${lang}"><head><link rel="alternate" hreflang="en" href="${en}"><link rel="alternate" hreflang="es" href="${es}"></head><body>${h1}${body}<h2 id="x">x</h2></body></html>`;
+  };
+  const ok = { 'docs/a/index.html': page('en'), 'es/docs/a/index.html': page('es', undefined, undefined, 'es/docs/a/index.html') };
+  const assets = new Set(Object.keys(ok));
+  assert.deepEqual(checkDocs(ok, assets), [], 'self-test: docs false alarm');
+  const mut = (f) => f({ ...ok });
+  const bad = [
+    mut((p) => (delete p['es/docs/a/index.html'], p)),
+    mut((p) => (delete p['docs/a/index.html'], p)),
+    mut((p) => ({ ...p, 'docs/a/index.html': page('en', '') })),
+    mut((p) => ({ ...p, 'docs/a/index.html': page('en', '<h1>a</h1><h1>b</h1>') })),
+    mut((p) => ({ ...p, 'docs/a/index.html': page('es') })),
+    mut((p) => ({ ...p, 'docs/a/index.html': page('en').replace(/<link[^>]*hreflang="es"[^>]*>/, '') })),
+    mut((p) => ({ ...p, 'docs/a/index.html': page('en', undefined, '<a href="/hyperai/docs/nope/">x</a>') })),
+    mut((p) => ({ ...p, 'docs/a/index.html': page('en', undefined, '<a href="/hyperai/docs/a/#missing">x</a>') })),
+  ];
+  for (const [i, pages] of bad.entries()) assert.ok(checkDocs(pages, new Set(Object.keys(pages))).length > 0, `self-test: docs bad sample ${i} missed`);
+  const goodLink = { ...ok, 'docs/a/index.html': page('en', undefined, '<a href="/hyperai/docs/a/#x">x</a><a href="/hyperai/favicon.svg">f</a>') };
+  assert.deepEqual(checkDocs(goodLink, new Set([...Object.keys(goodLink), 'favicon.svg'])), [], 'self-test: docs good link flagged');
+}
+
 const files = (dir) =>
   readdirSync(dir).flatMap((f) => {
     const p = join(dir, f);
@@ -88,6 +157,7 @@ const files = (dir) =>
   });
 
 selfTest();
+docsSelfTest();
 const all = files(DIST);
 const text = all.filter((f) => /\.(html|css|js|svg|xml|txt)$/.test(f));
 
@@ -103,6 +173,14 @@ for (const [lang, rel] of Object.entries(pages)) {
   assert.ok(html.includes('hypercomp show 0123456789ab --lines 2:249'), `${rel}: call number in static HTML`);
 }
 
+const htmlPages = Object.fromEntries(
+  all.filter((f) => f.endsWith('.html')).map((f) => [f.slice(DIST.length), readFileSync(f, 'utf8')]),
+);
+const docsKeys = Object.keys(htmlPages).filter((k) => /^(es\/)?docs\//.test(k));
+assert.ok(docsKeys.length > 0, 'docs pages exist');
+const docsErrors = checkDocs(htmlPages, new Set(all.map((f) => f.slice(DIST.length))));
+assert.deepEqual(docsErrors, [], `docs:\n  ${docsErrors.join('\n  ')}`);
+
 // OFL.txt is the font's license text, not markup; it is exempt from the scan.
 for (const f of text.filter((f) => !f.endsWith('OFL.txt'))) {
   const errors = scan(readFileSync(f, 'utf8'));
@@ -111,4 +189,4 @@ for (const f of text.filter((f) => !f.endsWith('OFL.txt'))) {
 assert.ok(all.some((f) => f.endsWith('fonts/barlow-condensed-700.woff2')), 'self-hosted font');
 assert.ok(all.some((f) => f.endsWith('fonts/OFL.txt')), 'font license');
 
-console.log(`check: ok (self-test passed, ${text.length} text files)`);
+console.log(`check: ok (self-test passed, ${text.length} text files, ${docsKeys.length} docs pages)`);

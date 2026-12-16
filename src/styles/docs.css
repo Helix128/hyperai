@@ -64,7 +64,7 @@ html[data-product='coop'] .docs-body {
   margin-left: -10px;
   border-left: 1px solid transparent;
   color: var(--ink-secondary);
-  border-radius: var(--radius);
+  border-radius: var(--radius-slab);
   transition: color var(--dur-state) var(--ease-swiss), background-color var(--dur-state) var(--ease-swiss);
 }
 .docs-group a:hover { color: var(--ink-primary); background: var(--bg-raised); }
@@ -130,7 +130,7 @@ html[data-product='coop'] .docs-body {
   padding: 0.12em 0.4em;
   background: var(--bg-raised);
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: var(--radius-slab);
   color: var(--ink-primary);
   overflow-wrap: anywhere;
 }
@@ -177,11 +177,14 @@ html[data-product='coop'] .docs-body {
   color: var(--ink-primary);
   background: var(--bg-raised);
   border: 1px solid var(--line-mid);
-  border-radius: var(--radius);
+  border-radius: var(--radius-slab);
   cursor: pointer;
   transition: background-color var(--dur-state) var(--ease-swiss), border-color var(--dur-state) var(--ease-swiss);
 }
 .code-copy:hover { background: var(--bg-raised-hover); border-color: var(--accent-line); }
+
+/* Shiki github-dark comment grey is 4.1:1 on the slab; lift it to the muted ink (6.2:1). */
+.docs-prose pre span[style*='6A737D' i] { color: var(--ink-muted) !important; }
 
 /* Pager */
 .docs-pager { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 56px; max-width: 74ch; }

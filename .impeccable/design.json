@@ -24,7 +24,10 @@
   "typography": {
     "display": {
       "fontFamily": "'Bricolage Grotesque', system-ui, -apple-system, sans-serif",
-      "fontWeights": [600, 700],
+      "fontWeights": [
+        600,
+        700
+      ],
       "letterSpacing": "-0.03em",
       "selfHosted": [
         "/hyperai/fonts/Bricolage_Grotesque_SemiBold.ttf",
@@ -33,7 +36,11 @@
     },
     "sans": {
       "fontFamily": "'Figtree', system-ui, -apple-system, sans-serif",
-      "fontWeights": [400, 500, 600],
+      "fontWeights": [
+        400,
+        500,
+        600
+      ],
       "measure": "54ch",
       "selfHosted": [
         "/hyperai/fonts/Figtree-Regular.ttf",
@@ -43,7 +50,10 @@
     },
     "mono": {
       "fontFamily": "'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace",
-      "fontWeights": [400, 500],
+      "fontWeights": [
+        400,
+        500
+      ],
       "fontVariantNumeric": "tabular-nums",
       "selfHosted": [
         "/hyperai/fonts/IBM_Plex_Mono.ttf",
@@ -72,6 +82,7 @@
     "heroInstall": "12-col 7/5 asymmetric spread with Bricolage Grotesque headline and Matte Dual-Install Console (2px mint & violet top role rules, <wbr> URL wrapping, 1-click copy)",
     "compact": "12-col 5/7 asymmetric spread pairing single local benchmark ledger (-74.98%) with fused Optical Compressor Funnel + native <details> Agent Terminal",
     "coop": "Full-width scatter-gather worktree pipeline chamber with 3 clickable CLI phase tabs (validate, dispatch, ready)",
-    "together": "12-col 5/7 ledger with vermilion-topped AC-002 review packet and copyable hypercomp recovery command"
+    "together": "12-col 5/7 ledger with vermilion-topped AC-002 review packet and copyable hypercomp recovery command",
+    "docs": "Docs shell: header + 3-column grid (15rem product sidebar / 74ch prose / 13rem outline; 2 columns <1100px, 1 + Menu disclosure <820px); accent mint for Hypercompact, violet-bright for Hypercoop; 3px radius on sidebar links, inline code and copy button; Shiki github-dark code blocks on slab-deep with comment grey lifted to muted ink (6.2:1); JS-injected .code-copy buttons; every page twinned at /es/docs with lang and reciprocal hreflang"
   }
 }
