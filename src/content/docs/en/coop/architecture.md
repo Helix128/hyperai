@@ -1,6 +1,6 @@
 ---
 title: Architecture
-description: How Hypercoop is built: contracts, dispatch, worktrees, review, merge gate and shared sessions.
+description: "How Hypercoop is built: contracts, dispatch, worktrees, review, merge gate and shared sessions."
 order: 30
 group: Architecture
 ---
