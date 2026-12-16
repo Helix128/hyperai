@@ -22,6 +22,7 @@ const en = {
   nav: {
     label: 'Primary',
     install: 'Install',
+    docs: 'Docs',
     compact: 'Hypercompact',
     coop: 'Hypercoop',
     together: 'Together',
@@ -155,6 +156,7 @@ const es: Widen<Strings> = {
   nav: {
     label: 'Principal',
     install: 'Instalar',
+    docs: 'Docs',
     compact: 'Hypercompact',
     coop: 'Hypercoop',
     together: 'Juntas',
