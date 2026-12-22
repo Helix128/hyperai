@@ -167,12 +167,13 @@ for (const lang of ['en', 'es']) {
     if (size[0] >= 1280)
       await test(`${name}: first view`, async () => {
         await open(lang, size);
-        const out = await run(() =>
-          ['.site-nav', 'h1', '.lede', '.cta .sh .cmd', '.cta .sh [data-copy]', '[data-term]'].filter((s) => {
+        const wanted = ['.site-nav', 'h1', '.lede', '.cta .sh .cmd', '.cta .sh [data-copy]', '[data-term]', ...(size[0] === 1440 ? ['.summary', '[data-recall]'] : [])];
+        const out = await run((selectors) =>
+          selectors.filter((s) => {
             const e = document.querySelector(s);
             const r = e.getBoundingClientRect();
             return !(e.checkVisibility() && r.top >= 0 && r.bottom <= innerHeight);
-          }),
+          }), wanted,
         );
         assert.deepEqual(out, [], 'not fully in the first view');
       });

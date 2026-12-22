@@ -30,18 +30,15 @@ const clients = ['Claude Code', 'Codex CLI', 'OpenCode', 'Antigravity'];
   </div>
 
   <div class="cta" data-cta>
-    <div class="os" role="group" aria-label={t.system}>
-      <button type="button" data-system="sh" aria-pressed="true">Linux</button>
-      <button type="button" data-system="ps1" aria-pressed="false">Windows</button>
-    </div>
     <div class="sh"><p class="os-name">Linux</p><Command lang={lang} tool="linux" /></div>
     <div class="ps1"><p class="os-name">Windows (PowerShell)</p><Command lang={lang} tool="windows" /></div>
-    <p class="note">{t.platforms}</p>
-    <p class="note links">
-      <span>{t.installDocs} <a href={`${docs}compact/install/`}>Hypercompact</a> · <a href={`${docs}coop/install/`}>Hypercoop</a></span>
-      <a href={`${docs}compact/benchmarks/`}>{t.benchmarks}</a>
-      <a href={`${docs}compact/security/`}>{t.sensitive}</a>
-    </p>
+    <div class="under">
+      <p class="note">{t.platforms}</p>
+      <div class="os" role="group" aria-label={t.system}>
+        <button type="button" data-system="sh" aria-pressed="true">Linux</button>
+        <button type="button" data-system="ps1" aria-pressed="false">Windows</button>
+      </div>
+    </div>
     <p class="actions"><a class="btn btn-primary" href={docs}>{t.readDocs}</a><a class="btn" href="#compact">{t.how}</a></p>
   </div>
 
@@ -90,7 +87,7 @@ const clients = ['Claude Code', 'Codex CLI', 'OpenCode', 'Antigravity'];
     column-gap: clamp(2rem, 4vw, 4rem);
     align-content: start;
     min-height: clamp(50rem, calc(100svh - 4rem), 62rem);
-    padding: clamp(1.75rem, 3.5vh, 3rem) var(--page-left) var(--space-8);
+    padding: clamp(1.75rem, 5vh, 3.5rem) var(--page-left) var(--space-8);
     background: var(--ground) url('/hyperai/home/water.webp') center top / cover;
     overflow: hidden;
   }
@@ -112,7 +109,7 @@ const clients = ['Claude Code', 'Codex CLI', 'OpenCode', 'Antigravity'];
     max-width: 37rem;
   }
   .lede {
-    margin-top: var(--space-4);
+    margin-top: 1.25rem;
     max-width: 31rem;
     font-size: clamp(1.0625rem, 1.35vw, 1.25rem);
     line-height: 1.5;
@@ -120,11 +117,18 @@ const clients = ['Claude Code', 'Codex CLI', 'OpenCode', 'Antigravity'];
     text-shadow: 0 1px 12px var(--ground), 0 0 4px var(--ground);
   }
 
-  .cta { grid-area: cta; margin-top: var(--space-4); max-width: 37rem; min-width: 0; }
-  .os { display: none; gap: var(--space-1); margin-bottom: var(--space-1); }
+  /* Spanish runs longer: a wider measure keeps the four lines and their button in the first view. */
+  .lede:lang(es) { max-width: 36rem; font-size: clamp(1.0625rem, 1.25vw, 1.125rem); }
+
+  .cta { grid-area: cta; margin-top: 1.5rem; max-width: 37rem; min-width: 0; }
+  .os-name { margin: var(--space-2) 0 var(--space-1); font-size: var(--size-caption); color: var(--muted); }
+  /* The system switch shares the note's line, so it costs no row on wide screens. */
+  .under { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-2) var(--space-4); margin-top: var(--space-2); }
+  .note { flex: 1 1 18rem; min-width: 0; max-width: none; font-size: var(--size-caption); line-height: 1.5; color: var(--muted); text-shadow: 0 0 6px var(--ground); }
+  .os { display: none; gap: var(--space-1); }
   .os button {
     min-height: 1.75rem;
-    padding: 0 var(--space-3);
+    padding: 0 0.625rem;
     border: 1px solid transparent;
     border-radius: var(--radius);
     color: var(--muted);
@@ -132,16 +136,11 @@ const clients = ['Claude Code', 'Codex CLI', 'OpenCode', 'Antigravity'];
     font-weight: 600;
   }
   .os button[aria-pressed='true'] { border-color: var(--line2); background: var(--surface-raised); color: var(--ink); }
-  .os-name { margin: var(--space-2) 0 var(--space-1); font-size: var(--size-caption); color: var(--muted); }
   :global(html.js) .os { display: flex; }
   :global(html.js) .os-name { display: none; }
   :global(html.js) .cta:not([data-os='ps1']) .ps1,
   :global(html.js) .cta[data-os='ps1'] .sh { display: none; }
-  .note { margin-top: var(--space-2); font-size: var(--size-caption); color: var(--muted); text-shadow: 0 0 6px var(--ground); }
-  .note.links { display: flex; flex-wrap: wrap; gap: 0 var(--space-3); max-width: none; margin-top: var(--space-1); font-size: 0.75rem; }
-  .links a { display: inline-block; padding-block: var(--space-1); text-decoration: underline; text-underline-offset: 0.2em; }
-  .links a:hover { color: var(--cyan); }
-  .actions { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-2); }
+  .actions { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-4); }
   .actions .btn { white-space: normal; text-align: center; }
 
   .term {
@@ -201,7 +200,7 @@ const clients = ['Claude Code', 'Codex CLI', 'OpenCode', 'Antigravity'];
   .prog em { font-style: normal; color: var(--mint); min-width: 4ch; }
   .screen .ok { margin-top: var(--space-2); color: var(--mint); }
 
-  .result { grid-area: res; align-self: end; margin-top: var(--space-4); font-family: var(--font-mono); min-width: 0; }
+  .result { grid-area: res; align-self: end; margin-top: var(--space-6); font-family: var(--font-mono); min-width: 0; }
   .result-head { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); max-width: none; margin-bottom: 0.625rem; font-size: 0.75rem; color: var(--muted); }
   .tag { color: var(--cyan); }
   .summary { margin: 0; padding: 0; list-style: none; font-size: clamp(0.75rem, 1.02vw, 0.9375rem); line-height: 1.85; color: #f2fbff; overflow-wrap: anywhere; }

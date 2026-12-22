@@ -43,6 +43,7 @@ const tools = [
         <>
           <p translate="no">{tool.name}</p>
           <a href={`${docs}${tool.doc}/install/`}>{i.guide}</a>
+          {tool.doc === 'compact' && <a href={`${docs}compact/benchmarks/`}>{i.benchmarks}</a>}
           <a href={REPO[tool.key]}>{i.repo}</a>
         </>
       ))}
