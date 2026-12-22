@@ -9,10 +9,13 @@ Ship a static HyperAI landing page (Hypercompact + Hypercoop) for GitHub Pages a
 - A redesigned HyperAI mark and an orchestrated motion layer.
 - Install controls with copy buttons, illustrative examples, the README benchmark with method.
 - GitHub Actions workflow for Pages deployment (file only).
+- One terminal installer for both tools (AC-025 to AC-029).
+- The full documentation of both tools (AC-030, AC-031).
 
 ## Out of Scope
 
 - Creating the GitHub repository, pushing, or enabling Pages.
+- Updating, repairing or uninstalling the tools from the HyperAI installer.
 - Analytics, forms, pricing, pilot contact.
 
 ## User Stories
@@ -26,6 +29,9 @@ Ship a static HyperAI landing page (Hypercompact + Hypercoop) for GitHub Pages a
 - JavaScript disabled: all content and both commands remain readable; the unfold demo shows the folded state with the call number.
 - Reduced motion: no movement.
 - 320px wide viewports: no horizontal scroll.
+
+- Installer without network, with a broken download, or on a system without a build: clear message, nothing half installed.
+- Installer in a small or colorless terminal: every step stays usable.
 
 ## Acceptance Criteria
 
@@ -56,3 +62,16 @@ Ship a static HyperAI landing page (Hypercompact + Hypercoop) for GitHub Pages a
 - AC-023: After the landing passes, the docs inherit the same refinements: updated tokens, spacing rhythm, type scale, motion and hover/focus states, and the byte budget; docs keep their own layout (sidebar, outline, pager) and AC-018 rules, and `DESIGN.md` documents the shared system.
 
 - AC-024: An Impeccable critique and audit (landing, product details, docs shell, EN and ES) and a copy audit against AI-writing tells are recorded as artifacts. Layout, distill, typeset, adapt, polish and optimize passes remove the AI-made look the audits find (template-card grids, uniform rhythm, generic gradients and glows, decorative icons, symmetric hero layouts, filler labels) without breaking AC-001..AC-023. Visible copy in EN and ES is rewritten to read human: Spanish through the human-voice, humanizer and noslop skills, English through humanizer and noslop. Commands, flags, paths and benchmark numbers stay verbatim. `pnpm build && pnpm check` passes within the existing byte and request budget.
+
+### Installer (AC-025 to AC-029)
+
+- AC-025: `hyperai` is one small program that installs Hypercompact, Hypercoop or both from an animated terminal screen. The steps are: choose tools (both preselected, with the installed version when there is one), choose clients (Claude Code, Codex CLI, OpenCode, Antigravity; the detected ones are preselected), review what will be written and where, progress, and result. Arrow keys or `j`/`k` move, space toggles, enter continues, escape goes back, and `q` or Ctrl+C quits. Nothing is downloaded or written before the review is accepted. The result shows every tool and client with its state, what to do next (restart the clients, add the directory to `PATH` when it is missing) and each tool's own update command. A failed step shows the last lines of its output and the command to run by hand, can be retried, and does not stop independent steps. Check: tests of the screen model for every transition, and a run in a pseudo-terminal at 80x24 and 120x40.
+- AC-026: Without a terminal, with `TERM=dumb`, or with `--yes`, the installer prints plain lines and never waits for input. `--tools compact,coop` and `--clients claude,codex,opencode,agy` choose what to install; `--dry-run` prints the plan and changes nothing; plain mode without `--yes` prints the plan and exits 2, and `--dry-run` exits 0. By default it selects both tools and the detected clients. Exit codes: 0 all done, 1 a step failed, 2 wrong use, 130 interrupted. Check: tests of the built program.
+- AC-027: The installer adds no second way to install the tools. It runs each tool's published install script with its own setup skipped, so download, checksum and signature checks stay in one place, and then runs that tool's own setup command for each chosen client. A tool that is already installed is not downloaded again; only its client setup runs, and the result names its update command. It never passes a force option, edits client settings itself or removes anything. `hypercoop init` exits 1 when files differ: the step fails and the result shows the same command with `--force`. `hypercoop setup` exits 0 and prints `(existing value preserved)`: the step is done, with that note and the `--force` command. Hypercompact has no force option, so its message is shown as is. Quitting during a step stops the child process. Check: tests with stand-in scripts and an isolated home directory, plus one real run in an isolated home on Linux.
+- AC-028: `curl -fsSL https://helix128.github.io/hyperai/install.sh | sh` and `irm https://helix128.github.io/hyperai/install.ps1 | iex` download the `hyperai` build for Linux or Windows, x64 or ARM64, from the latest release of this repository, check its SHA-256, run it attached to the terminal, pass arguments through, return its exit code and delete it afterwards. Unsupported systems, a failed download and a checksum mismatch end with a clear message and run nothing. A workflow tests the installer on Linux and Windows when it changes and publishes the four builds with `checksums.txt` when a `v*` tag is pushed. The assets are plain binaries: `hyperai_linux_amd64`, `hyperai_linux_arm64`, `hyperai_windows_amd64.exe`, `hyperai_windows_arm64.exe`. `HYPERAI_BASE_URL` replaces the release address in tests, only for loopback addresses. On Windows ARM64, Hypercoop is shown as unavailable and cannot be selected. Check: tests of `install.sh` against a local stand-in release; `install.ps1` is checked by the Windows job.
+- AC-029: The installer feels light. The first frame appears within 150 ms of starting, a stripped build is at most 8 MB, animation redraws at most 30 times per second, nothing redraws while the screen is still, and average use during the progress animation stays under 5 percent of one core. The opening animation lasts at most 1.2 seconds and any key skips it. `HYPERAI_NO_MOTION=1` and `NO_COLOR` are honored, colors fall back to 256 and 16 colors, and state is never shown by color alone. Check: a script that measures start time, size and CPU in a pseudo-terminal.
+
+### Documentation (AC-030 and AC-031)
+
+- AC-030: The documentation follows `docs/WRITING.md`. Both tools have the groups Start, Guides, Reference, Background and Help in that order, with the pages listed in `docs/ARCHITECTURE.md`, in English and Spanish with the same slugs. Each page opens with what the reader can do with it, terms are the ones in the guide, and no fact has two homes on the site. `pnpm check` fails when a page is missing, a group label or its order differs between tools or languages, or a page uses, outside code, one of: harness, DAG, shared session, tool result (Spanish: arnés, DAG, sesión compartida). Check: `pnpm check` with a self-test on bad samples, and a copy review in both languages.
+- AC-031: Every command, flag, path, default, message and number in the documentation matches the latest release of each tool: Hypercompact v1.1.0 and Hypercoop v2.0.0. User guides that exist only in a repository are on the site before their repository copy is removed, with no user-facing instruction lost. Removed features, such as Hypercoop's A/B evaluation, are not mentioned. Check: a review that runs the commands' help and opens the source for each claim it samples, and a list that maps every section of the old guides to its new page or gives the reason it was dropped.

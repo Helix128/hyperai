@@ -1,0 +1,14 @@
+# Docs, installer and site redesign (2026-12-21)
+
+Request: in parallel, make the Hypercompact and Hypercoop docs consistent and well written, create one HyperAI terminal installer with attractive and efficient animations, and make the HyperAI site much more polished, in the style of Claude Design.
+
+| Question | Chosen | Other options |
+|---|---|---|
+| Site look | Compare three throwaway versions, then pick one | Warm like Claude; keep dark and polish |
+| Installer form | A small `hyperai` program, fetched with one command, for Linux and Windows | Shell script only |
+| Installer scope | Install only; updates stay with each tool | Install and update; full manager |
+| Docs | The site holds the full guides in English and Spanish; repositories keep a short README, contributor docs and links | Repositories as source; both aligned |
+
+Evidence: the site still documents `ab-eval` in four files (`src/content/docs/{en,es}/coop/workflows.md` and `reference/cli-mcp.md`).
+
+Second round (2026-12-21): after seeing the first three looks, the owner asked for three new, more ambitious ones that take the aesthetic of https://helix128.github.io/. The installer and the documentation do not depend on that choice and continue meanwhile.
