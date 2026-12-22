@@ -106,7 +106,7 @@ const en = {
     platforms: 'Platforms',
     cols: ['Tool', 'Command', 'Runs on'],
     compactRuns: 'Linux and Windows, x64 and ARM64',
-    coopRuns: 'Linux amd64 and arm64 (glibc 2.35+), Windows 11 amd64 client. macOS unsupported.',
+    coopRuns: 'Linux amd64 and arm64 (glibc 2.35+), Windows 11 amd64. macOS unsupported.',
   },
   footer: {
     credit: 'HyperAI · Hypercompact and Hypercoop by Helix128 · GPL-3.0 open source',
@@ -198,7 +198,7 @@ const es: typeof en = {
     platforms: 'Plataformas',
     cols: ['Herramienta', 'Comando', 'Funciona en'],
     compactRuns: 'Linux y Windows, x64 y ARM64',
-    coopRuns: 'Linux amd64 y arm64 (glibc 2.35+), cliente Windows 11 amd64. macOS no es compatible.',
+    coopRuns: 'Linux amd64 y arm64 (glibc 2.35+), Windows 11 amd64. macOS no es compatible.',
   },
   footer: {
     credit: 'HyperAI · Hypercompact y Hypercoop por Helix128 · Código abierto GPL-3.0',

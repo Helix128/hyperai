@@ -1,6 +1,11 @@
 /* Home page only, never the docs: what more than one section uses, and the install section.
    Styles of one scene live in its component under components/home/. */
 
+/* Layout breakpoints are container queries in rem, so large text gets the narrow layout. */
+main {
+  container-type: inline-size;
+}
+
 .product {
   margin: 0 0 0.625rem;
   font-weight: 600;
@@ -13,7 +18,7 @@ main h2 {
 }
 
 main h3 {
-  font-size: min(var(--size-h3), 7vw);
+  font-size: min(var(--size-h3), max(7vw, var(--size-body)));
 }
 
 /* Command box */
@@ -202,7 +207,7 @@ td {
   color: var(--ink-soft);
 }
 
-@media (max-width: 62rem) {
+@container (max-width: 62rem) {
   .install {
     grid-template-columns: minmax(0, 1fr);
     gap: 2.5rem;
@@ -215,12 +220,14 @@ td {
     gap: var(--space-2) 1.25rem;
   }
 
-  .side p {
-    display: none;
+  .side p,
+  .side p:first-child {
+    flex-basis: 100%;
+    margin: var(--space-2) 0 0;
   }
 }
 
-@media (max-width: 40rem) {
+@container (max-width: 40rem) {
   table, tbody, tr, th, td {
     display: block;
   }

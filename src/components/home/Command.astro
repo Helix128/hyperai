@@ -11,6 +11,7 @@ const { lang, tool } = Astro.props;
 const t = strings[lang].copy;
 ---
 <div class="cmd">
-  <code translate="no">{INSTALL[tool]}</code>
+  {/* Breaks after a slash, never between the two of "//". */}
+  <code translate="no">{INSTALL[tool].split(/(?<=\/)(?!\/)/).map((part, n) => <>{n > 0 && <wbr />}{part}</>)}</code>
   <button type="button" data-copy data-copied={t.copied} data-failed={t.failed}>{t.copy}</button>
 </div>

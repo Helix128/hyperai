@@ -27,10 +27,8 @@ const base = import.meta.env.BASE_URL;
       <li><h3><code>main</code></h3><p>{t.merge[0]}<code>main</code>{t.merge[1]}</p></li>
     </ol>
     <div class="graph" aria-hidden="true">
-      <picture>
-        <source media="(max-width: 40rem)" srcset={`${base}home/streams-narrow.webp`} />
-        <img src={`${base}home/streams-wide.webp`} alt="" width="404" height="464" />
-      </picture>
+      <img class="wide" src={`${base}home/streams-wide.webp`} alt="" width="404" height="464" />
+      <img class="narrow" src={`${base}home/streams-narrow.webp`} alt="" width="175" height="320" />
       <canvas data-canvas></canvas>
       <p class="lane l1">{t.limiter}</p><p class="lane l2">{t.guide}</p><p class="lane l3">{t.middleware}</p>
       <p class="gate g1">{t.gate}</p><p class="gate g2">{t.gate}</p><p class="gate g3">{t.gate}</p>
@@ -70,18 +68,24 @@ const base = import.meta.env.BASE_URL;
   .g3 { left: 78%; top: 81%; }
   .aside { margin-top: var(--space-12); max-width: 38rem; color: var(--muted); font-size: var(--size-small); }
 
-  @media (max-width: 62rem) {
+  .narrow { display: none; }
+
+  @container (max-width: 62rem) {
     .river { grid-template-columns: minmax(0, 1fr); height: auto; row-gap: var(--space-8); }
     .flow li { position: static; margin-bottom: 1.5rem; }
     .graph { height: 40rem; }
   }
-  @media (max-width: 40rem) {
-    .graph .lane { font-size: 0.75rem; }
-    .l1 { left: calc(16% + 1rem); }
-    .l2, .l3 { left: calc(84% - 1rem); }
+  @container (max-width: 40rem) {
+    .wide { display: none; }
+    .narrow { display: inline; }
+    /* The viewport bounds keep the labels apart with large text. */
+    .graph .lane { font-size: min(0.75rem, 3.8vw); }
+    .l1 { left: calc(16% + min(1rem, 3vw)); }
+    .l2, .l3 { left: calc(84% - min(1rem, 3vw)); width: max-content; max-width: 30%; }
+    .l3 { max-width: 50%; }
     .g1 { left: 16%; }
     .g2, .g3 { left: 84%; }
-    .graph .gate { min-width: 4rem; }
-    .graph .lm { left: calc(50% + 1rem); }
+    .graph .gate { min-width: min(4rem, 17vw); font-size: min(0.75rem, 3.4vw); }
+    .graph .lm { left: calc(50% + min(1rem, 3vw)); }
   }
 </style>
