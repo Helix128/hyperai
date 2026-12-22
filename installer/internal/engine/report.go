@@ -21,7 +21,9 @@ type ToolReport struct {
 	// State says what happened, such as "installed", "updated from version X"
 	// or "uninstalled".
 	State       string
-	Gone        bool // uninstalled, or skipped as not installed: no more advice about it
+	Gone        bool     // uninstalled, or skipped as not installed: no more advice about it
+	Updated     bool     // the update command ran, so no advice to update
+	Kept        []string // lines in which an uninstall named what it kept
 	Unavailable string
 	Clients     []ClientReport
 }
@@ -67,7 +69,14 @@ func Summarize(s State, choice Choice, steps []Step, states map[string]Status, m
 					r.Failures = append(r.Failures, Failure{st.ID, st.Title, st.Command, messages[st.ID]})
 				}
 			} else {
-				for _, n := range []string{messages[st.ID], st.Note} {
+				if st.kept != nil {
+					tr.Kept = append(tr.Kept, *st.kept...)
+				}
+				note := messages[st.ID]
+				if strings.HasPrefix(st.ID, "update:") && strings.HasPrefix(note, latest) {
+					note = "" // it is the tool's state
+				}
+				for _, n := range []string{note, st.Note} {
 					if n != "" {
 						r.Notes = append(r.Notes, st.Title+": "+n)
 					}
@@ -92,6 +101,13 @@ func Summarize(s State, choice Choice, steps []Step, states map[string]Status, m
 		}
 		action := choice.Action(s, t)
 		updated := states["update:"+string(t)] == Done
+		note := messages["update:"+string(t)]
+		same := updated && strings.HasPrefix(note, latest)
+		// The version found before the run no longer holds after a new one.
+		version := ", version " + ts.Version
+		if updated && !same {
+			version = ""
+		}
 		switch {
 		case !ts.Installed && action != Install:
 			tr.State, tr.Gone = "not installed, skipped", true
@@ -99,23 +115,27 @@ func Summarize(s State, choice Choice, steps []Step, states map[string]Status, m
 			if states["install:"+string(t)] != Done {
 				tr.State = "not installed"
 			}
+		case action == Update && same:
+			tr.State = note
+		case action == Update && updated:
+			tr.State = "updated from version " + ts.Version
+		case action == Update:
+			tr.State = "not updated, still version " + ts.Version
 		case action == Uninstall && len(choice.Remove) == 0:
 			if done {
 				tr.State, tr.Gone = "uninstalled", true
 			} else {
-				tr.State = "not uninstalled, version " + ts.Version
+				tr.State = "not uninstalled" + version
 			}
-		case updated:
-			tr.State = "updated from version " + ts.Version
-		case action == Update:
-			tr.State = "not updated, still version " + ts.Version
 		case action == Uninstall:
-			tr.State = "still installed, version " + ts.Version
+			tr.State = "still installed" + version
 		case choice.Actions[t] == Repair && done:
-			tr.State = "repaired, version " + ts.Version
+			tr.State = "repaired" + version
 		default:
-			tr.State = "already installed, version " + ts.Version
+			tr.State = "already installed" + version
 		}
+		tr.Kept = tr.Kept[:min(len(tr.Kept), maxKept)]
+		tr.Updated = updated
 		if !tr.Gone {
 			present = append(present, t)
 		}

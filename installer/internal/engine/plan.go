@@ -49,7 +49,8 @@ type Step struct {
 	Removes []string // what the step deletes
 	Note    string   // shown with the result when the step is done
 
-	download bool // may run while other downloads run
+	download bool      // may run while other downloads run
+	kept     *[]string // filled by run: what an uninstall said it kept
 	run      func(ctx context.Context, line func(string)) (note string, err error)
 }
 
@@ -86,13 +87,14 @@ func Plan(s State, c Choice) []Step {
 		own := func(args ...string) Command { return Command{Path: ts.Bin, Args: args, Env: vars} }
 		update := Step{
 			ID: "update:" + string(t), Title: "Update " + t.Name(), Tool: t,
-			Command: t.Update(), Writes: []string{ts.Bin}, run: commandRun(env, own("update"), ""),
+			Command: t.Update(), Writes: []string{ts.Bin}, run: updateRun(env, ts, own),
 		}
 		var remove []Client
 		if action == Repair || action == Uninstall {
 			for _, cl := range Clients {
-				// Modify only removes what is set up; Uninstall does as told.
-				if slices.Contains(c.Remove, cl) && (action == Uninstall || ts.Clients[cl]) {
+				// A named client is removed even when not detected: the tool's
+				// uninstall is safe to repeat, and detection only sees part of a setup.
+				if slices.Contains(c.Remove, cl) {
 					remove = append(remove, cl)
 				}
 			}
@@ -148,8 +150,38 @@ func Plan(s State, c Choice) []Step {
 				Command: t.Command() + " --version", run: commandRun(env, own("--version"), ""),
 			})
 		}
+		if action == Update && ts.ClientsUnknown {
+			steps = append(steps, unknownClientsStep(t, deps))
+		}
 	}
 	return append(installs, steps...)
+}
+
+// unknownClientsStep fails, so an update that may have left clients behind does
+// not count as complete. It has no command: the installer is not kept.
+func unknownClientsStep(t Tool, deps []string) Step {
+	return Step{
+		ID: "clients:" + string(t), Tool: t, Depends: deps, Title: "Refresh the clients of " + t.Name(),
+		run: func(context.Context, func(string)) (string, error) {
+			return "", errors.New("Could not check which clients use " + t.Name() +
+				", so they may not all be refreshed. Run the installer again, choose Repair, and pick only the clients you use.")
+		},
+	}
+}
+
+const latest = "already the latest version, "
+
+func updateRun(env Env, ts ToolState, own func(...string) Command) func(context.Context, func(string)) (string, error) {
+	run := commandRun(env, own("update"), "")
+	return func(ctx context.Context, line func(string)) (string, error) {
+		if _, err := run(ctx, line); err != nil {
+			return "", err
+		}
+		if v := toolVersion(ctx, env, ts.Bin); v != "unknown" && v == ts.Version {
+			return latest + v, nil
+		}
+		return "", nil
+	}
 }
 
 // setupSteps sets a tool up for a client and checks it.
@@ -215,12 +247,16 @@ func removal(env Env, t Tool, ts ToolState, cl Client, gone []Client) (writes, r
 	}
 	// Codex and OpenCode share files, which stay until both are gone.
 	other := map[Client]Client{Codex: OpenCode, OpenCode: Codex}[cl]
-	shared := ts.Clients[other] && !slices.Contains(gone, other)
+	stays := !slices.Contains(gone, other)
+	shared := ts.Clients[other] && stays
+	maybe := ts.ClientsUnknown && !ts.Clients[other] && stays && other != ""
 	for _, f := range coopInitWrites(env, cl) {
 		switch {
 		case filepath.Base(f) == "CLAUDE.md" || filepath.Base(f) == "AGENTS.md":
 			writes = append(writes, f) // only Hypercoop's block goes
-		case shared && strings.Contains(f, string(filepath.Separator)+".agents"+string(filepath.Separator)):
+		case shared && inAgents(f):
+		case maybe && inAgents(f):
+			removes = append(removes, f+" (unless "+other.Name()+" is set up)")
 		case filepath.Base(f) == "agents":
 			removes = append(removes, "Hypercoop's agent profiles in "+f)
 		default:
@@ -228,6 +264,27 @@ func removal(env Env, t Tool, ts ToolState, cl Client, gone []Client) (writes, r
 		}
 	}
 	return writes, removes
+}
+
+func inAgents(path string) bool {
+	sep := string(filepath.Separator)
+	return strings.Contains(path, sep+".agents"+sep)
+}
+
+// ifSetUp marks the files of a client that may not be set up, unless they are
+// listed already or carry a condition of their own.
+func ifSetUp(files, listed []string) []string {
+	var out []string
+	for _, f := range files {
+		switch {
+		case slices.Contains(listed, f):
+		case strings.HasSuffix(f, " is set up)"):
+			out = append(out, f)
+		default:
+			out = append(out, f+" (if set up)")
+		}
+	}
+	return out
 }
 
 func removeStep(env Env, t Tool, ts ToolState, cl Client, gone []Client, own func(...string) Command, deps []string) Step {
@@ -238,9 +295,13 @@ func removeStep(env Env, t Tool, ts ToolState, cl Client, gone []Client, own fun
 	st := Step{
 		ID: "remove:" + string(t) + ":" + string(cl), Tool: t, Client: cl, Depends: deps,
 		Title: "Remove " + t.Name() + " from " + cl.Name(), Command: show(t, args), Note: keeps,
-		run: uninstallRun(env, t, ts, own, args),
+		kept: new([]string),
 	}
+	st.run = uninstallRun(env, t, ts, own, args, st.kept)
 	st.Writes, st.Removes = removal(env, t, ts, cl, gone)
+	if !ts.Clients[cl] {
+		st.Writes, st.Removes = ifSetUp(st.Writes, nil), ifSetUp(st.Removes, nil)
+	}
 	return st
 }
 
@@ -252,13 +313,23 @@ func uninstallSteps(env Env, t Tool, ts ToolState, own func(...string) Command, 
 	}
 	st := Step{
 		ID: "uninstall:" + string(t), Tool: t, Depends: deps, Title: "Uninstall " + t.Name(),
-		Command: show(t, args), Note: keeps, run: uninstallRun(env, t, ts, own, args),
+		Command: show(t, args), Note: keeps, kept: new([]string),
 	}
+	st.run = uninstallRun(env, t, ts, own, args, st.kept)
 	for _, cl := range Clients {
 		if ts.Clients[cl] {
 			writes, removes := removal(env, t, ts, cl, Clients)
 			st.Writes = appendNew(st.Writes, writes...)
 			st.Removes = appendNew(st.Removes, removes...)
+		}
+	}
+	// The tool removes every client's setup, so name what those not reported may
+	// have too.
+	for _, cl := range Clients {
+		if ts.ClientsUnknown && !ts.Clients[cl] {
+			writes, removes := removal(env, t, ts, cl, Clients)
+			st.Writes = appendNew(st.Writes, ifSetUp(writes, st.Writes)...)
+			st.Removes = appendNew(st.Removes, ifSetUp(removes, st.Removes)...)
 		}
 	}
 	st.Removes = append(st.Removes, ts.Bin)
@@ -281,8 +352,36 @@ func appendNew(list []string, more ...string) []string {
 	return list
 }
 
-func uninstallRun(env Env, t Tool, ts ToolState, own func(...string) Command, args []string) func(context.Context, func(string)) (string, error) {
-	run := commandRun(env, own(args...), "")
+const maxKept = 20
+
+// keeping collects the lines of an uninstall that name what stayed: those under
+// a "Kept:" heading, and any other that says kept or stays.
+func keeping(run func(context.Context, func(string)) (string, error), kept *[]string) func(context.Context, func(string)) (string, error) {
+	return func(ctx context.Context, line func(string)) (string, error) {
+		*kept = nil
+		var found []string
+		under := false
+		note, err := run(ctx, func(s string) {
+			line(s)
+			text := strings.TrimSpace(s)
+			indented := s != strings.TrimLeft(s, " \t")
+			heading := text == "Kept:"
+			under = heading || (under && indented)
+			low := strings.ToLower(text)
+			says := !indented && (strings.Contains(low, "kept") || strings.Contains(low, "stay"))
+			if !heading && (under || says) && len(found) < maxKept {
+				found = append(found, text)
+			}
+		})
+		if err == nil {
+			*kept = found
+		}
+		return note, err
+	}
+}
+
+func uninstallRun(env Env, t Tool, ts ToolState, own func(...string) Command, args []string, kept *[]string) func(context.Context, func(string)) (string, error) {
+	run := keeping(commandRun(env, own(args...), ""), kept)
 	if !ts.UpdateFirst {
 		return run
 	}
@@ -477,26 +576,27 @@ func compactStatus(ctx context.Context, env Env, own func(...string) Command) (s
 }
 
 // coopRegistered asks whether Hypercoop's MCP server is registered for a
-// client, in an empty folder so that no project is read.
-func coopRegistered(ctx context.Context, env Env, own func(...string) Command, cl Client, line func(string)) (bool, error) {
+// client, in an empty folder so that no project is read. answered is false when
+// doctor did not print the client's line.
+func coopRegistered(ctx context.Context, env Env, own func(...string) Command, cl Client, line func(string)) (registered, answered bool, err error) {
 	dir, err := os.MkdirTemp("", "hyperai-")
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
 	defer os.RemoveAll(dir)
 	cmd := own("doctor", "--target", string(cl))
 	cmd.Dir = dir
 	// doctor exits 1 outside a project, so only its client line counts.
-	registered := false
 	_, _ = env.capture(ctx, cmd, func(s string) {
 		if line != nil {
 			line(s)
 		}
-		if strings.HasPrefix(s, string(cl)+":") && strings.Contains(s, "| MCP: registered |") {
-			registered = true
+		if strings.HasPrefix(s, string(cl)+":") && strings.Contains(s, "| MCP: ") {
+			answered = true
+			registered = registered || strings.Contains(s, "| MCP: registered |")
 		}
 	})
-	return registered, ctx.Err()
+	return registered, answered, ctx.Err()
 }
 
 func verifyCoop(env Env, own func(...string) Command, cl Client) func(context.Context, func(string)) (string, error) {
@@ -504,7 +604,7 @@ func verifyCoop(env Env, own func(...string) Command, cl Client) func(context.Co
 		if _, err := env.capture(ctx, own("--version"), line); err != nil {
 			return "", err
 		}
-		registered, err := coopRegistered(ctx, env, own, cl, line)
+		registered, _, err := coopRegistered(ctx, env, own, cl, line)
 		if err != nil {
 			return "", err
 		}

@@ -337,9 +337,13 @@ func TestActions(t *testing.T) {
 		has(t, out, wants...)
 		return out
 	}
-	check("--action update --yes", 0, "Hypercompact: updated", "Hypercoop: updated", "Codex CLI: ready")
+	out := check("--action update --yes", 0, "Hypercompact: updated", "Hypercoop: updated", "Codex CLI: ready")
+	if strings.Contains(out, "Update Hypercoop with") {
+		t.Errorf("update advice after an update:\n%s", out)
+	}
+	check("--action update --clients claude", 2, "--clients does not apply to --action update")
 	// A client left out of --clients stays.
-	out := check("--action repair --clients claude --yes", 0, "Hypercoop: repaired")
+	out = check("--action repair --clients claude --yes", 0, "Hypercoop: repaired")
 	if strings.Contains(out, "Remove ") {
 		t.Errorf("a removal is planned:\n%s", out)
 	}
@@ -347,10 +351,25 @@ func TestActions(t *testing.T) {
 	check("--action uninstall", 2, "Removes: ")
 	check("--action uninstall --clients codex --yes", 0, "Codex CLI: removed", "Restart Codex CLI.",
 		"Hypercoop: still installed")
-	out = check("--action uninstall --yes", 0, "Hypercompact: uninstalled", "Hypercoop: uninstalled")
+	check("--action uninstall --clients codex --yes", 0, "Codex CLI: removed")
+	out = check("--action uninstall --yes", 0, "\nKept\n", "you edited it", "Hypercompact: uninstalled", "Hypercoop: uninstalled")
 	for _, not := range []string{"not in PATH", "Restart", "hypercomp update", "hypercoop update"} {
 		if strings.Contains(out, not) {
 			t.Errorf("unexpected %q in:\n%s", not, out)
 		}
 	}
+}
+
+func TestPlanSaysWhatIsSkippedOrUnchecked(t *testing.T) {
+	b := newBox(t)
+	if code, out := b.run(t, "--yes", "--tools", "compact"); code != 0 {
+		t.Fatalf("exit %d\n%s", code, out)
+	}
+	touch(t, b, "noisy-status")
+	code, out := b.run(t, "--action", "uninstall", "--dry-run")
+	if code != 0 {
+		t.Fatalf("exit %d\n%s", code, out)
+	}
+	has(t, out, "Skipped: Hypercoop is not installed.",
+		"Hypercompact: could not check which clients are set up.", "(if set up)")
 }

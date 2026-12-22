@@ -166,6 +166,9 @@ type ToolState struct {
 	Clients     map[Client]bool // set up for this tool; empty when not installed
 	// UpdateFirst is true when the installed version has no uninstall command.
 	UpdateFirst bool
+	// ClientsUnknown is true when the tool could not say which clients it is
+	// set up for; Clients then holds only those it did report.
+	ClientsUnknown bool
 }
 
 // State is what Detect found.
@@ -221,17 +224,23 @@ func detectTool(ctx context.Context, env Env, t Tool) ToolState {
 		ts.Bin = filepath.Join(env.installDir(t), t.Command()+ext)
 	} else {
 		ts.Installed = true
-		ts.Version = "unknown"
-		out, err := env.capture(ctx, Command{Path: ts.Bin, Args: []string{"--version"}, Env: env.Vars}, nil)
-		first, _, _ := strings.Cut(out, "\n")
-		if f := strings.Fields(first); err == nil && len(f) > 0 {
-			v := clean(f[len(f)-1])
-			ts.Version = strings.ToValidUTF8(v[:min(len(v), 40)], "")
-		}
+		ts.Version = toolVersion(ctx, env, ts.Bin)
 		detectSetup(ctx, env, t, &ts)
 	}
 	ts.OnPath = env.onPath(filepath.Dir(ts.Bin))
 	return ts
+}
+
+// toolVersion is what the program reports with --version, or "unknown".
+func toolVersion(ctx context.Context, env Env, bin string) string {
+	out, err := env.capture(ctx, Command{Path: bin, Args: []string{"--version"}, Env: env.Vars}, nil)
+	first, _, _ := strings.Cut(out, "\n")
+	f := strings.Fields(first)
+	if err != nil || len(f) == 0 {
+		return "unknown"
+	}
+	v := clean(f[len(f)-1])
+	return strings.ToValidUTF8(v[:min(len(v), 40)], "")
 }
 
 // detectSetup asks an installed tool what it is set up for.
@@ -240,7 +249,8 @@ func detectSetup(ctx context.Context, env Env, t Tool, ts *ToolState) {
 	own := func(args ...string) Command { return Command{Path: ts.Bin, Args: args, Env: vars} }
 	ts.Clients = map[Client]bool{}
 	if t == Compact {
-		set, _, _ := compactStatus(ctx, env, own)
+		set, _, err := compactStatus(ctx, env, own)
+		ts.ClientsUnknown = err != nil
 		for _, c := range Clients {
 			if set[c] {
 				ts.Clients[c] = true
@@ -254,16 +264,21 @@ func detectSetup(ctx context.Context, env Env, t Tool, ts *ToolState) {
 	go func() {
 		defer wg.Done()
 		out, err := env.capture(ctx, own("--help"), nil)
-		ts.UpdateFirst = err == nil && !strings.Contains(out, "uninstall")
+		// The uninstall step asks again, so not knowing only adds an update.
+		ts.UpdateFirst = err != nil || !strings.Contains(out, "uninstall")
 	}()
 	for _, c := range Clients {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if ok, err := coopRegistered(ctx, env, own, c, nil); ok && err == nil {
-				mu.Lock()
+			registered, answered, _ := coopRegistered(ctx, env, own, c, nil)
+			mu.Lock()
+			defer mu.Unlock()
+			if registered {
 				ts.Clients[c] = true
-				mu.Unlock()
+			}
+			if !answered {
+				ts.ClientsUnknown = true
 			}
 		}()
 	}

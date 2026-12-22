@@ -71,16 +71,29 @@ func Run(ctx context.Context, s engine.State, o Options, out io.Writer) Outcome 
 		return OK
 	}
 	say("\nPlan")
+	for _, t := range engine.Tools {
+		ts := s.Tools[t]
+		if !slices.Contains(o.Choice.Tools, t) || ts.Unavailable != "" || o.Choice.Action(s, t) == engine.Install {
+			continue
+		}
+		if !ts.Installed {
+			say("  Skipped: %s is not installed.", t.Name())
+		} else if ts.ClientsUnknown {
+			say("  %s: could not check which clients are set up.", t.Name())
+		}
+	}
 	for i, st := range steps {
 		say("  %d. %s", i+1, st.Title)
-		say("     Command: %s", st.Command)
+		if st.Command != "" {
+			say("     Command: %s", st.Command)
+		}
 		if len(st.Writes) > 0 {
 			say("     Writes: %s", strings.Join(st.Writes, ", "))
 		}
 		if len(st.Removes) > 0 {
 			say("     Removes: %s", strings.Join(st.Removes, ", "))
 		}
-		if strings.HasPrefix(st.ID, "remove:") || strings.HasPrefix(st.ID, "uninstall:") {
+		if st.Note != "" && (strings.HasPrefix(st.ID, "remove:") || strings.HasPrefix(st.ID, "uninstall:")) {
 			say("     Note: %s", st.Note)
 		}
 	}
@@ -180,9 +193,20 @@ func Result(out io.Writer, r engine.Report) {
 		}
 	}
 	section("Notes", r.Notes)
+	var kept []string
+	for _, t := range r.Tools {
+		for _, line := range t.Kept {
+			kept = append(kept, t.Tool.Name()+": "+line)
+		}
+	}
+	section("Kept", kept)
 	var byHand, next []string
 	for _, f := range r.Failures {
-		byHand = append(byHand, f.Title+": "+f.Command)
+		line := f.Title
+		if f.Command != "" {
+			line += ": " + f.Command
+		}
+		byHand = append(byHand, line)
 		// The message can hold the command with --force.
 		if f.Message != "" {
 			byHand = append(byHand, "  "+f.Message)
@@ -193,7 +217,7 @@ func Result(out io.Writer, r engine.Report) {
 		next = append(next, "Restart "+names(r.Restart)+".")
 	}
 	for _, t := range r.Tools {
-		if t.Unavailable == "" && !t.Gone {
+		if t.Unavailable == "" && !t.Gone && !t.Updated {
 			next = append(next, fmt.Sprintf("Update %s with: %s", t.Tool.Name(), t.Tool.Update()))
 		}
 	}
