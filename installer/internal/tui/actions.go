@@ -121,23 +121,19 @@ func (m *Model) question() string {
 	if len(gone) > 0 {
 		parts = append(parts, "Uninstall "+strings.Join(gone, " and "))
 	}
+	// The engine takes every named client away from every repaired tool.
+	var repaired []string
 	for _, t := range c.Tools {
-		if m.action(t) != engine.Repair {
-			continue
+		if m.action(t) == engine.Repair {
+			repaired = append(repaired, t.Name())
 		}
-		var from []engine.Client
-		for _, cl := range c.Remove {
-			if m.found.Tools[t].Clients[cl] {
-				from = append(from, cl)
-			}
+	}
+	if len(c.Remove) > 0 {
+		verb := "remove "
+		if len(parts) == 0 {
+			verb = "Remove "
 		}
-		if len(from) > 0 {
-			verb := "remove "
-			if len(parts) == 0 {
-				verb = "Remove "
-			}
-			parts = append(parts, verb+t.Name()+" from "+names(from))
-		}
+		parts = append(parts, verb+strings.Join(repaired, " and ")+" from "+names(c.Remove))
 	}
 	if len(parts) == 0 {
 		return "Remove what is listed under Remove?"

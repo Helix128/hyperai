@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -107,3 +108,94 @@ func TestFailureInPlainWords(t *testing.T) {
 }
 
 func sizeMsg(w, h int) tea.WindowSizeMsg { return tea.WindowSizeMsg{Width: w, Height: h} }
+
+// seen is every row of a screen, however far it scrolls.
+func (h *harness) seen() string {
+	out := h.text()
+	for range 80 {
+		h.press("down")
+		out += h.text()
+	}
+	for range 80 {
+		h.press("up")
+	}
+	return out
+}
+
+func shows(t *testing.T, text string, wants ...string) {
+	t.Helper()
+	for _, w := range wants {
+		if !strings.Contains(text, w) {
+			t.Errorf("never shows %q in:\n%s", w, text)
+		}
+	}
+}
+
+// Every client that was unticked is named, whether or not the tool reported it.
+func TestQuestionNamesEveryRemoval(t *testing.T) {
+	h := manage(t, installed(), 120, 40)
+	h.press("right", "down", "right", "enter", "down", "space", "enter")
+	h.has("Remove Hypercompact and Hypercoop from Codex CLI?")
+	shows(t, h.seen(), "Hypercoop itself stays installed")
+}
+
+func TestUnknownClients(t *testing.T) {
+	s := installed()
+	ts := s.Tools[engine.Compact]
+	ts.ClientsUnknown, ts.Clients = true, map[engine.Client]bool{}
+	s.Tools[engine.Compact] = ts
+	h := newHarness(t, false, 60, 18)
+	h.send(foundMsg(s))
+	h.has("Could not check which clients use it")
+	h.lacks("Not set up")
+	h.press("right", "right", "down", "right", "right", "right", "enter")
+	h.has("Hypercompact is removed from every client")
+
+	// An update cannot refresh clients it does not know, and says so.
+	h = newHarness(t, false, 80, 24)
+	h.send(foundMsg(s))
+	h.press("down", "right", "right", "right", "enter")
+	shows(t, h.seen(), "Refresh the clients of Hypercompact", "Could not check which clients use Hypercompact")
+	h.look()
+	h.press("enter")
+	h.finish("clients:compact")
+	h.on(resultScreen)
+	seen := h.seen()
+	if strings.Contains(seen, "Run it by hand") {
+		t.Errorf("a command is offered where there is none:\n%s", seen)
+	}
+}
+
+// An update that ran needs no advice to update, and what an uninstall kept is
+// listed.
+func TestAdviceAndKept(t *testing.T) {
+	h := manage(t, installed(), 120, 40)
+	h.press("enter")
+	h.look()
+	h.press("enter")
+	h.finish()
+	h.lacks("Update Hypercompact with", "Update Hypercoop with")
+
+	h = ready(t)
+	h.toProgress()
+	h.finish()
+	h.has("Update Hypercompact with hypercomp update")
+
+	// Kept comes from the engine's run, so the report is given to the screen.
+	r := engine.Report{OK: true, Tools: []engine.ToolReport{{Tool: engine.Coop, State: "uninstalled", Gone: true,
+		Kept: []string{"workflow.md: you edited it"}}}}
+	if got := strings.Join(keptLines(r), "\n"); got != "Hypercoop: workflow.md: you edited it" {
+		t.Errorf("kept %q", got)
+	}
+}
+
+// A version the tool did not report leaves no gap in the text.
+func TestNoVersion(t *testing.T) {
+	s := installed()
+	ts := s.Tools[engine.Coop]
+	ts.Version = "unknown"
+	s.Tools[engine.Coop] = ts
+	h := manage(t, s, 120, 40)
+	h.press("down", "right", "right", "right", "enter")
+	h.has("Hypercoop, left as it is.")
+}

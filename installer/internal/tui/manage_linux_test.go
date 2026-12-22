@@ -80,7 +80,10 @@ func TestUpdateInstalled(t *testing.T) {
 		tm.wait("enter update")
 		tm.send(enter)
 		out := tm.finishRun("✓ Updated")
-		has(t, out, "HyperAI: updated.")
+		has(t, out, "HyperAI: updated.", "updated from version")
+		if strings.Contains(out, "Update Hyper") {
+			t.Errorf("advice to update what was just updated:\n%s", out)
+		}
 		has(t, tm.calls(), "hypercomp update", "hypercoop update", "hypercomp install claude")
 		if strings.Contains(tm.calls(), "uninstall") {
 			t.Errorf("an update uninstalled:\n%s", tm.calls())
@@ -145,7 +148,7 @@ func uninstalled(t *testing.T, tm *term) {
 	t.Helper()
 	pressY(tm)
 	out := tm.finishRun("✓ Uninstalled")
-	has(t, out, "HyperAI: uninstalled.")
+	has(t, out, "HyperAI: uninstalled.", "Kept", "you edited it")
 	for _, unwanted := range []string{"Restart", " update", "not in PATH"} {
 		if strings.Contains(out, unwanted) {
 			t.Errorf("unwanted %q in:\n%s", unwanted, out)
@@ -163,6 +166,7 @@ func TestUninstall(t *testing.T) {
 		tm.log("review")
 		uninstalled(t, tm)
 		has(t, tm.calls(), "hypercomp uninstall --yes", "hypercoop uninstall --yes")
+		has(t, screenOf(tm.output()), "Hypercompact")
 	})
 }
 
@@ -195,4 +199,25 @@ func TestBurstDoesNotRemove(t *testing.T) {
 	if !tm.exists(".local/bin/hypercomp") || strings.Contains(tm.calls(), "uninstall") {
 		t.Errorf("a burst of keys removed something:\n%s", tm.calls())
 	}
+}
+
+// A tool that cannot say which clients use it is shown as such, and an update
+// that may have left some behind does not count as complete.
+func TestUnknownClients(t *testing.T) {
+	eachSize(t, func(t *testing.T, width, height int) {
+		tm := startInstalled(t, width, height, "noisy-status", "coop-claude")
+		tm.wait("Could not check which clients use it")
+		tm.send(enter)
+		tm.wait("enter update")
+		tm.send(enter)
+		tm.wait("Some steps did not finish")
+		tm.wait("r retry")
+		tm.log("result")
+		tm.send("q")
+		code, out := tm.exit()
+		if code != 1 {
+			t.Errorf("exit %d:\n%s", code, out)
+		}
+		has(t, out, "Could not check which clients use Hypercompact")
+	})
 }

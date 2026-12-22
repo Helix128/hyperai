@@ -64,7 +64,7 @@ func fakePlan(s engine.State, c engine.Choice) (steps []engine.Step) {
 				switch {
 				case slices.Contains(c.Clients, cl):
 					add("setup", t, cl)
-				case slices.Contains(c.Remove, cl) && s.Tools[t].Clients[cl]:
+				case slices.Contains(c.Remove, cl):
 					add("remove", t, cl, "~/.settings")
 				}
 			}
@@ -170,7 +170,7 @@ func TestRepairPreselectsAndMarksRemovals(t *testing.T) {
 	}
 	h.press("enter")
 	h.on(reviewScreen)
-	h.has("Install or change", "Remove", "Remove Hypercompact from Codex CLI?", "y confirm")
+	h.has("Install or change", "Remove", "Remove Hypercompact and Hypercoop from Codex CLI?", "y confirm")
 	for range 8 {
 		h.press("down")
 	}
@@ -190,7 +190,8 @@ func TestRepairPreselectsAndMarksRemovals(t *testing.T) {
 	h.has("Repairing")
 	h.finish()
 	h.on(resultScreen)
-	h.has("Changes made", "removed", "repaired, version")
+	h.has("Changes made", "removed from Codex CLI")
+	h.lacks("repaired")
 }
 
 func TestUninstall(t *testing.T) {

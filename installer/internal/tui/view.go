@@ -331,6 +331,9 @@ func (m *Model) setUpFor(t engine.Tool, width int) string {
 		}
 	}
 	if len(on) == 0 {
+		if m.found.Tools[t].ClientsUnknown {
+			return "Could not check which clients use it"
+		}
 		return "Not set up for any client"
 	}
 	s := "Set up for " + names(on)
@@ -456,7 +459,7 @@ func (m *Model) review(width int) content {
 	for _, s := range m.steps {
 		if !m.takesAway(s) {
 			// A check of a tool changes nothing.
-			if s.ID == "verify:"+string(s.Tool) {
+			if s.ID == "verify:"+string(s.Tool) || s.ID == "clients:"+string(s.Tool) {
 				checks = append(checks, s)
 			} else {
 				change = append(change, s)
@@ -493,13 +496,23 @@ func (m *Model) review(width int) content {
 		ts := m.found.Tools[t]
 		switch {
 		case !slices.Contains(chosen, t):
-			stay(t.Name() + " " + strings.TrimPrefix(ts.Version, "unknown") + ", left as it is.")
-		case m.action(t) == engine.Repair && slices.ContainsFunc(m.choice().Remove, func(c engine.Client) bool { return ts.Clients[c] }):
+			name := t.Name()
+			if ts.Version != "unknown" {
+				name += " " + ts.Version
+			}
+			stay(name + ", left as it is.")
+		case m.action(t) == engine.Repair && len(m.choice().Remove) > 0:
 			stay(t.Name() + " itself stays installed.")
 		}
 	}
 	for _, k := range keeps {
 		stay(k)
+	}
+	for _, t := range chosen {
+		if m.action(t) == engine.Uninstall && m.found.Tools[t].ClientsUnknown {
+			list = append(list, wrap(t.Name()+" is removed from every client, including any it could not check.", "", width,
+				func(s string) string { return m.theme.fg(amber, s) })...)
+		}
 	}
 	show := func(steps []engine.Step) {
 		for _, s := range steps {
@@ -507,7 +520,11 @@ func (m *Model) review(width int) content {
 			title := wrap(s.Title, "   ", width, func(t string) string { return m.theme.fg(bright, t) })
 			title[0] = m.theme.fg(p, " • ") + strings.TrimPrefix(title[0], "   ")
 			list = append(list, title...)
-			list = append(list, wrap(s.Command, "   ", width, m.theme.dim)...)
+			command := s.Command
+			if command == "" {
+				command = "Could not check which clients use " + s.Tool.Name() + ", so this step reports it."
+			}
+			list = append(list, wrap(command, "   ", width, m.theme.dim)...)
 			if len(s.Writes) > 0 {
 				verb := "writes "
 				if m.takesAway(s) {
@@ -694,6 +711,17 @@ func (m *Model) progress(width int) content {
 
 func clean(s string) string { return strings.ReplaceAll(s, "\t", "  ") }
 
+// keptLines is what the uninstalls said they left.
+func keptLines(r engine.Report) []string {
+	var out []string
+	for _, t := range r.Tools {
+		for _, line := range t.Kept {
+			out = append(out, t.Tool.Name()+": "+line)
+		}
+	}
+	return out
+}
+
 // exitStatus is all a command says when it fails without a word.
 var exitStatus = regexp.MustCompile(`^exit status \d+$`)
 
@@ -725,8 +753,10 @@ func (m *Model) outcome(width int) content {
 			message = f.Title + " did not work. Press r to try again."
 		}
 		list = append(list, wrap(clean(message), "  ", width, text)...)
-		list = append(list, "  "+m.theme.dim("Run it by hand:"))
-		list = append(list, wrap(f.Command, "  ", width, func(s string) string { return m.theme.fg(cyan, s) })...)
+		if f.Command != "" {
+			list = append(list, "  "+m.theme.dim("Run it by hand:"))
+			list = append(list, wrap(f.Command, "  ", width, func(s string) string { return m.theme.fg(cyan, s) })...)
+		}
 		list = append(list, "")
 	}
 	// The tools stand side by side, so the result fits a small window.
@@ -788,12 +818,18 @@ func (m *Model) outcome(width int) content {
 			list = append(list, wrap(n, "  ", width, m.theme.dim)...)
 		}
 	}
+	if kept := keptLines(r); len(kept) > 0 {
+		list = append(list, "", m.theme.strong("Kept"))
+		for _, k := range kept {
+			list = append(list, wrap(m.short(k), "  ", width, m.theme.dim)...)
+		}
+	}
 	var next []string
 	if len(r.Restart) > 0 {
 		next = append(next, wrap("Restart "+names(r.Restart)+".", "  ", width, text)...)
 	}
 	for _, t := range r.Tools {
-		if t.Unavailable == "" && !t.Gone {
+		if t.Unavailable == "" && !t.Gone && !t.Updated {
 			next = append(next, "  "+m.theme.dim("Update "+t.Tool.Name()+" with ")+m.theme.fg(cyan, t.Tool.Update()))
 		}
 	}
