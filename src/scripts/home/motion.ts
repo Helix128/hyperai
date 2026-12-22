@@ -21,7 +21,8 @@
  *             The canvas needs a CSS size in that state, or nothing is drawn.)
  *   resize(s) the canvas' CSS size and pixel ratio. Set the backing store to
  *             width * dpr * quality. Always comes before the first draw, and
- *             again when the size, devicePixelRatio or quality changes.
+ *             again when the size, devicePixelRatio or quality changes. A
+ *             scene with text may go back to width * dpr while it is at rest.
  *   draw(dt)  one frame, `dt` in seconds. Return false when at rest; the loop
  *             then stops until host.wake() or the next resize. A wake() called
  *             during draw counts, whatever draw returns.
