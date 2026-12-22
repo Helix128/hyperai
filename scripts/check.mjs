@@ -1,6 +1,6 @@
 // Post-build assertions for the HyperAI site. Run after `pnpm build`.
 import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 import assert from 'node:assert/strict';
 import { gzipSync } from 'node:zlib';
 
@@ -297,6 +297,51 @@ function sourcesSelfTest() {
   }
 }
 
+// Performance budget. Ceilings sit ~10% above measured values; they only ever go down.
+// T033 (2026-12-16), after the humanize pass removed glows, blur, counters, cards and the mobile shader:
+// landing HTML+CSS+JS gzip 21.5 KB (EN 21,245 / ES 21,477) -> 23.7 KB; woff2 faces 105.8 KB -> 116 KB
+// (unchanged; 22 KB of it is the unreferenced barlow-condensed face, drop it to reach ~83 KB);
+// heaviest docs page (es/docs/coop/workflows) 13.5 KB -> 14.7 KB.
+export const BUDGET = { landingTextGzip: 23_700, fontsTotal: 116_000, docsPageTextGzip: 14_700 };
+
+// Every built script and stylesheet a page loads, following static and dynamic imports.
+// `read(rel)` returns the file's text, or undefined when there is no such file.
+export function pageAssets(html, read) {
+  const found = new Set([...html.matchAll(/\/hyperai\/(_astro\/[^"'`\s)<>?#]+\.(?:js|css))/g)].map((m) => m[1]));
+  // A Set grows while it is iterated, so chunks of chunks are followed too.
+  for (const rel of found) {
+    if (!rel.endsWith('.js')) continue;
+    for (const [, , url] of (read(rel) ?? '').matchAll(/(["'`])((?:\.\.?\/|\/hyperai\/|_astro\/)[^"'`\s]+?\.(?:js|css))\1/g)) {
+      const next = url.startsWith(BASE) ? url.slice(BASE.length) : url.startsWith('.') ? posix.join(posix.dirname(rel), url) : url;
+      if (read(next) !== undefined) found.add(next);
+    }
+  }
+  return [...found];
+}
+
+export function checkBudget(html, read, limit) {
+  const size = (body) => gzipSync(body, { level: 9 }).length;
+  const assets = pageAssets(html, read);
+  const missing = assets.filter((r) => read(r) === undefined).map((r) => `missing asset ${r}`);
+  const gz = assets.reduce((n, r) => n + size(read(r) ?? ''), size(html));
+  return gz <= limit ? missing : [...missing, `HTML+CSS+JS gzip ${gz} > ${limit} bytes`];
+}
+
+function assetsSelfTest() {
+  // Random text does not compress, so each sample chunk weighs about what its length says.
+  const heavy = `/*${Array.from({ length: 4000 }, () => Math.random().toString(36).slice(2)).join('')}*/`;
+  const read = (files) => (rel) => files[rel];
+  const html = '<script type="module" src="/hyperai/_astro/a.js"></script>';
+  for (const link of ['import"./b.js";', 'import{x}from"./b.js";', 'const y=()=>import("./b.js");', 'import(`./b.js`)', '__vitePreload(f,["_astro/b.js"])']) {
+    const files = { '_astro/a.js': link, '_astro/b.js': 'import "./c.js"', '_astro/c.js': heavy };
+    assert.deepEqual(pageAssets(html, read(files)), ['_astro/a.js', '_astro/b.js', '_astro/c.js'], `self-test: chunk not followed: ${link}`);
+    assert.ok(checkBudget(html, read(files), BUDGET.docsPageTextGzip).length > 0, `self-test: chunk not counted: ${link}`);
+  }
+  const inline = '<script type="module">import("/hyperai/_astro/c.js")</script>';
+  assert.ok(checkBudget(inline, read({ '_astro/c.js': heavy }), BUDGET.docsPageTextGzip).length > 0, 'self-test: inline import not counted');
+  assert.deepEqual(checkBudget(html, read({ '_astro/a.js': 'const s="./none.js"' }), BUDGET.docsPageTextGzip), [], 'self-test: budget false alarm');
+}
+
 const files = (dir) =>
   readdirSync(dir).flatMap((f) => {
     const p = join(dir, f);
@@ -307,6 +352,7 @@ selfTest();
 docsSelfTest();
 sourcesSelfTest();
 termsSelfTest();
+assetsSelfTest();
 const SOURCES = new URL('../src/content/docs/', import.meta.url).pathname;
 const sourceErrors = checkSources(Object.fromEntries(files(SOURCES).map((f) => [f.slice(SOURCES.length), readFileSync(f, 'utf8')])));
 assert.deepEqual(sourceErrors, [], `docs sources:\n  ${sourceErrors.join('\n  ')}`);
@@ -357,12 +403,6 @@ for (const f of text.filter((f) => !f.endsWith('OFL.txt'))) {
 assert.ok(all.some((f) => f.endsWith('fonts/barlow-condensed-700.woff2')), 'self-hosted font');
 assert.ok(all.some((f) => f.endsWith('fonts/OFL.txt')), 'font license');
 
-// Performance budget. Ceilings sit ~10% above measured values; they only ever go down.
-// T033 (2026-12-16), after the humanize pass removed glows, blur, counters, cards and the mobile shader:
-// landing HTML+CSS+JS gzip 21.5 KB (EN 21,245 / ES 21,477) -> 23.7 KB; woff2 faces 105.8 KB -> 116 KB
-// (unchanged; 22 KB of it is the unreferenced barlow-condensed face, drop it to reach ~83 KB);
-// heaviest docs page (es/docs/coop/workflows) 13.5 KB -> 14.7 KB.
-export const BUDGET = { landingTextGzip: 23_700, fontsTotal: 116_000, docsPageTextGzip: 14_700 };
 const ttf = all.filter((f) => /\.ttf$/i.test(f));
 assert.deepEqual(ttf, [], `fonts must ship as woff2, found TTF: ${ttf.join(', ')}`);
 for (const rel of ['index.html', 'es/index.html']) {
@@ -375,17 +415,11 @@ const fontFiles = all.filter((f) => /\/fonts\/.*\.woff2$/.test(f));
 assert.ok(fontFiles.length >= 8, `woff2 faces missing (found ${fontFiles.length})`);
 const fontBytes = fontFiles.reduce((n, f) => n + statSync(f).size, 0);
 assert.ok(fontBytes <= BUDGET.fontsTotal, `font budget: ${fontBytes} > ${BUDGET.fontsTotal} bytes`);
-for (const rel of ['index.html', 'es/index.html']) {
-  const html = readFileSync(join(DIST, rel), 'utf8');
-  const refs = [...html.matchAll(/(?:href|src)="\/hyperai\/(_astro\/[^"]+\.(?:css|js))"/g)].map((m) => m[1]);
-  const gz = [rel, ...refs].reduce((n, r) => n + gzipSync(readFileSync(join(DIST, r === rel ? rel : r)), { level: 9 }).length, 0);
-  assert.ok(gz <= BUDGET.landingTextGzip, `${rel}: HTML+CSS+JS gzip ${gz} > ${BUDGET.landingTextGzip} bytes`);
-}
-for (const rel of docsKeys) {
-  const html = htmlPages[rel];
-  const refs = [...html.matchAll(/(?:href|src)="\/hyperai\/(_astro\/[^"]+\.(?:css|js))"/g)].map((m) => m[1]);
-  const gz = gzipSync(Buffer.from(html), { level: 9 }).length + refs.reduce((n, r) => n + gzipSync(readFileSync(join(DIST, r)), { level: 9 }).length, 0);
-  assert.ok(gz <= BUDGET.docsPageTextGzip, `${rel}: docs HTML+CSS+JS gzip ${gz} > ${BUDGET.docsPageTextGzip} bytes`);
+const rels = all.map((f) => f.slice(DIST.length));
+const readAsset = (rel) => (rels.includes(rel) ? readFileSync(join(DIST, rel), 'utf8') : undefined);
+for (const rel of ['index.html', 'es/index.html', ...docsKeys]) {
+  const limit = docsKeys.includes(rel) ? BUDGET.docsPageTextGzip : BUDGET.landingTextGzip;
+  assert.deepEqual(checkBudget(htmlPages[rel], readAsset, limit), [], `${rel}: ${checkBudget(htmlPages[rel], readAsset, limit).join(', ')}`);
 }
 
 console.log(`check: ok (self-test passed, ${text.length} text files, ${docsKeys.length} docs pages)`);
