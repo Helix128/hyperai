@@ -288,6 +288,19 @@ func TestRelativeHome(t *testing.T) {
 	}
 }
 
+func TestNoisyCheckIsCleaned(t *testing.T) {
+	b := newBox(t)
+	touch(t, b, "noisy-status")
+	code, out := b.run(t, "--yes", "--tools", "compact")
+	if code != 1 {
+		t.Fatalf("exit %d\n%s", code, out)
+	}
+	if strings.ContainsAny(out, "\x1b\a") {
+		t.Errorf("escapes in plain output:\n%q", out)
+	}
+	has(t, out, "    | warn one\n", "    | warn three\n", "    | last line\n")
+}
+
 func touch(t *testing.T, b box, names ...string) {
 	t.Helper()
 	for _, n := range names {

@@ -208,7 +208,8 @@ func detectTool(ctx context.Context, env Env, t Tool) ToolState {
 		out, err := env.capture(ctx, Command{Path: ts.Bin, Args: []string{"--version"}, Env: env.Vars}, nil)
 		first, _, _ := strings.Cut(out, "\n")
 		if f := strings.Fields(first); err == nil && len(f) > 0 {
-			ts.Version = f[len(f)-1]
+			v := clean(f[len(f)-1])
+			ts.Version = strings.ToValidUTF8(v[:min(len(v), 40)], "")
 		}
 	}
 	ts.OnPath = env.onPath(filepath.Dir(ts.Bin))

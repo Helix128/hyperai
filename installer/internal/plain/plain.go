@@ -6,7 +6,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"slices"
 	"strings"
 
 	"github.com/Helix128/hyperai/installer/internal/engine"
@@ -112,79 +111,38 @@ func Run(ctx context.Context, s engine.State, o Options, out io.Writer) Outcome 
 		}
 	})
 
-	return result(s, o.Choice, steps, states, messages, say)
+	r := engine.Summarize(s, o.Choice, steps, states, messages)
+	Result(out, r)
+	if !r.OK {
+		return Failed
+	}
+	return OK
 }
 
-func result(s engine.State, choice engine.Choice, steps []engine.Step, states map[string]engine.Status,
-	messages map[string]string, say func(string, ...any)) Outcome {
+// Result prints a report.
+func Result(out io.Writer, r engine.Report) {
+	say := func(format string, a ...any) { fmt.Fprintf(out, format+"\n", a...) }
 	say("\nResult")
 	// A missing PATH entry breaks the clients, so it comes first.
-	for _, dir := range s.MissingPath(choice.Tools) {
+	for _, dir := range r.MissingPath {
 		say("  Warning: %s is not in PATH. Add it, then restart your clients.", dir)
 		say("  Clients start hypercoop by name and cannot find it until you do.")
 	}
-	outcome := OK
-	var tools []engine.Tool
-	var restart []engine.Client
-	var byHand, notes []string
-	for _, t := range engine.Tools {
-		if !slices.Contains(choice.Tools, t) {
+	for _, t := range r.Tools {
+		if t.Unavailable != "" {
+			say("  %s: unavailable. %s", t.Tool.Name(), t.Unavailable)
 			continue
 		}
-		ts := s.Tools[t]
-		if ts.Unavailable != "" {
-			say("  %s: unavailable. %s", t.Name(), ts.Unavailable)
-			continue
-		}
-		tools = append(tools, t)
-		state := "installed"
-		if ts.Installed {
-			state = "already installed, version " + ts.Version
-		} else if states["install:"+string(t)] != engine.Done {
-			state = "not installed"
-		}
-		say("  %s: %s", t.Name(), state)
-		clients := map[engine.Client]engine.Status{}
-		for _, st := range steps {
-			if st.Tool != t {
-				continue
-			}
-			got := states[st.ID]
-			if got != engine.Done {
-				outcome = Failed
-				if got == engine.Failed {
-					byHand = append(byHand, fmt.Sprintf("%s: %s", st.Title, st.Command))
-					// The message can hold the command with --force.
-					if m := messages[st.ID]; m != "" {
-						byHand = append(byHand, "  "+m)
-					}
-				}
-			} else {
-				for _, n := range []string{messages[st.ID], st.Note} {
-					if n != "" {
-						notes = append(notes, fmt.Sprintf("%s: %s", st.Title, n))
-					}
-				}
-			}
-			if st.Client != "" && (clients[st.Client] == "" || got == engine.Failed ||
-				(got == engine.Skipped && clients[st.Client] == engine.Done)) {
-				clients[st.Client] = got
-			}
-		}
-		for _, c := range engine.Clients {
-			switch clients[c] {
-			case "":
-				continue
+		say("  %s: %s", t.Tool.Name(), t.State)
+		for _, c := range t.Clients {
+			state := "not set up"
+			switch c.Status {
 			case engine.Done:
-				say("    %s: ready", c.Name())
-				if !slices.Contains(restart, c) {
-					restart = append(restart, c)
-				}
+				state = "ready"
 			case engine.Failed:
-				say("    %s: failed", c.Name())
-			default:
-				say("    %s: not set up", c.Name())
+				state = "failed"
 			}
+			say("    %s: %s", c.Client.Name(), state)
 		}
 	}
 	section := func(title string, items []string) {
@@ -195,17 +153,25 @@ func result(s engine.State, choice engine.Choice, steps []engine.Step, states ma
 			}
 		}
 	}
-	section("Notes", notes)
-	section("Run these by hand", byHand)
-	var next []string
-	if len(restart) > 0 {
-		next = append(next, "Restart "+names(restart)+".")
+	section("Notes", r.Notes)
+	var byHand, next []string
+	for _, f := range r.Failures {
+		byHand = append(byHand, f.Title+": "+f.Command)
+		// The message can hold the command with --force.
+		if f.Message != "" {
+			byHand = append(byHand, "  "+f.Message)
+		}
 	}
-	for _, t := range tools {
-		next = append(next, fmt.Sprintf("Update %s with: %s", t.Name(), t.Update()))
+	section("Run these by hand", byHand)
+	if len(r.Restart) > 0 {
+		next = append(next, "Restart "+names(r.Restart)+".")
+	}
+	for _, t := range r.Tools {
+		if t.Unavailable == "" {
+			next = append(next, fmt.Sprintf("Update %s with: %s", t.Tool.Name(), t.Tool.Update()))
+		}
 	}
 	section("Next", next)
-	return outcome
 }
 
 func names(clients []engine.Client) string {

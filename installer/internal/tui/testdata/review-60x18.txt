@@ -1,0 +1,18 @@
+    ▄██▀ ▄██▀
+   ▄███▄▄██▀   HyperAI
+   ███▀▀▀██    Tools › Clients › Review › Install › Result
+  ███  ███
+
+  Review
+  Nothing is downloaded or written until you press enter.
+
+   1 Install Hypercompact
+     curl -fsSL https://raw.githubusercontent.com/
+     Helix128/hypercompact/main/scripts/install-release.sh
+     | HYPERCOMPACT_SKIP_SETUP=1 sh
+     writes ~/.local/bin/hypercomp
+   2 Install Hypercoop
+     curl -fsSL https://raw.githubusercontent.com/
+    ↓ 33 more
+
+  enter install   ↑↓ scroll   esc back   q quit

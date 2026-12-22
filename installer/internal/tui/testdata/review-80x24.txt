@@ -1,0 +1,24 @@
+
+    ▄██▀ ▄██▀
+   ▄███▄▄██▀   HyperAI
+   ███▀▀▀██    Tools › Clients › Review › Install › Result
+  ███  ███
+
+  Review
+  Nothing is downloaded or written until you press enter.
+
+   1 Install Hypercompact
+     curl -fsSL https://raw.githubusercontent.com/Helix128/hypercompact/main/
+     scripts/install-release.sh | HYPERCOMPACT_SKIP_SETUP=1 sh
+     writes ~/.local/bin/hypercomp
+   2 Install Hypercoop
+     curl -fsSL https://raw.githubusercontent.com/Helix128/hypercoop/main/
+     scripts/install.sh | HYPERCOOP_SKIP_SETUP=1 sh
+     writes ~/.local/bin/hypercoop
+   3 Set up Hypercompact for Claude Code
+     hypercomp install claude --scope user
+     writes ~/.claude/settings.json, ~/.claude.json
+    ↓ 25 more
+
+  enter install   ↑↓ scroll   esc back   q quit
+

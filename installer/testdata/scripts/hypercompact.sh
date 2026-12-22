@@ -4,6 +4,13 @@ set -eu
 printf 'install-script hypercompact skip=%s\n' "${HYPERCOMPACT_SKIP_SETUP:-}" >>"$HOME/calls.log"
 [ ! -e "$HOME/fail-install-compact" ] || { echo 'Error: checksum mismatch' >&2; exit 1; }
 [ ! -e "$HOME/slow-compact" ] || sleep 2
+# Print without end, to check how often the screen redraws.
+i=0
+while [ -e "$HOME/flood" ]; do
+    i=$((i + 1))
+    echo "line $i"
+    sleep 0.003
+done
 dir=${HYPERCOMPACT_INSTALL_DIR:-"$HOME/.local/bin"}
 mkdir -p "$dir"
 cat >"$dir/hypercomp" <<'BIN'
@@ -20,6 +27,11 @@ install)
     echo "installed $2"
     ;;
 status)
+    # A check that fails with several lines and terminal escapes.
+    if [ -e "$HOME/noisy-status" ]; then
+        printf 'warn one\n\033[2J\033[HPWNED\033]0;evil\007\nwarn three\nwarn four\nwarn five\nlast line\n'
+        exit 1
+    fi
     sep=
     printf '['
     for a in claude codex agy opencode; do
