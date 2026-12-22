@@ -8,6 +8,8 @@ const DIST = new URL('../dist/', import.meta.url).pathname;
 const BASE = '/hyperai/';
 const SITE = 'https://helix128.github.io/hyperai/';
 const INSTALL = [
+  'curl -fsSL https://helix128.github.io/hyperai/install.sh | sh',
+  'irm https://helix128.github.io/hyperai/install.ps1 | iex',
   'curl -fsSL https://raw.githubusercontent.com/Helix128/hypercompact/main/scripts/install-release.sh | sh',
   'curl -fsSL https://raw.githubusercontent.com/Helix128/hypercoop/main/scripts/install.sh | sh',
 ];
@@ -131,6 +133,49 @@ function selfTest() {
 // AC-018 / AC-020: docs pages. Pure over a {relPath: html} map so the self-test can feed bad samples.
 const idsOf = (html) => new Set([...html.matchAll(/\bid\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi)].map(value));
 
+export function checkLinks(k, html, pages, assets) {
+  const errors = [];
+  for (const m of html.matchAll(/<a\b[^>]*>/gi)) {
+    const h = [...m[0].matchAll(attr('href'))].map(value)[0];
+    if (!h || !(h.startsWith(BASE) || h.startsWith('#'))) continue;
+    const [path, rawHash] = h.split('#');
+    const hash = rawHash && decodeURIComponent(rawHash);
+    const rel = path.slice(BASE.length);
+    const target = path === '' ? k : rel === '' || rel.endsWith('/') ? `${rel}index.html` : rel;
+    if (target in pages) {
+      if (hash && !idsOf(pages[target]).has(hash)) errors.push(`${k}: anchor #${hash} missing in ${target}`);
+    } else if (assets.has(target)) {
+      // plain asset (css, svg, font): exists
+    } else if (assets.has(`${rel.replace(/\/$/, '')}/index.html`)) {
+      // directory without trailing slash resolves to its index
+    } else errors.push(`${k}: broken internal link ${h}`);
+  }
+  return errors;
+}
+
+// AC-003 and the anchors the docs link to, on one home page.
+export function checkHome(rel, html, pages, assets) {
+  const errors = [];
+  const text = html.replace(/<wbr\s*\/?>/g, '');
+  for (const cmd of INSTALL) if (!text.includes(cmd)) errors.push(`${rel}: missing install command ${cmd}`);
+  const ids = idsOf(html);
+  for (const id of ['install', 'compact', 'coop']) if (!ids.has(id)) errors.push(`${rel}: missing anchor #${id}`);
+  return [...errors, ...checkLinks(rel, html, pages, assets)];
+}
+
+function homeSelfTest() {
+  const home = `${INSTALL.map((c) => `<code>${c}</code>`).join('')}<a href="#coop">x</a><a href="/hyperai/docs/a/">d</a><p id="install"></p><p id="compact"></p><p id="coop"></p>`;
+  const run = (html) => checkHome('index.html', html, { 'index.html': html, 'docs/a/index.html': '' }, new Set());
+  assert.deepEqual(run(home), [], 'self-test: home false alarm');
+  const bad = [
+    ...INSTALL.map((c) => home.replace(c, 'x')),
+    ...['install', 'compact', 'coop'].map((id) => home.replace(`id="${id}"`, '')),
+    home.replace('#coop', '#gone'),
+    home.replace('docs/a/', 'docs/gone/'),
+  ];
+  for (const [i, html] of bad.entries()) assert.ok(run(html).length > 0, `self-test: home bad sample ${i} missed`);
+}
+
 export function checkDocs(pages, assets) {
   const errors = [];
   const keys = Object.keys(pages);
@@ -153,21 +198,7 @@ export function checkDocs(pages, assets) {
     const selfTag = html.match(alt(lang))?.[0] ?? '';
     if (!otherTag.includes(`href="${twinUrl}"`)) errors.push(`${k}: hreflang ${other} should point to ${twinUrl}`);
     if (!selfTag.includes(`href="${selfUrl}"`)) errors.push(`${k}: hreflang ${lang} should point to ${selfUrl}`);
-    for (const m of html.matchAll(/<a\b[^>]*>/gi)) {
-      const h = [...m[0].matchAll(attr('href'))].map(value)[0];
-      if (!h || !h.startsWith(BASE)) continue;
-      const [path, rawHash] = h.split('#');
-      const hash = rawHash && decodeURIComponent(rawHash);
-      const rel = path.slice(BASE.length);
-      const target = rel === '' || rel.endsWith('/') ? `${rel}index.html` : rel;
-      if (target in pages) {
-        if (hash && !idsOf(pages[target]).has(hash)) errors.push(`${k}: anchor #${hash} missing in ${target}`);
-      } else if (assets.has(target)) {
-        // plain asset (css, svg, font): exists
-      } else if (assets.has(`${rel.replace(/\/$/, '')}/index.html`)) {
-        // directory without trailing slash resolves to its index
-      } else errors.push(`${k}: broken internal link ${h}`);
-    }
+    errors.push(...checkLinks(k, html, pages, assets));
   }
   return errors;
 }
@@ -349,7 +380,7 @@ export function checkFonts(rels, css) {
 }
 
 // AC-036: gzip bytes, except the fonts, which are already compressed.
-export const BUDGET = { homeTextGzip: 48_000, fontsTotal: 135_000, docsPageTextGzip: 14_700 };
+export const BUDGET = { homeTextGzip: 48_000, homeImages: 150_000, fontsTotal: 135_000, docsPageTextGzip: 14_700 };
 
 // Every built script and stylesheet a page loads, following static and dynamic imports.
 // `read(rel)` returns the file's text, or undefined when there is no such file.
@@ -377,7 +408,19 @@ export function checkBudget(html, read, limit, page) {
   return gz <= limit ? missing : [...missing, `HTML+CSS+JS gzip ${gz} > ${limit} bytes`];
 }
 
+// Every raster or vector image a home page or its stylesheets name.
+export function pageImages(html, read, page = 'index.html') {
+  const bodies = [html, ...pageAssets(html, read, page).filter((r) => r.endsWith('.css')).map((r) => read(r) ?? '')];
+  const found = bodies.flatMap((b) => [...b.matchAll(/\/hyperai\/([^"'`\s)<>?#,]+\.(?:webp|avif|png|jpe?g|gif|svg))/gi)].map((m) => m[1]));
+  return [...new Set(found)].filter((r) => r !== 'favicon.svg');
+}
+
 function assetsSelfTest() {
+  assert.deepEqual(
+    pageImages('<img src="/hyperai/a.webp"><source srcset="/hyperai/b.png 1x"><link rel="stylesheet" href="/hyperai/_astro/a.css">', () => 'a{background:url(/hyperai/c.jpg)}'),
+    ['a.webp', 'b.png', 'c.jpg'],
+    'self-test: images not found',
+  );
   const css = FAMILIES.map((f) => `@font-face{src:url('/hyperai/fonts/${f}-var.woff2') format('woff2')}`).join('');
   assert.deepEqual(checkFonts([...FONT_SET, 'index.html'], css), [], 'self-test: fonts false alarm');
   const bad = [
@@ -422,6 +465,7 @@ docsSelfTest();
 sourcesSelfTest();
 termsSelfTest();
 assetsSelfTest();
+homeSelfTest();
 const SOURCES = new URL('../src/content/docs/', import.meta.url).pathname;
 const sourceErrors = checkSources(Object.fromEntries(files(SOURCES).map((f) => [f.slice(SOURCES.length), readFileSync(f, 'utf8')])));
 assert.deepEqual(sourceErrors, [], `docs sources:\n  ${sourceErrors.join('\n  ')}`);
@@ -435,8 +479,6 @@ for (const [lang, rel] of Object.entries(pages)) {
   assert.match(html, new RegExp(`<html lang="${lang}"`), `${rel}: lang=${lang}`);
   assert.ok(html.includes(`hreflang="en" href="${SITE}"`), `${rel}: hreflang en`);
   assert.ok(html.includes(`hreflang="es" href="${SITE}es/"`), `${rel}: hreflang es`);
-  // AC-003: install commands verbatim in static HTML.
-  for (const cmd of INSTALL) assert.ok(html.includes(cmd.replace(/&/g, '&amp;')), `${rel}: install command ${cmd}`);
   assert.ok(html.includes('hypercomp show 0123456789ab --lines 2:249'), `${rel}: call number in static HTML`);
 }
 
@@ -465,12 +507,17 @@ for (const k of ['docs/coop/workflows/index.html', 'es/docs/coop/workflows/index
 for (const [rel, html] of Object.entries(htmlPages)) assert.deepEqual(emDashes(html), [], `${rel}: ${emDashes(html).join(', ')}`);
 
 const rels = all.map((f) => f.slice(DIST.length));
+const homeErrors = Object.values(pages).flatMap((rel) => checkHome(rel, htmlPages[rel], htmlPages, new Set(rels)));
+assert.deepEqual(homeErrors, [], `home:\n  ${homeErrors.join('\n  ')}`);
 
 // Font license texts are not markup, so they are exempt from the scan.
 for (const f of text.filter((f) => !isLicense(f.slice(DIST.length)))) {
   const errors = scan(readFileSync(f, 'utf8'));
   assert.deepEqual(errors, [], `${f}:\n  ${errors.join('\n  ')}`);
 }
+
+// The test scenes of scripts/browser-check.mjs never ship.
+for (const f of text) assert.ok(!readFileSync(f, 'utf8').includes('sceneTest'), `${f}: test scene in a normal build`);
 
 const bodies = text.map((f) => [f, readFileSync(f, 'utf8')]);
 const scripts = bodies.map(([f, body]) => (/\.m?js$/.test(f) ? body : f.endsWith('.html') ? inlineScripts(body) : '')).join('\n');
@@ -492,6 +539,14 @@ const readAsset = (rel) => (rels.includes(rel) ? readFileSync(join(DIST, rel), '
 for (const rel of ['index.html', 'es/index.html', ...docsKeys]) {
   const limit = docsKeys.includes(rel) ? BUDGET.docsPageTextGzip : BUDGET.homeTextGzip;
   assert.deepEqual(checkBudget(htmlPages[rel], readAsset, limit, rel), [], `${rel}: ${checkBudget(htmlPages[rel], readAsset, limit, rel).join(', ')}`);
+}
+
+for (const rel of Object.values(pages)) {
+  const images = pageImages(htmlPages[rel], readAsset, rel);
+  const missing = images.filter((r) => !rels.includes(r));
+  assert.deepEqual(missing, [], `${rel}: missing image ${missing.join(', ')}`);
+  const bytes = images.reduce((n, r) => n + statSync(join(DIST, r)).size, 0);
+  assert.ok(bytes <= BUDGET.homeImages, `${rel}: images ${bytes} > ${BUDGET.homeImages} bytes`);
 }
 
 console.log(`check: ok (self-test passed, ${text.length} text files, ${docsKeys.length} docs pages)`);
