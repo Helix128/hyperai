@@ -22,14 +22,14 @@
                          writes ~/.local/bin/hypercoop
                        • Set up Hypercompact for Claude Code
                          hypercomp install claude --scope user
-                         writes ~/.claude/settings.json, ~/.claude.json
+                         writes ~/.claude/skills/hypercompact/
+                         If Claude Code is older or restricts plugins, Hypercompact uses the
+                         shared settings files instead.
                        • Check Hypercompact for Claude Code
                          hypercomp status --scope user
                        • Set up Hypercompact for Codex CLI
                          hypercomp install codex --scope user
-                         writes ~/.codex/hooks.json, ~/.codex/config.toml
-                       • Check Hypercompact for Codex CLI
-                        ↓ 19 more
+                        ↓ 23 more
 
                       enter install   ↑↓ scroll   esc back   q quit
 

@@ -126,7 +126,8 @@ func TestPlanOnly(t *testing.T) {
 		if code != want {
 			t.Errorf("%q: exit %d, want %d\n%s", args, code, want, out)
 		}
-		has(t, out, "Plan", "Clients: Claude Code", "1. Install Hypercompact", "setup --global --target claude")
+		has(t, out, "Plan", "Clients: Claude Code", "1. Install Hypercompact", "setup --global --target claude",
+			"Hypercompact uses the shared settings files instead", "Hypercoop uses the shared settings files instead")
 		if strings.Contains(out, "Codex CLI") {
 			t.Errorf("a client that was not found is in the plan:\n%s", out)
 		}

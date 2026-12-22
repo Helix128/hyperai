@@ -1,0 +1,18 @@
+    ▄██▀ ▄██▀
+   ▄███▄▄██▀   HyperAI
+   ███▀▀▀██    Tools › Clients › Review › Install › Result
+  ███  ███
+
+  Review
+  Nothing is downloaded or written until you press enter.
+
+    ↑ 13 more
+     If Claude Code is older or restricts plugins,
+     Hypercompact uses the shared settings files instead.
+   • Check Hypercompact for Claude Code
+     hypercomp status --scope user
+   • Set up Hypercompact for Codex CLI
+     hypercomp install codex --scope user
+    ↓ 25 more
+
+  enter install   ↑↓ scroll   esc back   q quit

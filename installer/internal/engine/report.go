@@ -92,7 +92,7 @@ func Summarize(s State, choice Choice, steps []Step, states map[string]Status, m
 				}
 			} else {
 				if st.kept != nil {
-					tr.Kept = append(tr.Kept, *st.kept...)
+					tr.Kept = appendNew(tr.Kept, *st.kept...) // once for all clients
 				}
 				note := messages[st.ID]
 				if strings.HasPrefix(st.ID, "update:") && strings.HasPrefix(note, latest) {
@@ -116,7 +116,9 @@ func Summarize(s State, choice Choice, steps []Step, states map[string]Status, m
 		for _, c := range Clients {
 			if got := clients[c]; got != "" {
 				tr.Clients = append(tr.Clients, ClientReport{c, got, removed[c], ts.Clients[c] || ts.ClientsUnknown})
-				if got == Done && !slices.Contains(r.Restart, c) {
+				// Taking away what was never there changes nothing.
+				changed := got == Done && (!removed[c] || ts.Clients[c] || ts.ClientsUnknown)
+				if changed && !slices.Contains(r.Restart, c) {
 					r.Restart = append(r.Restart, c)
 				}
 			}

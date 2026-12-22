@@ -121,7 +121,7 @@ func TestRepairAndModify(t *testing.T) {
 			t.Errorf("%s: %+v", tr.Tool, tr.Clients)
 		}
 	}
-	if !slices.Equal(r.Restart, []Client{Claude, Codex, OpenCode}) {
+	if !slices.Equal(r.Restart, []Client{Claude, Codex}) {
 		t.Errorf("restart: %v", r.Restart)
 	}
 	log := calls(env)
@@ -348,5 +348,19 @@ func TestSkippedClientState(t *testing.T) {
 	s.Tools[Coop] = ts
 	if got := states(); got != "not changed, not changed" {
 		t.Error("unknown clients:", got)
+	}
+}
+
+func TestOnlyWhatChangedIsReported(t *testing.T) {
+	env := installed(t, Claude, OpenCode)
+	r, _ := report(t, Detect(context.Background(), env), Choice{Tools: Tools, Actions: on(Uninstall), Remove: []Client{Codex}})
+	if !r.OK || len(r.Restart) != 0 {
+		t.Errorf("a client that never had the tools: restart %v", r.Restart)
+	}
+	r, _ = report(t, Detect(context.Background(), env), Choice{Tools: Tools, Actions: on(Uninstall), Remove: []Client{Claude, OpenCode}})
+	for _, tr := range r.Tools {
+		if seen := slices.Compact(slices.Sorted(slices.Values(tr.Kept))); len(seen) == 0 || len(seen) != len(tr.Kept) {
+			t.Errorf("%s kept: %q", tr.Tool, tr.Kept)
+		}
 	}
 }
