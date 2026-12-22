@@ -127,7 +127,7 @@ const scene: SceneFactory = (host) => {
     aim();
     poke();
   }, { passive: true });
-  addEventListener('pointermove', poke, { passive: true });
+  addEventListener('pointermove', () => host.paused || poke(), { passive: true });
 
   if (import.meta.env.PUBLIC_SCENE_TEST) {
     ((window as any).sceneTest ??= {}).streams = {

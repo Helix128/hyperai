@@ -70,7 +70,7 @@ const base = import.meta.env.BASE_URL;
   .g3 { left: 78%; top: 81%; }
   /* Running: labels get a soft patch of ground, since the ink drifts, and light up when it arrives.
      Both the waiting and the lit colors stay above 4.5:1. */
-  [data-running] .graph .lane { border-radius: var(--radius); background: rgb(5 6 8 / 0.82); box-shadow: 0 0 0.5rem 0.25rem rgb(5 6 8 / 0.82); }
+  .graph .lane { border-radius: var(--radius); background: rgb(5 6 8 / 0.82); box-shadow: 0 0 0.5rem 0.25rem rgb(5 6 8 / 0.82); }
   [data-running] .flow :is(h3, p), [data-running] .graph p { transition: color 0.6s var(--ease-out-expo), border-color 0.6s var(--ease-out-expo), background-color 0.6s var(--ease-out-expo), box-shadow 0.9s var(--ease-out-expo); }
   [data-running] .graph .gate { background: color-mix(in srgb, var(--violet) 14%, var(--ground)); box-shadow: 0 0 1.5rem rgb(144 116 255 / 0.55); }
   [data-running] .graph .gate.wait { border-color: var(--line2); background: var(--ground); box-shadow: 0 0 1.5rem rgb(144 116 255 / 0); color: var(--muted); }

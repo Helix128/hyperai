@@ -163,6 +163,39 @@ export default async function ({ test, assert, open, evaluate, run, send, sleep,
       }
     });
 
+  await test('real streams: labels are readable on the still picture', async () => {
+    const bad = [];
+    for (const lang of ['en', 'es'])
+      for (const width of [320, 390, 600, 640, 720, 1024, 1440]) {
+        await open(lang, [width, 900], { reduced: true });
+        bad.push(
+          ...(await run(async (where) => {
+            const img = [...document.querySelectorAll('.coop .graph img')].find((i) => i.checkVisibility());
+            img.scrollIntoView({ behavior: 'instant' });
+            await img.decode();
+            const box = img.getBoundingClientRect();
+            const canvas = new OffscreenCanvas(Math.round(box.width), Math.round(box.height));
+            const context = canvas.getContext('2d');
+            context.drawImage(img, 0, 0, canvas.width, canvas.height);
+            const luminance = (c) => c.map((v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+            const numbers = (css) => css.match(/[\d.]+/g).map(Number);
+            return [...document.querySelectorAll('.coop .lane')].flatMap((label) => {
+              const r = label.getBoundingClientRect();
+              const { color, backgroundColor } = getComputedStyle(label);
+              const [pr, pg, pb, alpha = 1] = numbers(backgroundColor);
+              const { data } = context.getImageData(r.left - box.left, r.top - box.top, r.width, r.height);
+              let light = 0;
+              for (let i = 0; i < data.length; i += 4) light = Math.max(light, luminance([pr, pg, pb].map((p, n) => p * alpha + data[i + n] * (1 - alpha))));
+              const contrast = (luminance(numbers(color).slice(0, 3)) + 0.05) / (light + 0.05);
+              return contrast < 4.5 ? [`${where} ${label.textContent}: ${contrast.toFixed(2)}`] : [];
+            });
+          }, `${lang} ${width}`)),
+        );
+      }
+    assert.deepEqual(bad, []);
+    await motion('no-preference');
+  });
+
   await test('real streams: only the still picture shown is downloaded', async () => {
     for (const [size, name] of [[[1440, 900], 'wide'], [[390, 844], 'narrow']]) {
       await motion('reduce');
