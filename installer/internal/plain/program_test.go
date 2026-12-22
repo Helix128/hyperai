@@ -341,6 +341,18 @@ func TestActions(t *testing.T) {
 	if strings.Contains(out, "Update Hypercoop with") {
 		t.Errorf("update advice after an update:\n%s", out)
 	}
+	// A failed update leaves the clients as they were.
+	for _, tool := range []string{"compact", "coop"} {
+		fail := filepath.Join(b.home, "fail-update-"+tool)
+		if err := os.WriteFile(fail, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		out = check("--action update --yes --tools "+tool, 1, "not updated, still version", "Claude Code: not changed", "Codex CLI: not changed")
+		if strings.Contains(out, "not set up") {
+			t.Errorf("a client that is set up reads as not set up:\n%s", out)
+		}
+		os.Remove(fail)
+	}
 	check("--action update --clients claude", 2, "--clients does not apply to --action update")
 	// A client left out of --clients stays.
 	out = check("--action repair --clients claude --yes", 0, "Hypercoop: repaired")

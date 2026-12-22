@@ -116,7 +116,7 @@ func TestRepairAndModify(t *testing.T) {
 		"remove:coop:codex", "remove:coop:opencode", "setup:coop:claude", "init:coop:claude", "verify:coop:claude")
 	wantStates(t, r, "repaired, version v1.1.0", "repaired, version 2.0.0")
 	for _, tr := range r.Tools {
-		want := []ClientReport{{Client: Claude, Status: Done}, {Client: Codex, Status: Done, Removed: true}, {Client: OpenCode, Status: Done, Removed: true}}
+		want := []ClientReport{{Client: Claude, Status: Done, Before: true}, {Client: Codex, Status: Done, Removed: true, Before: true}, {Client: OpenCode, Status: Done, Removed: true}}
 		if !slices.Equal(tr.Clients, want) {
 			t.Errorf("%s: %+v", tr.Tool, tr.Clients)
 		}
@@ -324,5 +324,29 @@ func TestKeptLines(t *testing.T) {
 	if len(r.Tools[0].Kept) != 1 || len(r.Tools[1].Kept) != 2 ||
 		!strings.HasSuffix(r.Tools[1].Kept[0], "workflow.md: you edited it") {
 		t.Errorf("%q %q", r.Tools[0].Kept, r.Tools[1].Kept)
+	}
+}
+
+// A client whose steps did not run is as it was before the run.
+func TestSkippedClientState(t *testing.T) {
+	env := installed(t, Claude)
+	s := Detect(context.Background(), env)
+	c := Choice{Tools: []Tool{Coop}, Actions: on(Repair), Clients: []Client{Claude, Codex}}
+	steps := Plan(s, c)
+	states := func() string { // nothing ran
+		var got []string
+		for _, client := range Summarize(s, c, steps, map[string]Status{}, nil).Tools[0].Clients {
+			got = append(got, client.State())
+		}
+		return strings.Join(got, ", ")
+	}
+	if got := states(); got != "not changed, not set up" {
+		t.Error(got)
+	}
+	ts := s.Tools[Coop]
+	ts.Clients, ts.ClientsUnknown = nil, true
+	s.Tools[Coop] = ts
+	if got := states(); got != "not changed, not changed" {
+		t.Error("unknown clients:", got)
 	}
 }
