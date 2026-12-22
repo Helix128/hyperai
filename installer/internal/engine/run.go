@@ -191,7 +191,7 @@ func clean(s string) string {
 		switch {
 		case r == '\n':
 			return ' '
-		case unicode.IsControl(r) && r != '\t':
+		case unicode.IsControl(r) && r != '\t', unicode.Is(unicode.Bidi_Control, r):
 			return -1
 		}
 		return r

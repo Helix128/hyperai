@@ -22,6 +22,10 @@ on:
 permissions:
   contents: read
 
+env:
+  # Tests and releases use the same build: no HTTP/2, which keeps the program small.
+  GOFLAGS: -tags=nethttpomithttp2
+
 jobs:
   test:
     strategy:
@@ -168,16 +172,15 @@ jobs:
             for arch in amd64 arm64; do
               ext=
               if [ "$os" = windows ]; then ext=.exe; fi
-              GOOS=$os GOARCH=$arch go build -tags nethttpomithttp2 -trimpath -ldflags '-s -w' -o "../dist/hyperai_${os}_${arch}${ext}" .
+              f=../dist/hyperai_${os}_${arch}${ext}
+              GOOS=$os GOARCH=$arch go build -trimpath -ldflags '-s -w' -o "$f" .
+              # The installer stays small: at most 8,000,000 bytes on every system.
+              size=$(stat -c %s "$f")
+              echo "$f: $size bytes"
+              if [ "$size" -gt 8000000 ]; then echo "::error::$f is over 8,000,000 bytes"; exit 1; fi
             done
           done
           cd ../dist
-          # The installer stays small: at most 8,000,000 bytes on every system.
-          for f in hyperai_*; do
-            size=$(stat -c %s "$f")
-            echo "$f: $size bytes"
-            if [ "$size" -gt 8000000 ]; then echo "::error::$f is over 8,000,000 bytes"; exit 1; fi
-          done
           sha256sum hyperai_* > checksums.txt
       - uses: actions/upload-artifact@v4
         with:

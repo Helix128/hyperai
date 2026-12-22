@@ -209,7 +209,7 @@ func detectTool(ctx context.Context, env Env, t Tool) ToolState {
 		first, _, _ := strings.Cut(out, "\n")
 		if f := strings.Fields(first); err == nil && len(f) > 0 {
 			v := clean(f[len(f)-1])
-			ts.Version = v[:min(len(v), 40)]
+			ts.Version = strings.ToValidUTF8(v[:min(len(v), 40)], "")
 		}
 	}
 	ts.OnPath = env.onPath(filepath.Dir(ts.Bin))
