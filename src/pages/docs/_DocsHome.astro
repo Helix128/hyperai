@@ -1,7 +1,7 @@
 ---
 import { getCollection } from 'astro:content';
 import Docs from '../../layouts/Docs.astro';
-import { docsStrings, HYPERAI_INSTALL, PRODUCT_NAME, type DocsLang, type Product } from '../../docs-i18n';
+import { docsStrings, hyphenate, HYPERAI_INSTALL, PRODUCT_NAME, type DocsLang, type Product } from '../../docs-i18n';
 
 interface Props {
   lang: DocsLang;
@@ -19,7 +19,7 @@ const href = (id: string) => `${root}${id.replace(/^(en|es)\//, '').replace(/\/i
 ---
 <Docs lang={lang} title={t.title} description={t.description} path="">
   <div class="docs-home">
-    <h1>{t.title}</h1>
+    <h1>{hyphenate(t.title)}</h1>
     <p class="docs-lead">{t.lead}</p>
     <h2 id="install">{t.install.title}</h2>
     <p>{t.install.intro}</p>

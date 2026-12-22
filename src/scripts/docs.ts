@@ -13,6 +13,13 @@ if (btn && sidebar && label) {
     label.textContent = (open ? body.dataset.labelClose : body.dataset.labelOpen) ?? label.textContent;
   };
   btn.addEventListener('click', () => set(btn.getAttribute('aria-expanded') !== 'true'));
+  // Tabbing out would otherwise put the focus behind the open menu.
+  const leave = (e: FocusEvent) => {
+    const to = e.relatedTarget as Node | null;
+    if (to && to !== btn && !sidebar.contains(to)) set(false);
+  };
+  sidebar.addEventListener('focusout', leave);
+  btn.addEventListener('focusout', leave);
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && btn.getAttribute('aria-expanded') === 'true') {
       set(false);
@@ -20,6 +27,12 @@ if (btn && sidebar && label) {
     }
   });
 }
+
+/* A link half outside a scrolling table would show half a focus ring. */
+document.querySelector('.docs-main')?.addEventListener('focusin', (e) => {
+  const el = e.target as Element;
+  if (el.closest('table')) el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+});
 
 /* Copy buttons on Markdown code blocks */
 const live = document.getElementById('live-status');
