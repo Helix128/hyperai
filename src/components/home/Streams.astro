@@ -2,9 +2,10 @@
 // The Hypercoop section. Streams scene hooks (scripts/home/streams.ts, contract in motion.ts):
 //   root [data-scene="streams"] (the graph and its steps), canvas [data-canvas] inside .graph,
 //   steps .flow > li (request, two tasks, review, third task, main),
-//   labels .lane and .gate over the graph.
+//   labels .lane and .gate over the graph; the first and third .gate also place the streams.
 // With data-running on the root the canvas takes the still picture's place
-// (public/home/streams-*.webp).
+// (public/home/streams-*.webp). The scene marks every step but the current one .quiet, and
+// every label the ink has not reached .wait.
 import { strings, type Lang } from '../../i18n';
 
 interface Props {
@@ -27,8 +28,8 @@ const base = import.meta.env.BASE_URL;
       <li><h3><code>main</code></h3><p>{t.merge[0]}<code>main</code>{t.merge[1]}</p></li>
     </ol>
     <div class="graph" aria-hidden="true">
-      <img class="wide" src={`${base}home/streams-wide.webp`} alt="" width="404" height="464" />
-      <img class="narrow" src={`${base}home/streams-narrow.webp`} alt="" width="175" height="320" />
+      <img class="wide" src={`${base}home/streams-wide.webp`} alt="" width="404" height="464" loading="lazy" />
+      <img class="narrow" src={`${base}home/streams-narrow.webp`} alt="" width="175" height="320" loading="lazy" />
       <canvas data-canvas></canvas>
       <p class="lane l1">{t.limiter}</p><p class="lane l2">{t.guide}</p><p class="lane l3">{t.middleware}</p>
       <p class="gate g1">{t.gate}</p><p class="gate g2">{t.gate}</p><p class="gate g3">{t.gate}</p>
@@ -53,7 +54,8 @@ const base = import.meta.env.BASE_URL;
   .flow p { margin-top: var(--space-1); }
   .graph { position: relative; min-width: 0; }
   img, canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-  canvas, .river[data-running] img { visibility: hidden; }
+  canvas { visibility: hidden; }
+  .river[data-running] img { display: none; }
   .river[data-running] canvas { visibility: visible; }
   .graph p { position: absolute; max-width: none; line-height: 1.35; }
   .lane { font: 600 0.875rem var(--font-sans); color: var(--ink); }
@@ -66,6 +68,16 @@ const base = import.meta.env.BASE_URL;
   .g1 { left: 22%; top: 37%; }
   .g2 { left: 78%; top: 37%; }
   .g3 { left: 78%; top: 81%; }
+  /* Running: labels get a soft patch of ground, since the ink drifts, and light up when it arrives.
+     Both the waiting and the lit colors stay above 4.5:1. */
+  [data-running] .graph .lane { border-radius: var(--radius); background: rgb(5 6 8 / 0.82); box-shadow: 0 0 0.5rem 0.25rem rgb(5 6 8 / 0.82); }
+  [data-running] .flow :is(h3, p), [data-running] .graph p { transition: color 0.6s var(--ease-out-expo), border-color 0.6s var(--ease-out-expo), background-color 0.6s var(--ease-out-expo), box-shadow 0.9s var(--ease-out-expo); }
+  [data-running] .graph .gate { background: color-mix(in srgb, var(--violet) 14%, var(--ground)); box-shadow: 0 0 1.5rem rgb(144 116 255 / 0.55); }
+  [data-running] .graph .gate.wait { border-color: var(--line2); background: var(--ground); box-shadow: 0 0 1.5rem rgb(144 116 255 / 0); color: var(--muted); }
+  .graph .lane.wait { color: var(--muted); }
+  .flow .quiet h3, .flow .quiet code { color: #939cac; }
+  .flow .quiet p, .flow .quiet p code { color: #828b9b; }
+
   .aside { margin-top: var(--space-12); max-width: 38rem; color: var(--muted); font-size: var(--size-small); }
 
   .narrow { display: none; }
