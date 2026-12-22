@@ -122,6 +122,44 @@ export default async function ({ test, assert, open, evaluate, send, sleep, key,
     noErrors('fold hand');
   });
 
+  await test('real fold: a slow machine is sharp at rest, coarse only while moving, and then stops drawing', async () => {
+    for (const size of [[1440, 900], [390, 844]]) {
+      await start(size);
+      await evaluate('window.sceneTest.fold.quality(0.5)');
+      const width = async () => (await state()).backing[0];
+      const full = async () => { const s = await state(); return s.backing[0] === Math.round(s.size.W * s.dpr) && s.backing[1] === Math.round(s.size.H * s.dpr); };
+      const stops = async (when) => {
+        await until(full, `${when}: not full resolution at rest`, 4000);
+        await sleep(300);
+        const { renders } = await state();
+        await sleep(700);
+        assert.equal((await state()).renders, renders, `${when}: still drawing at rest`);
+        assert.ok(await full(), `${when}: left coarse`);
+      };
+      await to(0.48);
+      await stops('after a scroll');
+      await evaluate(`${button}.click()`);
+      await sleep(200);
+      assert.equal(await width(), Math.round((await state()).size.W * 0.5), 'not lower while moving');
+      await stops('after the button');
+      // a slow scroll through the fold, in steps the springs barely notice, stays coarse all the way
+      await to(0.2);
+      const seen = [];
+      for (let i = 0; i < 12; i++) {
+        await evaluate('scrollBy({ top: 4, behavior: "instant" })');
+        await sleep(100);
+        if (i > 1) seen.push(await width());
+      }
+      assert.deepEqual([...new Set(seen)], [Math.round((await state()).size.W * 0.5)], `flips during a slow scroll: ${seen}`);
+      await stops('after a slow scroll');
+      await evaluate(`document.querySelector('[data-pause]').click()`);
+      await to(0.74);
+      await stops('paused');
+      await evaluate('localStorage.clear()');
+    }
+    noErrors('fold quality');
+  });
+
   await test('real fold: on touch a tap turns the folded sheet and a swipe over it scrolls the page', async () => {
     await send('Emulation.setTouchEmulationEnabled', { enabled: true });
     try {

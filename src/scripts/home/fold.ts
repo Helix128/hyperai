@@ -126,7 +126,11 @@ const scene: SceneFactory = (host) => {
   let live = false; // between init and lost
   let fresh = false; // the first resize after init still has to keep the reader's place
   let kept = 0;
-  let W = 0, H = 0, scale = 1, built = '';
+  // scale is full resolution, for layout, text and rest; low is what a slow machine gets while the paper moves
+  let W = 0, H = 0, scale = 1, low = 1, built = '';
+  let calm = 1; // seconds since the paper last moved
+  let was: Target = { p: 0, k: 0 };
+  let renders = 0, forced = 0; // for the test hook
   // sizes derived from the canvas, all in CSS px
   let m = { sw: 0, pad: 0, fs: 0, lh: 0, x: 0, head: 0, tail: 0, bandH: 0, h: 0, folded: 0, leaf: 0, peek: 0, gap: 0, pitch: 0 };
 
@@ -138,7 +142,7 @@ const scene: SceneFactory = (host) => {
   let clock = 7, idle = 0, since = 0, step = -1, label = '';
   // read on scroll and resize only, never while drawing
   let sy = 0, vh = innerHeight;
-  const geo = { top: 0, travel: 1, stageTop: 0, section: 0, height: 0, head: 64 };
+  const geo = { top: 0, travel: 1, stageTop: 0, section: 0, height: 0, head: 64, canvasX: 0, canvasY: 0 };
   const pinned = () => root.dataset.pin !== undefined;
   const progress = () => clamp((sy - geo.top) / geo.travel);
 
@@ -181,6 +185,9 @@ const scene: SceneFactory = (host) => {
     geo.top = outer.getBoundingClientRect().top + sy - geo.head;
     geo.travel = Math.max(1, outer.offsetHeight - inner.offsetHeight);
     geo.stageTop = canvas.getBoundingClientRect().top + sy;
+    // the handle is placed in the stage, which the full-bleed canvas overhangs at narrow widths
+    geo.canvasX = canvas.offsetLeft;
+    geo.canvasY = canvas.offsetTop;
   }
   function relayout() {
     if (!live || fresh) return;
@@ -332,8 +339,18 @@ const scene: SceneFactory = (host) => {
   let spread = [0, 0, 0, 0];
   let faces: number[][] = [], bottom = 0; // for the test hook
 
+  /** Sizes the backing store. It clears the canvas, so a render() must follow at once. */
+  function fit(ratio: number) {
+    const w = Math.round(W * ratio), h = Math.round(H * ratio);
+    if (canvas.width === w && canvas.height === h) return false;
+    canvas.width = w;
+    canvas.height = h;
+    return true;
+  }
+
   function render() {
     if (!gl || gl.isContextLost() || !built) return;
+    renders++;
     n = 0;
     faces = [];
     const p = clamp(P.x), k = clamp(K.x);
@@ -429,8 +446,9 @@ const scene: SceneFactory = (host) => {
       }, smoother((spread[pk] - 0.42) / 0.36), 0);
     if (wrap > 0) {
       const u = (bx - m.x) / m.sw;
+      const crop = (3 * lead) / bh; // it gets shorter by cutting its margins, so the text is never squeezed
       const corner = (x: number, cy: number): V => [x + bz * 0.42, cy - bz * 0.34, bz];
-      fade('band', () => quad([corner(bx, by), corner(bx + bw, by), corner(bx, low), corner(bx + bw, low)], [u, 0, u + bw / m.sw, 1], flat, 1, 0), wrap, 1);
+      fade('band', () => quad([corner(bx, by), corner(bx + bw, by), corner(bx, low), corner(bx + bw, low)], [u, crop, u + bw / m.sw, 1 - crop], flat, 1, 0), wrap, 1);
     }
 
     gl.viewport(0, 0, canvas.width, canvas.height);
@@ -474,10 +492,11 @@ const scene: SceneFactory = (host) => {
       gl.drawArrays(gl.TRIANGLES, from, count);
     }
     gl.bindVertexArray(null);
-    // the handle covers what can be pulled
+    // the handle covers what can be pulled, without reaching past the canvas and the page
+    const left = Math.max(0, m.x - 12);
     const s = grab.style, height = Math.max(54, Math.min(end + m.tail, H - 4) - first);
-    s.transform = `translate(${m.x - 12}px, ${canvas.offsetTop + first}px)`;
-    s.width = `${m.sw + 24}px`;
+    s.transform = `translate(${geo.canvasX + left}px, ${geo.canvasY + first}px)`;
+    s.width = `${Math.min(m.sw + 24, W - left)}px`;
     s.height = `${Math.min(height, H - first)}px`;
   }
 
@@ -532,7 +551,12 @@ const scene: SceneFactory = (host) => {
 
   if (import.meta.env.PUBLIC_SCENE_TEST)
     ((window as any).sceneTest ??= {}).fold = {
-      state: () => ({ p: P.x, k: K.x, vp: P.v, vk: K.v, target, rest: rest(target), manual: manual !== null, step, size: { W, H, ...m }, faces, bottom, spread, progress: progress(), geo: { ...geo } }),
+      quality: (q: number) => {
+        forced = q;
+        low = scale * q;
+        host.wake();
+      },
+      state: () => ({ renders, backing: [canvas.width, canvas.height], dpr: scale, p: P.x, k: K.x, vp: P.v, vk: K.v, target, rest: rest(target), manual: manual !== null, step, size: { W, H, ...m }, faces, bottom, spread, progress: progress(), geo: { ...geo } }),
     };
 
   return {
@@ -565,9 +589,8 @@ const scene: SceneFactory = (host) => {
     resize(size) {
       W = size.width;
       H = size.height;
-      scale = size.dpr * size.quality;
-      canvas.width = Math.round(W * scale);
-      canvas.height = Math.round(H * scale);
+      scale = size.dpr;
+      low = scale * ((import.meta.env.PUBLIC_SCENE_TEST && forced) || size.quality);
       const first = fresh;
       if (first) {
         fresh = false;
@@ -582,8 +605,7 @@ const scene: SceneFactory = (host) => {
         // pinning changes the canvas, so size from what it is now
         W = canvas.clientWidth;
         H = canvas.clientHeight;
-        canvas.width = Math.round(W * scale);
-        canvas.height = Math.round(H * scale);
+        calm = 1;
       }
       measure();
       const key = `${W} ${H} ${scale} ${getComputedStyle(html).fontSize}`;
@@ -594,13 +616,16 @@ const scene: SceneFactory = (host) => {
       }
       if (first) {
         // no opening movement: it is already where the page is
-        target = script();
+        target = was = script();
         P.x = sp.x = target.p;
         K.x = sk.x = target.k;
         P.v = K.v = sp.v = sk.v = 0;
         words(script().step);
       }
       idle = 0;
+      // drawn in the same call, so a change of resolution never shows an empty canvas
+      fit(calm < 0.3 ? low : scale);
+      render();
     },
     draw(dt) {
       const s = script();
@@ -634,9 +659,25 @@ const scene: SceneFactory = (host) => {
       idle = moving ? 0 : idle + dt;
       clock += dt;
       words(s.step);
+      // a slow scroll changes the target by less than the springs notice, so that counts as movement too
+      const moved = moving || target.p !== was.p || target.k !== was.k;
+      was = target;
+      calm = moved ? 0 : calm + dt;
+      if (low < scale) {
+        // a slow machine: less detail while it moves, then one sharp frame and no resting light
+        if (dt === 0 || moved) {
+          fit(dt === 0 ? scale : low);
+          render();
+          return moving;
+        }
+        // wait a moment, so that a slow scroll does not switch back and forth
+        if (calm < 0.3) return true;
+        if (fit(scale)) render();
+        return false;
+      }
       since += dt;
       // still paper: only the light moves, and 30 frames a second are enough for it
-      if (moving || dt === 0 || since > 0.03) {
+      if (fit(scale) || moving || dt === 0 || since > 0.03) {
         since = 0;
         render();
       }
