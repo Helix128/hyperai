@@ -32,7 +32,8 @@ sets them up for your clients.
                                         tool, set an installed one up again).
                                         With uninstall, --clients removes the
                                         tools from those clients only and keeps
-                                        the programs
+                                        the programs. Update takes no --clients:
+                                        it refreshes the ones already set up
   --dry-run                             print the plan and change nothing
   --yes                                 run the plan
   --scripts DIR                         read the tool install scripts from DIR
@@ -108,6 +109,10 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) int {
 	actions := []engine.Action{engine.Install, engine.Update, engine.Repair, engine.Uninstall}
 	if set["action"] && !slices.Contains(actions, engine.Action(*action)) {
 		return wrong("unknown value %q for --action; use install,update,repair,uninstall", *action)
+	}
+
+	if engine.Action(*action) == engine.Update && set["clients"] {
+		return wrong("--clients does not apply to --action update, which refreshes the clients that are already set up.")
 	}
 
 	home, err := os.UserHomeDir()

@@ -17,7 +17,7 @@ cat >"$dir/hypercomp" <<'BIN'
 #!/bin/sh
 printf 'hypercomp %s\n' "$*" >>"$HOME/calls.log"
 case $1 in
---version) echo 'hypercomp v1.1.0' ;;
+--version) cat "$HOME/version-compact" 2>/dev/null || echo 'hypercomp v1.1.0' ;;
 install)
     mkdir "$HOME/lock" 2>/dev/null || echo overlap >>"$HOME/calls.log"
     sleep 0.05
@@ -28,6 +28,7 @@ install)
     ;;
 update)
     [ ! -e "$HOME/fail-update-compact" ] || { echo 'hypercomp: update failed' >&2; exit 1; }
+    [ -e "$HOME/latest" ] || echo 'hypercomp v1.2.0' >"$HOME/version-compact"
     echo 'Updated hypercomp'
     ;;
 uninstall)
@@ -38,6 +39,7 @@ uninstall)
         rm -f "$HOME/compact-$2"
     fi
     echo uninstalled
+    echo "Stored outputs and statistics were kept in $HOME/state."
     ;;
 status)
     # A check that fails with several lines and terminal escapes.

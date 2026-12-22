@@ -74,8 +74,8 @@ func TestDetectSetUpClients(t *testing.T) {
 			t.Errorf("%s: %v", tool, got)
 		}
 	}
-	if s.Tools[Coop].UpdateFirst || s.Tools[Compact].UpdateFirst {
-		t.Error("UpdateFirst set")
+	if s.Tools[Coop].UpdateFirst || s.Tools[Coop].ClientsUnknown || s.Tools[Compact].ClientsUnknown {
+		t.Error("UpdateFirst or ClientsUnknown set")
 	}
 	touch(t, env, "old-coop", "slow-doctor", "noisy-status")
 	start := time.Now()
@@ -83,7 +83,7 @@ func TestDetectSetUpClients(t *testing.T) {
 	if took := time.Since(start); took > 6*time.Second {
 		t.Errorf("took %v", took)
 	}
-	if !s.Tools[Coop].UpdateFirst || len(s.Tools[Coop].Clients) != 0 || len(s.Tools[Compact].Clients) != 0 {
+	if !s.Tools[Coop].UpdateFirst || !s.Tools[Coop].ClientsUnknown || !s.Tools[Compact].ClientsUnknown || len(s.Tools[Coop].Clients) != 0 || len(s.Tools[Compact].Clients) != 0 {
 		t.Errorf("%+v", s.Tools)
 	}
 }
@@ -116,7 +116,7 @@ func TestRepairAndModify(t *testing.T) {
 		"remove:coop:codex", "setup:coop:claude", "init:coop:claude", "verify:coop:claude")
 	wantStates(t, r, "repaired, version v1.1.0", "repaired, version 2.0.0")
 	for _, tr := range r.Tools {
-		want := []ClientReport{{Claude, Done, false}, {Codex, Done, true}}
+		want := []ClientReport{{Client: Claude, Status: Done}, {Client: Codex, Status: Done, Removed: true}}
 		if !slices.Equal(tr.Clients, want) {
 			t.Errorf("%s: %+v", tr.Tool, tr.Clients)
 		}
@@ -217,5 +217,79 @@ func TestUpdateFirst(t *testing.T) {
 	}
 	if strings.Contains(calls(env), "hypercoop uninstall") {
 		t.Errorf("called uninstall:\n%s", calls(env))
+	}
+}
+
+func TestUpdateWithUnknownClients(t *testing.T) {
+	env := installed(t, Claude)
+	touch(t, env, "noisy-status")
+	s := Detect(context.Background(), env)
+	r, steps := report(t, s, Choice{Tools: []Tool{Compact}, Actions: on(Update)})
+	wantIDs(t, steps, "update:compact", "verify:compact", "clients:compact")
+	wantStates(t, r, "updated from version v1.1.0")
+	if r.OK || len(r.Failures) != 1 || !strings.HasPrefix(r.Failures[0].Command, "hyperai --action repair --tools compact --clients ") ||
+		!strings.Contains(r.Failures[0].Message, "Could not check") {
+		t.Errorf("%+v", r)
+	}
+}
+
+func TestUninstallWithUnknownClients(t *testing.T) {
+	env := installed(t, Claude)
+	touch(t, env, "noisy-status", "fail-help")
+	s := Detect(context.Background(), env)
+	s2 := s.Tools[Coop]
+	if !s2.UpdateFirst {
+		t.Error("a failed --help leaves UpdateFirst false")
+	}
+	s2.ClientsUnknown, s2.Clients, s2.UpdateFirst = true, map[Client]bool{}, false
+	s.Tools[Coop] = s2
+	steps := Plan(s, Choice{Tools: Tools, Actions: on(Uninstall)})
+	compact, coop := strings.Join(steps[0].Writes, "\n"), strings.Join(steps[2].Removes, "\n")
+	for _, want := range []string{".codex", "settings.json (if set up)"} {
+		if !strings.Contains(compact, want) {
+			t.Errorf("missing %q in %s", want, compact)
+		}
+	}
+	if !strings.Contains(coop, ".agents") || !strings.Contains(coop, "(if set up)") {
+		t.Errorf("coop removes: %s", coop)
+	}
+	steps = Plan(s, Choice{Tools: []Tool{Coop}, Actions: on(Uninstall), Remove: []Client{Codex}})
+	if got := strings.Join(steps[0].Removes, "\n"); !strings.Contains(got, "(unless OpenCode is set up)") {
+		t.Errorf("removes: %s", got)
+	}
+}
+
+func TestAlreadyLatest(t *testing.T) {
+	env := installed(t)
+	touch(t, env, "latest")
+	r, _ := report(t, Detect(context.Background(), env), Choice{Tools: Tools, Actions: on(Update)})
+	wantStates(t, r, "already the latest version, v1.1.0", "already the latest version, 2.0.0")
+	if !r.Tools[0].Updated || len(r.Notes) != 0 {
+		t.Errorf("%+v", r)
+	}
+}
+
+func TestRemoveWhatWasNotSetUp(t *testing.T) {
+	env := installed(t, Claude)
+	touch(t, env, "old-coop")
+	r, steps := report(t, Detect(context.Background(), env),
+		Choice{Tools: Tools, Actions: on(Uninstall), Remove: []Client{Codex}})
+	wantIDs(t, steps, "remove:compact:codex", "remove:coop:codex")
+	for _, st := range steps {
+		if len(st.Writes)+len(st.Removes) != 0 || !strings.Contains(st.Title, "was not set up") {
+			t.Errorf("%+v", st)
+		}
+	}
+	if !r.OK || len(r.Restart) != 0 || !r.Tools[0].Clients[0].NotSetUp || strings.Contains(calls(env), "uninstall codex") {
+		t.Errorf("%+v", r)
+	}
+}
+
+func TestKeptLines(t *testing.T) {
+	env := installed(t, Claude)
+	r, _ := report(t, Detect(context.Background(), env), Choice{Tools: Tools, Actions: on(Uninstall)})
+	if len(r.Tools[0].Kept) != 1 || len(r.Tools[1].Kept) != 2 ||
+		!strings.HasSuffix(r.Tools[1].Kept[0], "workflow.md: you edited it") {
+		t.Errorf("%q %q", r.Tools[0].Kept, r.Tools[1].Kept)
 	}
 }

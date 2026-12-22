@@ -21,7 +21,9 @@ type ToolReport struct {
 	// State says what happened, such as "installed", "updated from version X"
 	// or "uninstalled".
 	State       string
-	Gone        bool // uninstalled, or skipped as not installed: no more advice about it
+	Gone        bool     // uninstalled, or skipped as not installed: no more advice about it
+	Updated     bool     // the update command ran, so no advice to update
+	Kept        []string // lines in which an uninstall named what it kept
 	Unavailable string
 	Clients     []ClientReport
 }
@@ -29,9 +31,10 @@ type ToolReport struct {
 // ClientReport is Done, Failed or, for a client whose steps did not run,
 // Skipped. Removed means the steps took the tool away from the client.
 type ClientReport struct {
-	Client  Client
-	Status  Status
-	Removed bool
+	Client   Client
+	Status   Status
+	Removed  bool
+	NotSetUp bool // there was nothing to remove
 }
 
 // Failure is a step that failed, with the command to run by hand.
@@ -54,7 +57,7 @@ func Summarize(s State, choice Choice, steps []Step, states map[string]Status, m
 			continue
 		}
 		clients := map[Client]Status{}
-		removed := map[Client]bool{}
+		removed, notSetUp := map[Client]bool{}, map[Client]bool{}
 		done := true
 		for _, st := range steps {
 			if st.Tool != t {
@@ -67,7 +70,14 @@ func Summarize(s State, choice Choice, steps []Step, states map[string]Status, m
 					r.Failures = append(r.Failures, Failure{st.ID, st.Title, st.Command, messages[st.ID]})
 				}
 			} else {
-				for _, n := range []string{messages[st.ID], st.Note} {
+				if st.kept != nil {
+					tr.Kept = append(tr.Kept, *st.kept...)
+				}
+				note := messages[st.ID]
+				if strings.HasPrefix(st.ID, "update:") && strings.HasPrefix(note, latest) {
+					note = "" // it is the tool's state
+				}
+				for _, n := range []string{note, st.Note} {
 					if n != "" {
 						r.Notes = append(r.Notes, st.Title+": "+n)
 					}
@@ -79,13 +89,14 @@ func Summarize(s State, choice Choice, steps []Step, states map[string]Status, m
 					got = Skipped
 				}
 				clients[st.Client] = got
-				removed[st.Client] = strings.HasPrefix(st.ID, "remove:")
+				removed[st.Client] = strings.HasPrefix(st.ID, "remove:") && !st.notSetUp
+				notSetUp[st.Client] = st.notSetUp
 			}
 		}
 		for _, c := range Clients {
 			if got := clients[c]; got != "" {
-				tr.Clients = append(tr.Clients, ClientReport{c, got, removed[c]})
-				if got == Done && !slices.Contains(r.Restart, c) {
+				tr.Clients = append(tr.Clients, ClientReport{c, got, removed[c], notSetUp[c]})
+				if got == Done && !notSetUp[c] && !slices.Contains(r.Restart, c) {
 					r.Restart = append(r.Restart, c)
 				}
 			}
@@ -115,6 +126,11 @@ func Summarize(s State, choice Choice, steps []Step, states map[string]Status, m
 			tr.State = "repaired, version " + ts.Version
 		default:
 			tr.State = "already installed, version " + ts.Version
+		}
+		tr.Kept = tr.Kept[:min(len(tr.Kept), maxKept)]
+		tr.Updated = updated
+		if note := messages["update:"+string(t)]; updated && !tr.Gone && strings.HasPrefix(note, latest) {
+			tr.State = note
 		}
 		if !tr.Gone {
 			present = append(present, t)
