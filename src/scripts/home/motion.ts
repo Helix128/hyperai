@@ -327,7 +327,8 @@ export function mount(root: HTMLElement, factory: SceneFactory) {
       }
       wake();
     },
-    { threshold: Array.from({ length: 41 }, (_, i) => i / 40) },
+    // A strip behind the sticky header is not in view.
+    { threshold: Array.from({ length: 41 }, (_, i) => i / 40), rootMargin: `-${document.querySelector<HTMLElement>('.site-header')?.offsetHeight ?? 0}px 0px 0px` },
   ).observe(root);
   new ResizeObserver(() => {
     resize(m);

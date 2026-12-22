@@ -436,6 +436,21 @@ await test('scenes: off screen and hidden tab', async () => {
   assert.deepEqual(only(await drawn()), ['water']);
 });
 
+await test('scenes: a strip behind the sticky header is not in view', async () => {
+  await load();
+  const { height } = await evaluate(`document.querySelector('[data-scene="water"]').getBoundingClientRect().toJSON()`);
+  await evaluate(`scrollTo({ top: document.querySelector('[data-scene="water"]').getBoundingClientRect().top + ${height} - 40, behavior: 'instant' })`);
+  await sleep(400);
+  assert.equal((await drawn()).water, 0);
+  await evaluate(`document.querySelector('[data-pause]').click()`);
+  await sleep(300);
+  const before = (await scenes()).water.draws;
+  await send('Emulation.setDeviceMetricsOverride', { width: 1270, height: 800, deviceScaleFactor: 1, mobile: false });
+  await sleep(400);
+  assert.equal((await scenes()).water.draws, before, 'redrawn behind the header');
+  await evaluate('localStorage.clear()');
+});
+
 await test('scenes: pause stops everything, a resize redraws each visible canvas once', async () => {
   await load({}, [1280, 800]);
   await scrollToScene('fold', -350);
