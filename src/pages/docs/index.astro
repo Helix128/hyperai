@@ -6,8 +6,9 @@ const base = import.meta.env.BASE_URL;
 const t = docsStrings.en.home;
 const products: Product[] = ['compact', 'coop'];
 const entries = (await getCollection('docs')).filter((e) => e.id.startsWith('en/'));
+const main = /^[a-z]+\/[a-z]+\/(install|usage|reference\/(hooks-cli|cli-mcp)|troubleshooting)$/;
 const step = (p: Product) =>
-  entries.filter((e) => e.id.split('/')[1] === p).sort((a, b) => a.data.order - b.data.order).slice(1, 4);
+  entries.filter((e) => e.id.split('/')[1] === p && main.test(e.id)).sort((a, b) => a.data.order - b.data.order);
 const href = (id: string) => `${base}docs/${id.replace(/^(en|es)\//, '').replace(/\/index$/, '')}/`;
 ---
 <Docs lang="en" title={t.title} description={t.description} path="">

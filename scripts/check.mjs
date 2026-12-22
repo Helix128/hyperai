@@ -162,6 +162,141 @@ function docsSelfTest() {
   assert.deepEqual(checkDocs(goodLink, new Set([...Object.keys(goodLink), 'favicon.svg'])), [], 'self-test: docs good link flagged');
 }
 
+// AC-030: the pages of the documentation, one list for both languages. Each entry is "slug:order".
+const DOC_GROUPS = [
+  { en: 'Start', es: 'Inicio', compact: 'index:1 install:2 usage:3', coop: 'index:1 install:2 usage:3' },
+  { en: 'Guides', es: 'Guías', compact: 'clients/claude:10 clients/codex:11 clients/opencode:12 clients/antigravity:13', coop: 'workflows:10 dashboard:11 sessions:12 hosting:13' },
+  { en: 'Reference', es: 'Referencia', compact: 'reference/hooks-cli:20 reference/proxy:21 reference/claude-hooks:22', coop: 'reference/cli-mcp:20' },
+  { en: 'Background', es: 'A fondo', compact: 'architecture:30 security:31 benchmarks:32 alternatives:33', coop: 'architecture:30 security:31 alternatives:33' },
+  { en: 'Help', es: 'Ayuda', compact: 'troubleshooting:40', coop: 'troubleshooting:40' },
+];
+const DOC_PAGES = DOC_GROUPS.flatMap((g) =>
+  ['compact', 'coop'].flatMap((product) =>
+    g[product].split(' ').map((entry) => {
+      const [slug, order] = entry.split(':');
+      return { path: `${product}/${slug}.md`, order: Number(order), group: g };
+    }),
+  ),
+);
+
+// Words the writing guide rules out, per language, with their plurals.
+const term = (words) => new RegExp(`(?<![\\p{L}\\p{N}_])(?:${words})(?![\\p{L}\\p{N}_])`, 'giu');
+const RULED_OUT = {
+  en: term('harness(?:es)?|DAGs?|shared[\\s-]+sessions?|tool[\\s-]+results?'),
+  es: term('arn[eé]s(?:es)?|DAGs?|sesi[oó]n(?:es)?[\\s-]+compartidas?'),
+};
+const ruledOut = (text, lang) => [...text.normalize('NFC').matchAll(RULED_OUT[lang])].map((m) => `ruled-out term "${m[0]}"`);
+
+// Pure over {"<lang>/<product>/<slug>.md": source} so the self-test can feed bad samples.
+export function checkSources(sources) {
+  const errors = [];
+  for (const lang of ['en', 'es']) {
+    for (const { path, order, group } of DOC_PAGES) {
+      const key = `${lang}/${path}`;
+      if (!(key in sources)) {
+        errors.push(`${key}: page is missing`);
+        continue;
+      }
+      const front = sources[key].match(/^---\n([\s\S]*?)\n---/)?.[1] ?? '';
+      const field = (name) => front.match(new RegExp(`^${name}:[ \\t]*(["']?)(.*?)\\1[ \\t]*$`, 'm'))?.[2];
+      if (field('group') !== group[lang]) errors.push(`${key}: group is "${field('group')}", expected "${group[lang]}"`);
+      if (Number(field('order')) !== order) errors.push(`${key}: order is ${field('order')}, expected ${order}`);
+    }
+  }
+  const listed = new Set(['en', 'es'].flatMap((lang) => DOC_PAGES.map((p) => `${lang}/${p.path}`)));
+  for (const key of Object.keys(sources)) {
+    if (!listed.has(key)) errors.push(`${key}: page is not in the list`);
+  }
+  return errors;
+}
+
+// The term rule reads built pages, so the Markdown renderer decides what is text and what is code.
+// Inline tags join their neighbours; other tags leave a gap. A `|` keeps a phrase from matching across blocks.
+const INLINE = /^(a|abbr|b|bdi|bdo|cite|del|dfn|em|i|ins|mark|q|s|small|span|strong|sub|sup|u|var|wbr)$/i;
+const LINE_BREAK = /^(br|tspan)$/i; // tspans are the wrapped lines of one flowchart label
+const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+const decode = (text) =>
+  text.replace(/&(?:#x([0-9a-f]+)|#(\d+)|([a-z]+));/gi, (all, hex, dec, name) =>
+    name ? ENTITIES[name] ?? all : String.fromCodePoint(parseInt(hex ?? dec, hex ? 16 : 10)),
+  );
+
+// Title, description and article body of a page; the whole page for the docs homes, which have no article.
+export function pageTerms(html, lang) {
+  const article = html.match(/<article\b[\s\S]*<\/article>/i)?.[0];
+  const description = html.match(/<meta\b[^>]*\bname="description"[^>]*\bcontent="([^"]*)"/i)?.[1] ?? '';
+  const title = html.match(/<title>[\s\S]*?<\/title>/i)?.[0] ?? '';
+  const text = [description, ...(article ? [title, article] : [html])]
+    .join(' | ')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<(pre|code|script|style)\b[\s\S]*?<\/\1>/gi, ' | ')
+    .replace(/<\/?([a-z][a-z0-9-]*)\b[^>]*>/gi, (_, tag) => (INLINE.test(tag) ? '' : LINE_BREAK.test(tag) ? ' ' : ' | '));
+  return ruledOut(decode(text), lang);
+}
+
+function termsSelfTest() {
+  const page = (body, title = 'T', description = 'D') =>
+    `<html><head><title>${title}</title><meta name="description" content="${description}"></head><body><nav>n</nav><article class="docs-prose">${body}</article></body></html>`;
+  const bad = [
+    ['en', page('x', 'Your harness'), 'harness'],
+    ['en', page('x', 'T', 'Read a tool result'), 'tool result'],
+    ['en', page('<h2 id="s">Shared sessions</h2>'), 'Shared sessions'],
+    ['en', page('<p><a href="/x/">tool results</a></p>'), 'tool results'],
+    ['en', page('<p><strong>harness</strong></p>'), 'harness'], // __harness__
+    ['en', page('<p><em>DAG</em></p>'), 'DAG'], // _DAG_
+    ['en', page('<p>shared <strong>session</strong></p>'), 'shared session'], // shared __session__
+    ['es', page('<p><em>sesión compartida</em></p>'), 'sesión compartida'],
+    ['en', page('<blockquote>\n<p>A shared\nsession.</p>\n</blockquote>'), 'shared\nsession'],
+    ['en', page('<p><a href="/x/">harness</a></p>'), 'harness'], // [harness][r]
+    ['en', page('<p>shared <em>session</em></p>'), 'shared session'],
+    ['en', page('<p>shared&nbsp;session</p>'), 'shared session'],
+    ['en', page('<p>shared\u00a0session</p>'), 'shared session'],
+    ['en', page('<p>har<em>ness</em></p>'), 'harness'],
+    ['en', page('<p>shared<br>session</p>'), 'shared session'],
+    ['es', page('<p>arn&#233;s</p>'), 'arnés'],
+    ['es', page('x', 'Tu arnés'), 'arnés'],
+    ['es', page('x', 'T', 'Los DAGs'), 'DAGs'],
+    ['es', page('<p>Dos arneses.</p>'), 'arneses'],
+    ['en', page('<figure class="flow"><svg><text><tspan x="1">shared</tspan><tspan x="1">session</tspan></text></svg></figure>'), 'shared session'],
+    ['en', page('<figure class="flow"><ul><li>DAG → x</li></ul></figure>'), 'DAG'],
+    ['en', '<meta name="description" content="A harness">', 'harness'], // docs home
+    ['es', '<div class="docs-home"><p>Una sesión compartida</p></div>', 'sesión compartida'],
+  ];
+  for (const [lang, html, word] of bad)
+    assert.deepEqual(pageTerms(html, lang).map((e) => e.replace(/\s+/g, ' ')), [`ruled-out term "${word.replace(/\s+/g, ' ')}"`], `self-test: missed "${word}" in ${html}`);
+  for (const [lang, words] of [['en', 'harness DAG shared session tool result'], ['es', 'arnés DAG sesión compartida']]) {
+    const good = [
+      `<p><code>${words}</code></p>`,
+      `<pre class="astro-code"><code><span>${words}</span></code></pre>`, // fenced and indented blocks
+      `<p><a href="/hyperai/harness/">x</a></p>`, // a reference definition leaves only the address
+    ];
+    for (const body of good) assert.deepEqual(pageTerms(page(body), lang), [], `self-test: term in code or address flagged: ${body}`);
+  }
+  for (const body of ['<p>shared <code>x</code> session</p>', '<ul><li>shared</li><li>session</li></ul>'])
+    assert.deepEqual(pageTerms(page(body), 'en'), [], `self-test: phrase false alarm on ${body}`);
+}
+
+function sourcesSelfTest() {
+  const source = (group, order) => `---\ntitle: T\ndescription: D\norder: ${order}\ngroup: ${group}\n---\n`;
+  const ok = Object.fromEntries(['en', 'es'].flatMap((lang) => DOC_PAGES.map((p) => [`${lang}/${p.path}`, source(p.group[lang], p.order)])));
+  assert.deepEqual(checkSources(ok), [], 'self-test: sources false alarm');
+  const edit = (key, from, to) => ({ ...ok, [key]: ok[key].replace(from, to) });
+  const without = (key) => Object.fromEntries(Object.entries(ok).filter(([k]) => k !== key));
+  const bad = [
+    [without('en/coop/hosting.md'), /en\/coop\/hosting\.md: page is missing/],
+    [without('es/compact/clients/codex.md'), /es\/compact\/clients\/codex\.md: page is missing/],
+    [{ ...ok, 'en/coop/extra.md': source('Help', 41) }, /extra\.md: page is not in the list/],
+    [{ ...ok, 'fr/coop/index.md': source('Start', 1) }, /fr\/coop\/index\.md: page is not in the list/],
+    [edit('en/coop/usage.md', 'group: Start', 'group: Getting started'), /en\/coop\/usage\.md: group is/],
+    [edit('es/compact/usage.md', 'group: Inicio', 'group: Start'), /es\/compact\/usage\.md: group is/],
+    [edit('es/coop/security.md', 'order: 31', 'order: 5'), /security\.md: order is 5/], // group order
+    [edit('en/compact/install.md', 'order: 2', 'order: 4'), /install\.md: order is 4/], // page order
+  ];
+  for (const [sources, reason] of bad) {
+    const errors = checkSources(sources);
+    assert.ok(errors.length === 1 && reason.test(errors[0]), `self-test: expected ${reason}, got ${JSON.stringify(errors)}`);
+  }
+}
+
 const files = (dir) =>
   readdirSync(dir).flatMap((f) => {
     const p = join(dir, f);
@@ -170,6 +305,11 @@ const files = (dir) =>
 
 selfTest();
 docsSelfTest();
+sourcesSelfTest();
+termsSelfTest();
+const SOURCES = new URL('../src/content/docs/', import.meta.url).pathname;
+const sourceErrors = checkSources(Object.fromEntries(files(SOURCES).map((f) => [f.slice(SOURCES.length), readFileSync(f, 'utf8')])));
+assert.deepEqual(sourceErrors, [], `docs sources:\n  ${sourceErrors.join('\n  ')}`);
 const all = files(DIST);
 const text = all.filter((f) => /\.(html|css|js|svg|xml|txt)$/.test(f));
 
@@ -192,6 +332,13 @@ const docsKeys = Object.keys(htmlPages).filter((k) => /^(es\/)?docs\//.test(k));
 assert.ok(docsKeys.length > 0, 'docs pages exist');
 const docsErrors = checkDocs(htmlPages, new Set(all.map((f) => f.slice(DIST.length))));
 assert.deepEqual(docsErrors, [], `docs:\n  ${docsErrors.join('\n  ')}`);
+
+const termErrors = docsKeys.flatMap((k) => {
+  const lang = k.startsWith('es/') ? 'es' : 'en';
+  const slug = k.replace(/^(es\/)?docs\//, '').replace(/\/?index\.html$/, '') || 'docs home';
+  return pageTerms(htmlPages[k], lang).map((e) => `${lang}/${slug}: ${e}`);
+});
+assert.deepEqual(termErrors, [], `docs terms:\n  ${termErrors.join('\n  ')}`);
 
 // Flowcharts render at build time: no mermaid code block may survive, and the workflows pages carry the SVG.
 for (const k of docsKeys) assert.ok(!/class="[^"]*\blanguage-mermaid\b/.test(htmlPages[k]), `${k}: unrendered mermaid block`);
