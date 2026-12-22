@@ -127,14 +127,19 @@ const overflow = () => {
   const root = document.documentElement;
   const wide = root.scrollWidth - root.clientWidth;
   const name = (e) => `${e.tagName}.${e.getAttribute('class') ?? ''}`;
+  // Lines shortened with an ellipsis on purpose, as in the still sheet that waits for its scene.
+  const shortened = (e) => {
+    const line = e.closest('p');
+    return !!line && getComputedStyle(line).textOverflow === 'ellipsis' && getComputedStyle(line).overflowX === 'hidden';
+  };
   // Past the viewport, even where an ancestor clips it; text only scrolls inside its own box.
   const culprits = [...document.querySelectorAll('main *')]
-    .filter((e) => e.checkVisibility() && !e.closest('pre, .sr-only'))
+    .filter((e) => e.checkVisibility() && !e.closest('pre, .sr-only') && !(shortened(e) && e.tagName !== 'P'))
     .filter((e) => e.getBoundingClientRect().right > root.clientWidth + 1 || e.getBoundingClientRect().left < -1)
     .slice(0, 6)
     .map(name);
   for (const box of document.querySelectorAll('[data-term], .cmd, .sheet-still p, .btn'))
-    if (box.checkVisibility() && box.scrollWidth > box.clientWidth + 1) culprits.push(`${name(box)} content sticks out`);
+    if (box.checkVisibility() && !shortened(box) && box.scrollWidth > box.clientWidth + 1) culprits.push(`${name(box)} content sticks out`);
   const labels = [...document.querySelectorAll('.graph p')].map((e) => [e.textContent, e.getBoundingClientRect()]);
   for (const [i, [text, a]] of labels.entries())
     for (const [other, b] of labels.slice(i + 1))
@@ -186,6 +191,14 @@ for (const lang of ['en', 'es']) {
       assert.equal(wide, 0, `horizontal scroll of ${wide}px: ${culprits}`);
       assert.deepEqual(culprits, []);
       assert.deepEqual(cut, [], 'words cut across lines');
+      // Without motion the still sheet is the final one and shows every line in full.
+      if (size[0] < 768) {
+        await open(lang, size, { reduced: true });
+        const still = await run(overflow);
+        assert.deepEqual([still.wide, still.culprits, still.cut], [0, [], []], 'without motion');
+        assert.ok(await evaluate(`[...document.querySelectorAll('.sheet-still p')].every((p) => getComputedStyle(p).textOverflow !== 'ellipsis')`), 'lines shortened without motion');
+        await open(lang, size);
+      }
       // Let the installer picture finish before the picture is taken.
       await sleep(SHOTS ? 6500 : 0);
       await shot(`${lang}-${size[0]}-view`, false);
