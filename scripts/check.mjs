@@ -187,19 +187,6 @@ const RULED_OUT = {
 };
 const ruledOut = (text, lang) => [...text.normalize('NFC').matchAll(RULED_OUT[lang])].map((m) => `ruled-out term "${m[0]}"`);
 
-// Markdown as the reader sees it, minus code. Mermaid blocks stay: their labels are drawn on the page.
-function prose(markdown) {
-  return markdown
-    .replace(/^[ \t]*(`{3,}|~{3,})([^\n]*)\n([\s\S]*?)^[ \t]*\1[`~]*[ \t]*$/gm, (_, fence, info, body) => (info.trim() === 'mermaid' ? body : ''))
-    .replace(/<(pre|code)\b[\s\S]*?<\/\1>/gi, '')
-    .split(/\n[ \t]*\n/)
-    .map((block) => block.replace(/(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g, ' '))
-    .join('\n\n')
-    .replace(/\]\([^)\s]*/g, ']') // link targets; the link text and title stay
-    .replace(/https?:\/\/[^\s)>\]"]+/g, '')
-    .replace(/[*\[\]()]/g, '');
-}
-
 // Pure over {"<lang>/<product>/<slug>.md": source} so the self-test can feed bad samples.
 export function checkSources(sources) {
   const errors = [];
@@ -217,30 +204,83 @@ export function checkSources(sources) {
     }
   }
   const listed = new Set(['en', 'es'].flatMap((lang) => DOC_PAGES.map((p) => `${lang}/${p.path}`)));
-  for (const [key, source] of Object.entries(sources)) {
+  for (const key of Object.keys(sources)) {
     if (!listed.has(key)) errors.push(`${key}: page is not in the list`);
-    const lang = key.startsWith('es/') ? 'es' : 'en';
-    for (const e of ruledOut(prose(source.replace(/\r\n/g, '\n')), lang)) errors.push(`${key}: ${e}`);
   }
   return errors;
 }
 
-// The docs home is not Markdown: read its visible text and description from the built page.
-export function homeTerms(html, lang) {
-  const text = html
-    .replace(/<(pre|code|script|style)\b[\s\S]*?<\/\1>/gi, '')
-    .replace(/<meta\b[^>]*\bcontent="([^"]*)"[^>]*>/gi, ' $1 ')
-    .replace(/<[^>]*>/g, ' ');
-  return ruledOut(text, lang);
+// The term rule reads built pages, so the Markdown renderer decides what is text and what is code.
+// Inline tags join their neighbours; other tags leave a gap. A `|` keeps a phrase from matching across blocks.
+const INLINE = /^(a|abbr|b|bdi|bdo|cite|del|dfn|em|i|ins|mark|q|s|small|span|strong|sub|sup|u|var|wbr)$/i;
+const LINE_BREAK = /^(br|tspan)$/i; // tspans are the wrapped lines of one flowchart label
+const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+const decode = (text) =>
+  text.replace(/&(?:#x([0-9a-f]+)|#(\d+)|([a-z]+));/gi, (all, hex, dec, name) =>
+    name ? ENTITIES[name] ?? all : String.fromCodePoint(parseInt(hex ?? dec, hex ? 16 : 10)),
+  );
+
+// Title, description and article body of a page; the whole page for the docs homes, which have no article.
+export function pageTerms(html, lang) {
+  const article = html.match(/<article\b[\s\S]*<\/article>/i)?.[0];
+  const description = html.match(/<meta\b[^>]*\bname="description"[^>]*\bcontent="([^"]*)"/i)?.[1] ?? '';
+  const title = html.match(/<title>[\s\S]*?<\/title>/i)?.[0] ?? '';
+  const text = [description, ...(article ? [title, article] : [html])]
+    .join(' | ')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<(pre|code|script|style)\b[\s\S]*?<\/\1>/gi, ' | ')
+    .replace(/<\/?([a-z][a-z0-9-]*)\b[^>]*>/gi, (_, tag) => (INLINE.test(tag) ? '' : LINE_BREAK.test(tag) ? ' ' : ' | '));
+  return ruledOut(decode(text), lang);
+}
+
+function termsSelfTest() {
+  const page = (body, title = 'T', description = 'D') =>
+    `<html><head><title>${title}</title><meta name="description" content="${description}"></head><body><nav>n</nav><article class="docs-prose">${body}</article></body></html>`;
+  const bad = [
+    ['en', page('x', 'Your harness'), 'harness'],
+    ['en', page('x', 'T', 'Read a tool result'), 'tool result'],
+    ['en', page('<h2 id="s">Shared sessions</h2>'), 'Shared sessions'],
+    ['en', page('<p><a href="/x/">tool results</a></p>'), 'tool results'],
+    ['en', page('<p><strong>harness</strong></p>'), 'harness'], // __harness__
+    ['en', page('<p><em>DAG</em></p>'), 'DAG'], // _DAG_
+    ['en', page('<p>shared <strong>session</strong></p>'), 'shared session'], // shared __session__
+    ['es', page('<p><em>sesión compartida</em></p>'), 'sesión compartida'],
+    ['en', page('<blockquote>\n<p>A shared\nsession.</p>\n</blockquote>'), 'shared\nsession'],
+    ['en', page('<p><a href="/x/">harness</a></p>'), 'harness'], // [harness][r]
+    ['en', page('<p>shared <em>session</em></p>'), 'shared session'],
+    ['en', page('<p>shared&nbsp;session</p>'), 'shared session'],
+    ['en', page('<p>shared\u00a0session</p>'), 'shared session'],
+    ['en', page('<p>har<em>ness</em></p>'), 'harness'],
+    ['en', page('<p>shared<br>session</p>'), 'shared session'],
+    ['es', page('<p>arn&#233;s</p>'), 'arnés'],
+    ['es', page('x', 'Tu arnés'), 'arnés'],
+    ['es', page('x', 'T', 'Los DAGs'), 'DAGs'],
+    ['es', page('<p>Dos arneses.</p>'), 'arneses'],
+    ['en', page('<figure class="flow"><svg><text><tspan x="1">shared</tspan><tspan x="1">session</tspan></text></svg></figure>'), 'shared session'],
+    ['en', page('<figure class="flow"><ul><li>DAG → x</li></ul></figure>'), 'DAG'],
+    ['en', '<meta name="description" content="A harness">', 'harness'], // docs home
+    ['es', '<div class="docs-home"><p>Una sesión compartida</p></div>', 'sesión compartida'],
+  ];
+  for (const [lang, html, word] of bad)
+    assert.deepEqual(pageTerms(html, lang).map((e) => e.replace(/\s+/g, ' ')), [`ruled-out term "${word.replace(/\s+/g, ' ')}"`], `self-test: missed "${word}" in ${html}`);
+  for (const [lang, words] of [['en', 'harness DAG shared session tool result'], ['es', 'arnés DAG sesión compartida']]) {
+    const good = [
+      `<p><code>${words}</code></p>`,
+      `<pre class="astro-code"><code><span>${words}</span></code></pre>`, // fenced and indented blocks
+      `<p><a href="/hyperai/harness/">x</a></p>`, // a reference definition leaves only the address
+    ];
+    for (const body of good) assert.deepEqual(pageTerms(page(body), lang), [], `self-test: term in code or address flagged: ${body}`);
+  }
+  for (const body of ['<p>shared <code>x</code> session</p>', '<ul><li>shared</li><li>session</li></ul>'])
+    assert.deepEqual(pageTerms(page(body), 'en'), [], `self-test: phrase false alarm on ${body}`);
 }
 
 function sourcesSelfTest() {
-  const source = (group, order, extra = '') => `---\ntitle: T\ndescription: D\norder: ${order}\ngroup: ${group}\n---\n\nText.\n${extra}`;
+  const source = (group, order) => `---\ntitle: T\ndescription: D\norder: ${order}\ngroup: ${group}\n---\n`;
   const ok = Object.fromEntries(['en', 'es'].flatMap((lang) => DOC_PAGES.map((p) => [`${lang}/${p.path}`, source(p.group[lang], p.order)])));
   assert.deepEqual(checkSources(ok), [], 'self-test: sources false alarm');
   const edit = (key, from, to) => ({ ...ok, [key]: ok[key].replace(from, to) });
   const without = (key) => Object.fromEntries(Object.entries(ok).filter(([k]) => k !== key));
-  const add = (lang, text) => edit(`${lang}/coop/usage.md`, 'Text.', text);
   const bad = [
     [without('en/coop/hosting.md'), /en\/coop\/hosting\.md: page is missing/],
     [without('es/compact/clients/codex.md'), /es\/compact\/clients\/codex\.md: page is missing/],
@@ -250,38 +290,11 @@ function sourcesSelfTest() {
     [edit('es/compact/usage.md', 'group: Inicio', 'group: Start'), /es\/compact\/usage\.md: group is/],
     [edit('es/coop/security.md', 'order: 31', 'order: 5'), /security\.md: order is 5/], // group order
     [edit('en/compact/install.md', 'order: 2', 'order: 4'), /install\.md: order is 4/], // page order
-    ...[
-      ['en', 'title: T', 'title: Your harness', /"harness"/],
-      ['en', 'description: D', 'description: "Read a tool result"', /"tool result"/],
-      ['en', 'Text.', '## Shared sessions', /"Shared sessions"/],
-      ['en', 'Text.', 'The DAG.', /"DAG"/],
-      ['en', 'Text.', 'A shared\n**session**.', /"shared\s+session"/],
-      ['en', 'Text.', '[tool results](/hyperai/docs/)', /"tool results"/],
-      ['en', 'Text.', '```mermaid\nflowchart LR\n  A["DAG"] --> B["x"]\n```', /"DAG"/],
-      ['es', 'title: T', 'title: Tu arnés', /"arnés"/],
-      ['es', 'description: D', 'description: Los DAGs', /"DAGs"/],
-      ['es', 'Text.', '## Sesión compartida', /"Sesión compartida"/],
-      ['es', 'Text.', '[sesiones compartidas](/x/)', /"sesiones compartidas"/],
-      ['es', 'Text.', 'Dos arneses.', /"arneses"/],
-    ].map(([lang, from, to, reason]) => [edit(`${lang}/coop/usage.md`, from, to), reason]),
   ];
   for (const [sources, reason] of bad) {
     const errors = checkSources(sources);
     assert.ok(errors.length === 1 && reason.test(errors[0]), `self-test: expected ${reason}, got ${JSON.stringify(errors)}`);
   }
-  const inCode = (words) => [
-    `Run \`${words}\` now.`,
-    `\`\`${words}\`\``,
-    `\`\`\`text\n${words}\n\`\`\``,
-    `- item\n\n  ~~~\n  ${words}\n  ~~~`,
-    `<code>${words}</code>`,
-    `[x](https://example.com/${words.replace(/ /g, '-')})`,
-  ];
-  for (const sample of inCode('harness DAG shared sessions tool result')) assert.deepEqual(checkSources(add('en', sample)), [], `self-test: term in code flagged: ${sample}`);
-  for (const sample of inCode('arnés DAG sesión compartida')) assert.deepEqual(checkSources(add('es', sample)), [], `self-test: term in code flagged: ${sample}`);
-  assert.ok(homeTerms('<meta name="description" content="A harness">', 'en').length === 1, 'self-test: missed term in home description');
-  assert.ok(homeTerms('<p>Una sesión compartida</p>', 'es').length === 1, 'self-test: missed term in home text');
-  assert.deepEqual(homeTerms('<p><code>DAG</code></p>', 'en'), [], 'self-test: home term in code flagged');
 }
 
 const files = (dir) =>
@@ -293,6 +306,7 @@ const files = (dir) =>
 selfTest();
 docsSelfTest();
 sourcesSelfTest();
+termsSelfTest();
 const SOURCES = new URL('../src/content/docs/', import.meta.url).pathname;
 const sourceErrors = checkSources(Object.fromEntries(files(SOURCES).map((f) => [f.slice(SOURCES.length), readFileSync(f, 'utf8')])));
 assert.deepEqual(sourceErrors, [], `docs sources:\n  ${sourceErrors.join('\n  ')}`);
@@ -319,9 +333,12 @@ assert.ok(docsKeys.length > 0, 'docs pages exist');
 const docsErrors = checkDocs(htmlPages, new Set(all.map((f) => f.slice(DIST.length))));
 assert.deepEqual(docsErrors, [], `docs:\n  ${docsErrors.join('\n  ')}`);
 
-for (const [rel, lang] of [['docs/index.html', 'en'], ['es/docs/index.html', 'es']]) {
-  assert.deepEqual(homeTerms(htmlPages[rel], lang), [], `${rel}: ${homeTerms(htmlPages[rel], lang).join(', ')}`);
-}
+const termErrors = docsKeys.flatMap((k) => {
+  const lang = k.startsWith('es/') ? 'es' : 'en';
+  const slug = k.replace(/^(es\/)?docs\//, '').replace(/\/?index\.html$/, '') || 'docs home';
+  return pageTerms(htmlPages[k], lang).map((e) => `${lang}/${slug}: ${e}`);
+});
+assert.deepEqual(termErrors, [], `docs terms:\n  ${termErrors.join('\n  ')}`);
 
 // Flowcharts render at build time: no mermaid code block may survive, and the workflows pages carry the SVG.
 for (const k of docsKeys) assert.ok(!/class="[^"]*\blanguage-mermaid\b/.test(htmlPages[k]), `${k}: unrendered mermaid block`);
