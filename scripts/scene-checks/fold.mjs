@@ -1,7 +1,6 @@
 // Checks of the real fold scene. Run by scripts/browser-check.mjs: node scripts/browser-check.mjs --only "real fold"
-export default async function ({ test, assert, open, evaluate, send, sleep, key, noErrors, shot }) {
+export default async function ({ test, assert, open, evaluate, send, events, sleep, key, noErrors, shot }) {
   const state = () => evaluate('window.sceneTest.fold.state()');
-  const attr = (name) => evaluate(`document.querySelector('#compact').getAttribute('${name}')`);
   const top = (selector) => evaluate(`document.querySelector('${selector}').getBoundingClientRect().top`);
   const button = `document.querySelector('.foldbtn')`;
   async function until(fn, what, ms = 8000) {
@@ -11,11 +10,47 @@ export default async function ({ test, assert, open, evaluate, send, sleep, key,
     }
     assert.fail(`timed out: ${what}`);
   }
+  const running = `document.querySelector('#compact')?.hasAttribute('data-running') && !!window.sceneTest?.fold && window.sceneTest.fold.state().size.sw > 0`;
+  const ready = () => until(() => evaluate(running), 'the fold scene did not start');
+  const pinned = () => evaluate(`document.querySelector('#compact').hasAttribute('data-pin')`);
+  const layout = () => evaluate(`({ y: scrollY, ...(({ p, k, progress }) => ({ p, k, progress }))(window.sceneTest.fold.state()) })`);
+  async function resize([width, height]) {
+    await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+    await sleep(1800);
+  }
+  /** Loads with every font a second late and returns the layout shift of the whole load. `plain` is the page without motion. */
+  async function lateLoad(size, hash, plain = false) {
+    await resize(size);
+    await send('Network.setCacheDisabled', { cacheDisabled: true });
+    await send('Emulation.setEmulatedMedia', { features: plain ? [{ name: 'prefers-reduced-motion', value: 'reduce' }] : [] });
+    const { identifier } = await send('Page.addScriptToEvaluateOnNewDocument', { source: `window.cls = 0; new PerformanceObserver((l) => l.getEntries().forEach((e) => (cls += e.hadRecentInput ? 0 : e.value))).observe({ type: 'layout-shift', buffered: true });` });
+    await send('Fetch.enable', { patterns: [{ urlPattern: '*.woff2' }] });
+    const origin = await evaluate('location.origin');
+    await send('Page.navigate', { url: 'about:blank' });
+    events.length = 0;
+    await send('Page.navigate', { url: `${origin}/hyperai/${hash}` });
+    const seen = new Set();
+    for (let t = 0; t < 4000; t += 100) {
+      await sleep(100);
+      for (const e of events)
+        if (e.method === 'Fetch.requestPaused' && !seen.has(e.params.requestId)) {
+          seen.add(e.params.requestId);
+          setTimeout(() => send('Fetch.continueRequest', { requestId: e.params.requestId }).catch(() => {}), 1000);
+        }
+    }
+    const shift = await evaluate('cls');
+    await send('Fetch.disable');
+    await send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
+    await send('Network.setCacheDisabled', { cacheDisabled: false });
+    await send('Emulation.setEmulatedMedia', { features: [] });
+    assert.ok(seen.size, 'no font was delayed');
+    return shift;
+  }
   async function start(size, { lang = 'en', paused = false, show = true } = {}) {
     await open(lang, size);
     await evaluate(`localStorage.clear(); ${paused ? "localStorage.setItem('hyperai-paused', '1')" : ''}`);
     await open(lang, size);
-    await until(() => evaluate(`!${button}.hidden && window.sceneTest.fold.state().size.sw > 0`), 'the fold scene did not start');
+    await ready();
     if (show) await evaluate(`document.querySelector('#compact').scrollIntoView({ behavior: 'instant' })`);
     await sleep(400);
   }
@@ -33,7 +68,7 @@ export default async function ({ test, assert, open, evaluate, send, sleep, key,
   for (const [lang, size] of [['en', [1440, 900]], ['es', [390, 844]]]) {
     await test(`real fold: ${lang} ${size[0]} scroll shows the sheet, four lines, four packs, then the sheet`, async () => {
       await start(size, { lang });
-      assert.equal(await attr('data-pin'), size[0] > 1000 ? 'wide' : 'tall');
+      assert.ok(await pinned());
       const labels = [];
       for (const [part, wanted] of [[0, 'open'], [0.48, 'four'], [0.74, 'packs'], [1, 'open']]) {
         await to(part);
@@ -45,7 +80,7 @@ export default async function ({ test, assert, open, evaluate, send, sleep, key,
         if (wanted !== 'packs') continue;
         assert.equal(s.faces.length, 4);
         for (const [i, [, y, , h, depth, edges]] of s.faces.entries()) {
-          assert.ok(edges >= 3 && depth / edges >= 3, `pack ${i}: ${edges} edges over ${depth}px`);
+          assert.ok(edges >= 3 && depth / edges >= 5, `pack ${i}: ${edges} edges over ${depth}px`);
           assert.ok(y + h <= s.size.H, `pack ${i} is cut`);
           if (i) {
             const [, py, , ph] = s.faces[i - 1];
@@ -60,12 +95,16 @@ export default async function ({ test, assert, open, evaluate, send, sleep, key,
   }
 
   await test('real fold: the packs and the failure fit the sheet at every size that shows them', async () => {
-    for (const size of [[768, 1024], [900, 700], [1024, 768], [1280, 800]]) {
-      await start(size, { paused: true });
+    for (const size of [[768, 1024], [900, 700], [1000, 640], [1024, 768], [1280, 800]]) {
+      await start(size, { lang: 'es', paused: true });
       await to(0.74);
       const s = await state();
       assert.equal(resting(s), 'packs', `${size}`);
       assert.ok(s.bottom <= s.size.H, `${size}: cut at ${s.size.H}px, the sheet ends at ${s.bottom}px`);
+      for (const [i, [, , , , depth, edges]] of s.faces.entries()) assert.ok(edges >= 3 && depth / edges >= 5, `${size} pack ${i}: ${edges} edges over ${depth}px`);
+      // nothing of the pinned text column is cut either
+      const [text, pin] = await evaluate(`['.example', '.pin'].map((s) => document.querySelector('#compact ' + s).getBoundingClientRect().bottom)`);
+      if (size[0] > 992) assert.ok(text <= pin + 1, `${size}: the text ends at ${text}px, the pinned part at ${pin}px`);
     }
     await evaluate('localStorage.clear()');
   });
@@ -140,7 +179,7 @@ export default async function ({ test, assert, open, evaluate, send, sleep, key,
       await stops('after a scroll');
       await evaluate(`${button}.click()`);
       await sleep(200);
-      assert.equal(await width(), Math.round((await state()).size.W * 0.5), 'not lower while moving');
+      assert.equal(await width(), Math.round((await state()).size.W * 0.75), 'not lower, but never under three quarters, while moving');
       await stops('after the button');
       // a slow scroll through the fold, in steps the springs barely notice, stays coarse all the way
       await to(0.2);
@@ -150,7 +189,7 @@ export default async function ({ test, assert, open, evaluate, send, sleep, key,
         await sleep(100);
         if (i > 1) seen.push(await width());
       }
-      assert.deepEqual([...new Set(seen)], [Math.round((await state()).size.W * 0.5)], `flips during a slow scroll: ${seen}`);
+      assert.deepEqual([...new Set(seen)], [Math.round((await state()).size.W * 0.75)], `flips during a slow scroll: ${seen}`);
       await stops('after a slow scroll');
       await evaluate(`document.querySelector('[data-pause]').click()`);
       await to(0.74);
@@ -191,7 +230,7 @@ export default async function ({ test, assert, open, evaluate, send, sleep, key,
 
   await test('real fold: short windows and 200% text are not pinned, and nothing moves under the reader', async () => {
     await start([1440, 560]);
-    assert.equal(await attr('data-pin'), null);
+    assert.equal(await pinned(), false);
     // without the pin the packs are apart once the sheet's top reaches the header
     await evaluate(`{ const { geo } = window.sceneTest.fold.state(); scrollTo({ top: geo.stageTop - geo.head, behavior: 'instant' }) }`);
     await sleep(1800);
@@ -200,7 +239,7 @@ export default async function ({ test, assert, open, evaluate, send, sleep, key,
     await start([1280, 800]);
     await evaluate(`document.documentElement.style.fontSize = '32px'; dispatchEvent(new Event('resize'))`);
     await sleep(500);
-    assert.equal(await attr('data-pin'), null);
+    assert.equal(await pinned(), false);
     assert.equal(await evaluate('document.documentElement.scrollWidth - innerWidth <= 0'), true);
 
     // an address with an anchor below the section
@@ -208,7 +247,7 @@ export default async function ({ test, assert, open, evaluate, send, sleep, key,
     const origin = await evaluate('location.origin');
     await send('Page.navigate', { url: 'about:blank' });
     await send('Page.navigate', { url: `${origin}/hyperai/#coop` });
-    await until(() => evaluate(`!!window.sceneTest?.fold && !${button}.hidden`), 'scene at #coop');
+    await ready();
     await sleep(800);
     const coop = await top('#coop');
     assert.ok(coop >= 0 && coop < 120, `#coop is at ${coop}px`);
@@ -217,11 +256,104 @@ export default async function ({ test, assert, open, evaluate, send, sleep, key,
     await evaluate(`window.lose = document.querySelector('#compact canvas').getContext('webgl2').getExtension('WEBGL_lose_context'); window.lose.loseContext()`);
     await sleep(500);
     assert.ok(Math.abs((await top('#coop')) - coop) < 3, `#coop moved from ${coop} to ${await top('#coop')} on context loss`);
-    assert.deepEqual(await evaluate(`[document.querySelector('#compact').hasAttribute('data-running'), document.querySelector('#compact').dataset.pin ?? null, ${button}.hidden, document.querySelectorAll('#compact .quiet').length, document.querySelector('.grab').getAttribute('style') || null]`), [false, null, true, 0, null]);
+    assert.deepEqual(await evaluate(`[document.querySelector('#compact').hasAttribute('data-running'), document.querySelector('#compact').hasAttribute('data-pin'), ${button}.checkVisibility({ visibilityProperty: true }), document.querySelectorAll('#compact .quiet').length, document.querySelector('.grab').getAttribute('style') || null]`), [false, false, false, 0, null]);
     await evaluate('window.lose.restoreContext()');
     await sleep(800);
     assert.ok(Math.abs((await top('#coop')) - coop) < 3, `#coop moved from ${coop} to ${await top('#coop')} on return`);
-    assert.equal(await attr('data-pin'), 'wide');
+    assert.ok(await pinned());
     noErrors('fold page');
+  });
+
+  await test('real fold: a reload keeps the reader at the same step', async () => {
+    for (const size of [[1440, 900], [390, 844]]) {
+      for (const [part, wanted] of [[0.3, null], [0.5, 'four'], [0.74, 'packs']]) {
+        await start(size);
+        await to(part);
+        const before = await layout();
+        await send('Page.reload');
+        await sleep(500);
+        await ready();
+        await sleep(1500);
+        const now = await layout();
+        assert.ok(Math.abs(now.y - before.y) < 4, `${size} at ${part}: scrolled from ${before.y} to ${now.y}`);
+        if (wanted) assert.equal(resting(await state()), wanted, `${size} at ${part}`);
+      }
+    }
+    noErrors('fold reload');
+  });
+
+  await test('real fold: switching layout and back keeps the step inside the story and the page below it', async () => {
+    for (const [big, small] of [[[1440, 900], [1440, 560]], [[1440, 900], [844, 390]], [[390, 844], [390, 560]]]) {
+      for (const [part, wanted] of [[0.48, 'four'], [0.74, 'packs']]) {
+        await start(big);
+        await to(part);
+        await resize(small);
+        assert.equal(resting(await state()), wanted, `${big} to ${small} at ${part}`);
+        await resize(big);
+        assert.equal(resting(await state()), wanted, `${small} back to ${big} at ${part}`);
+        const { progress } = await state();
+        assert.ok(Math.abs(progress - part) < 0.05, `back at ${progress}, was ${part}`);
+      }
+      await start(big);
+      await evaluate(`scrollTo({ top: document.querySelector('#coop').getBoundingClientRect().top + scrollY + 40, behavior: 'instant' })`);
+      await sleep(500);
+      const coop = await top('#coop');
+      for (const size of [small, big]) {
+        await resize(size);
+        assert.ok(Math.abs((await top('#coop')) - coop) < 4, `${size}: below the section, #coop moved from ${coop} to ${await top('#coop')}`);
+      }
+    }
+    noErrors('fold resize');
+  });
+
+  await test('real fold: losing the context or motion in the middle keeps the step, and getting it back too', async () => {
+    const lose = `window.lose = document.querySelector('#compact canvas').getContext('webgl2').getExtension('WEBGL_lose_context'); window.lose.loseContext()`;
+    const reduce = (value) => send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value }] });
+    for (const size of [[1440, 900], [390, 844]]) {
+      for (const [off, on] of [[() => evaluate(lose), () => evaluate('window.lose.restoreContext()')], [() => reduce('reduce'), () => reduce('no-preference')]]) {
+        for (const [part, wanted, li] of [[0.48, 'four', 1], [0.74, 'packs', 2]]) {
+          await start(size);
+          await to(part);
+          await off();
+          await sleep(700);
+          const seen = await evaluate(`(({ top, bottom }) => [top, bottom, innerHeight])(document.querySelectorAll('#compact .steps > li')[${li}].getBoundingClientRect())`);
+          assert.ok(seen[0] >= 0 && seen[1] <= seen[2], `${size} at ${part}: step ${li + 1} is out of view (${seen})`);
+          await on();
+          await sleep(1500);
+          assert.equal(resting(await state()), wanted, `${size} at ${part}: came back elsewhere`);
+        }
+      }
+    }
+    noErrors('fold lost');
+  });
+
+  await test('real fold: fresh loads of the page, #compact and #coop shift nothing, with late fonts', async () => {
+    await start([1280, 800], { show: false });
+    const worst = [];
+    for (const size of [[390, 844], [1280, 800], [1920, 1080]])
+      for (const hash of ['', '#compact', '#coop']) {
+        const shift = await lateLoad(size, hash);
+        if (shift < 0.05) continue;
+        // late fonts also move headings and the header by themselves; the scene must add nothing to that
+        const plain = await lateLoad(size, hash, true);
+        if (shift > plain + 0.005) worst.push(`${size[0]} ${hash}: ${shift.toFixed(3)}, ${plain.toFixed(3)} without motion`);
+      }
+    assert.deepEqual(worst, []);
+  });
+
+  await test('real fold: at 844x390 the four packs are in view together, at 11 px or more', async () => {
+    await start([844, 390], { paused: true });
+    await evaluate(`{ const { geo, faces } = window.sceneTest.fold.state(); scrollTo({ top: geo.stageTop - geo.head, behavior: 'instant' }) }`);
+    await sleep(800);
+    const s = await state();
+    assert.equal(resting(s), 'packs');
+    const [first, , , last] = s.faces;
+    const span = last[1] + last[3] - (first[1] - first[4]);
+    assert.ok(span <= 390 - s.geo.head, `the packs take ${span}px of ${390 - s.geo.head}px`);
+    assert.ok(s.size.fs >= 11, `text at ${s.size.fs}px`);
+    await evaluate(`scrollBy({ top: ${first[1] - first[4]}, behavior: 'instant' })`);
+    await sleep(800);
+    await shot('fold-844', false);
+    await evaluate('localStorage.clear()');
   });
 }

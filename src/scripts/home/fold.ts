@@ -7,7 +7,7 @@ import { FULLSCREEN_VS, fontsReady, program, texture, textCanvas, upload } from 
 
 const PANELS = 32, PACKS = 4, LEAVES = PANELS / PACKS, PER = 248 / PACKS; // 8 leaves make one pack of 62 lines
 const GAP = 14, DEPTH = 62, STRIDE = 13;
-const EDGES = 4; // sheet edges behind each pack: few enough to stay apart
+const EDGES = 4; // sheet edges behind each pack at most: few enough to stay apart
 const CORAL = '#ff8a75';
 
 const VS = `#version 300 es
@@ -107,9 +107,15 @@ type Target = { p: number; k: number };
 // The three resting places on one line the hand can pull along: 0 one closed stack, 1 packs, 2 the open sheet.
 const at = (u: number): Target => (u <= 1 ? { p: 1, k: u } : { p: 2 - u, k: 2 - u });
 const rest = (t: Target) => (t.p < 0.5 ? 2 : t.k > 0.5 ? 1 : 0);
+/** Where the reader is: a part of the story (0 to 1), or an element below it and where it stood. */
+type Place = { at: number } | { el: Element; top: number } | null;
+// Without the pin, r runs from 0 (sheet enters) to 1 (packs apart); these map it to the pinned story and back.
+const storyOf = (r: number) => (r < 0.7 ? 0.14 + 0.3 * clamp(r / 0.75) : 0.53 + 0.14 * clamp((r - 0.7) / 0.3));
+const risenOf = (at: number) => (at < 0.14 || at > 0.9 ? 0 : at < 0.5 ? Math.min(0.72, ((at - 0.14) / 0.3) * 0.75) : 0.7 + 0.3 * clamp((at - 0.53) / 0.14));
 
 const scene: SceneFactory = (host) => {
-  const { root, canvas } = host;
+  const { canvas } = host;
+  const root = host.root as HTMLElement & { fitPin(): void }; // from the component's inline script
   const html = document.documentElement;
   const $ = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s)!;
   const track = $('.track'), pin = $('.pin'), reel = $('.reel'), stage = $('.fold-stage');
@@ -124,15 +130,14 @@ const scene: SceneFactory = (host) => {
   let tex: Record<string, WebGLTexture> = {};
   let watcher: ResizeObserver | null = null;
   let live = false; // between init and lost
-  let fresh = false; // the first resize after init still has to keep the reader's place
-  let kept = 0;
+  let fresh = false; // the next resize is the first after init
   // scale is full resolution, for layout, text and rest; low is what a slow machine gets while the paper moves
   let W = 0, H = 0, scale = 1, low = 1, built = '';
   let calm = 1; // seconds since the paper last moved
   let was: Target = { p: 0, k: 0 };
   let renders = 0, forced = 0; // for the test hook
   // sizes derived from the canvas, all in CSS px
-  let m = { sw: 0, pad: 0, fs: 0, lh: 0, x: 0, head: 0, tail: 0, bandH: 0, h: 0, folded: 0, leaf: 0, peek: 0, gap: 0, pitch: 0 };
+  let m = { sw: 0, pad: 0, fs: 0, lh: 0, x: 0, head: 0, tail: 0, bandH: 0, h: 0, folded: 0, leaf: 0, edges: EDGES, peek: 0, gap: 0, pitch: 0 };
 
   // motion state: P folds, K spreads the packs; sp and sk trail them loosely, for weight
   const P = { x: 0, v: 0 }, K = { x: 0, v: 0 }, sp = { x: 0, v: 0 }, sk = { x: 0, v: 0 };
@@ -142,61 +147,88 @@ const scene: SceneFactory = (host) => {
   let clock = 7, idle = 0, since = 0, step = -1, label = '';
   // read on scroll and resize only, never while drawing
   let sy = 0, vh = innerHeight;
-  const geo = { top: 0, travel: 1, stageTop: 0, section: 0, height: 0, head: 64, canvasX: 0, canvasY: 0 };
+  const geo = { top: 0, travel: 1, stageTop: 0, head: 64, tall: false };
+  let place: Place = null; // kept up to date, because after a resize the old layout is gone
+  // where the last move put the reader and which part of the story that was, so going back is exact
+  let told = { y: -9, at: 0 };
   const pinned = () => root.dataset.pin !== undefined;
   const progress = () => clamp((sy - geo.top) / geo.travel);
 
   // ---------- page layout ----------
-  /** Lets `change` resize the section without moving what the visitor is reading below it. */
-  function keepPlace(change: () => void) {
-    html.style.overflowAnchor = 'none';
-    const was = after.getBoundingClientRect().top;
-    change();
-    hold(was);
-  }
-  function hold(was: number) {
-    const now = after.getBoundingClientRect().top;
-    if (was < innerHeight * 0.6 && root.getBoundingClientRect().top < 0 && Math.abs(now - was) > 1)
-      scrollBy({ top: now - was, behavior: 'instant' });
-    setTimeout(() => (html.style.overflowAnchor = ''));
-  }
-  /** Pins the whole section beside the text, or only the sheet under it, or nothing when it would not fit. */
-  function choosePin() {
-    const rem = parseFloat(getComputedStyle(html).fontSize);
-    geo.head = header?.offsetHeight ?? 64;
-    const roomy = rem <= 20 && innerHeight - geo.head >= 36 * rem;
-    const wide = root.parentElement!.clientWidth > 62 * rem;
-    const was = root.dataset.pin;
-    let next = roomy ? (wide ? 'wide' : 'tall') : undefined;
-    const set = (v?: string) => (v ? (root.dataset.pin = v) : delete root.dataset.pin);
-    set(next);
-    // a text column taller than the window would be cut
-    if (next === 'wide' && $('.example').getBoundingClientRect().bottom - pin.getBoundingClientRect().top > pin.clientHeight + 1) set((next = undefined));
-    return was !== next;
-  }
   function measure() {
     sy = scrollY;
-    vh = innerHeight;
-    const tall = root.dataset.pin === 'tall';
-    const outer = tall ? reel : track, inner = tall ? stage : pin;
-    const box = root.getBoundingClientRect();
-    geo.section = box.top + sy;
-    geo.height = box.height;
+    vh = html.clientHeight; // the small viewport, which a phone's address bar does not change
+    geo.head = header?.offsetHeight ?? 64;
+    geo.tall = getComputedStyle(pin).position !== 'sticky';
+    const outer = geo.tall ? reel : track, inner = geo.tall ? stage : pin;
     geo.top = outer.getBoundingClientRect().top + sy - geo.head;
     geo.travel = Math.max(1, outer.offsetHeight - inner.offsetHeight);
     geo.stageTop = canvas.getBoundingClientRect().top + sy;
-    // the handle is placed in the stage, which the full-bleed canvas overhangs at narrow widths
-    geo.canvasX = canvas.offsetLeft;
-    geo.canvasY = canvas.offsetTop;
   }
-  function relayout() {
-    if (!live || fresh) return;
-    keepPlace(choosePin);
+  function locate(): Place {
     measure();
+    const top = (el: Element) => el.getBoundingClientRect().top;
+    if (Math.abs(sy - told.y) < 2) return { at: told.at };
+    if (root.dataset.motion === undefined) {
+      if (top(root) > geo.head + 2) return null;
+      if (top(root.querySelector('details')!) > vh * 0.6) {
+        const step = steps.filter((li) => top(li) <= geo.head + vh * 0.35).length;
+        return { at: [0, 0, 0.48, 0.74][step] };
+      }
+    } else if (pinned()) {
+      const into = sy - geo.top;
+      if (into < -2) return null;
+      if (into <= geo.travel + vh * 0.4) return { at: clamp(into / geo.travel) };
+    } else {
+      const r = risen();
+      if (r <= 0) return null;
+      if (canvas.getBoundingClientRect().bottom > vh * 0.4) return { at: storyOf(r) };
+    }
+    const el = [steps[2].parentElement!, root.querySelector('details')!].find((e) => e.getBoundingClientRect().bottom > geo.head) ?? after;
+    return { el, top: top(el) };
+  }
+  function restore(was: Place) {
+    measure();
+    if (!was) return;
+    let to: number;
+    if ('el' in was) to = sy + was.el.getBoundingClientRect().top - was.top;
+    else if (root.dataset.motion === undefined) {
+      const step = was.at < 0.18 || was.at > 0.9 ? 0 : was.at < 0.53 ? 1 : 2;
+      to = sy + (step ? steps[step] : root).getBoundingClientRect().top - geo.head - 8;
+    } else if (pinned()) to = geo.top + was.at * geo.travel;
+    else to = geo.stageTop - (vh * 0.85 - risenOf(was.at) * (vh * 0.85 - geo.head));
+    manual = null;
+    scrollTo({ top: to, behavior: 'instant' });
+    measure();
+    if ('at' in was) told = { y: sy, at: was.at };
+  }
+  /** Lets `change` resize the section, then puts the reader back where `was` says. */
+  function keep(was: Place, change: () => void) {
+    html.style.overflowAnchor = 'none';
+    change();
+    restore(was);
+    place = locate();
+    setTimeout(() => (html.style.overflowAnchor = ''));
+  }
+  /** Back to the plain page: the still sheet at its own height. */
+  const unlay = () =>
+    keep(locate(), () => {
+      delete root.dataset.motion;
+      delete root.dataset.pin;
+    });
+  function resized() {
+    if (!live || fresh) return;
+    const was = place, { top, travel, tall } = geo, pin0 = root.dataset.pin;
+    root.fitPin();
+    measure();
+    if (pin0 !== root.dataset.pin || tall !== geo.tall || Math.abs(top - geo.top) > 1 || Math.abs(travel - geo.travel) > 1) keep(was, () => {});
+    else place = locate();
+    built = ''; // the window's height is part of the sheet's sizes
     host.wake();
   }
 
   // ---------- what scroll asks for ----------
+  const risen = () => (vh * 0.85 - (geo.stageTop - sy)) / Math.max(1, vh * 0.85 - geo.head);
   function script(): Target & { step: number } {
     if (pinned()) {
       // fold, hold the four lines, spread the packs, hold, open them again
@@ -204,11 +236,11 @@ const scene: SceneFactory = (host) => {
       return {
         p: s < 0.6 ? smoother((s - 0.14) / 0.3) : back,
         k: smoother((s - 0.53) / 0.14) * back,
-        step: root.dataset.pin === 'tall' ? 0 : s < 0.18 ? 1 : s < 0.53 ? 2 : 3,
+        step: geo.tall ? 0 : s < 0.18 ? 1 : s < 0.53 ? 2 : 3,
       };
     }
     // unpinned: it closes as it rises through the window, and the packs are apart when its top reaches the header
-    const r = (vh * 0.85 - (geo.stageTop - sy)) / Math.max(1, vh * 0.85 - geo.head);
+    const r = risen();
     return { p: smoother(r / 0.75), k: smoother((r - 0.7) / 0.3), step: 0 };
   }
   /** Button label and the emphasized step. */
@@ -299,24 +331,28 @@ const scene: SceneFactory = (host) => {
   function sizes() {
     const narrow = W < 500;
     const peekMax = narrow ? 5 : 7;
+    // a canvas taller than the window: pack the drawer tightly, so the four packs are in view together
+    const short = H > vh - geo.head + 40;
     // room to the right for the sheet edges behind each pack
     const sw = Math.floor(Math.min(580, W - 12 - EDGES * peekMax * 1.24 - (narrow ? 0 : 24)));
     const pad = narrow ? 8 : sw < 500 ? 12 : 22;
     const rem = parseFloat(getComputedStyle(html).fontSize) / 16;
     // as large as the width allows (49 columns), and small enough for the packs to fit the height
-    const fs = Math.min(17 * rem, (sw - 2 * pad) / 49 / 0.6, Math.max(11, (H - 84) / 24 / 1.55));
+    const fs = Math.min(17 * rem, (sw - 2 * pad) / 49 / 0.6, short ? 11 : Math.max(11, (H - 96) / 24 / 1.55));
     const lh = Math.round(fs * 1.55);
     const head = snap(lh + 2 * Math.round(lh * 0.55)), tail = snap(4 * lh + 2 * Math.round(lh * 0.55));
     const bandH = snap(3 * lh + Math.round(lh * 0.7)), leaf = snap(2 * lh + 6);
     // what is left of the height goes to the packs: deeper edges first, then more air
-    const room = (H - head - bandH - tail - lh - 16) / PACKS - leaf;
-    const peek = snap(Math.max(3, Math.min(peekMax, (room - lh) / EDGES)));
-    const gap = snap(Math.max(lh, Math.min(lh * 1.7, room - EDGES * peek)));
+    const room = short ? lh : (H - head - bandH - tail - lh - 16) / PACKS - leaf;
+    // edges closer than 5px read as stripes, so a tight drawer shows one fewer
+    const edges = (room - lh) / EDGES >= 5 ? EDGES : EDGES - 1;
+    const peek = Math.max(5, snap(Math.min(peekMax, (room - lh) / edges)));
+    const gap = snap(Math.max(lh, Math.min(lh * 1.7, room - edges * peek)));
     const h = (248 * lh) / PANELS;
     m = {
-      sw, pad, fs, lh, head, tail, bandH, leaf, peek, gap, h,
-      pitch: leaf + EDGES * peek + gap,
-      x: snap((W - sw - EDGES * peek * 1.24) / 2),
+      sw, pad, fs, lh, head, tail, bandH, leaf, edges, peek, gap, h,
+      pitch: leaf + edges * peek + gap,
+      x: snap((W - sw - edges * peek * 1.24) / 2),
       folded: head + PANELS * 5 + PACKS * GAP + tail,
     };
   }
@@ -389,11 +425,11 @@ const scene: SceneFactory = (host) => {
       const a = q * theta, dy = q >= 1 ? th : m.h * Math.cos(a), d = Math.min(m.h * Math.sin(a), DEPTH);
       const z1 = i % 2 ? z + d : z - d, col = Math.floor(i / LEAVES), u0 = col / 4;
       // where this leaf goes in the drawer: leaf j of pack pk, front leaf first
-      const ly = snap(drawer + pk * m.pitch + m.gap + EDGES * m.peek);
+      const ly = snap(drawer + pk * m.pitch + m.gap + m.edges * m.peek);
       const drop = lagK * (26 + 8 * pk);
       let y0 = mix(y, ly, s) + drop, y1 = mix(y + dy, ly + m.leaf, s) + drop;
       // in the drawer two leaves share one edge
-      const edge = Math.ceil(j / 2);
+      const edge = Math.round((j * m.edges) / (LEAVES - 1));
       const za = mix(z, -edge * Z, s), zb = mix(z1, -edge * Z, s);
       let v0 = j / LEAVES, dv = m.h / (PER * m.lh);
       // at rest the open sheet sits on whole pixels, and the text moves with it
@@ -421,8 +457,8 @@ const scene: SceneFactory = (host) => {
       }
       if (j === LEAVES - 1) {
         solid[(pk + 1) * 4 + 3] = Math.max(y0, y1) + 2;
-        solid[(pk + 1) * 4 + 2] += EDGES * m.peek * 1.24 * s;
-        faces[pk] = [m.x, snap(ly + drop), m.sw, m.leaf, EDGES * m.peek, EDGES];
+        solid[(pk + 1) * 4 + 2] += m.edges * m.peek * 1.24 * s;
+        faces[pk] = [m.x, snap(ly + drop), m.sw, m.leaf, m.edges * m.peek, m.edges];
       }
       y += dy + (j === LEAVES - 1 ? GAP * q : 0);
       z = z1;
@@ -495,7 +531,7 @@ const scene: SceneFactory = (host) => {
     // the handle covers what can be pulled, without reaching past the canvas and the page
     const left = Math.max(0, m.x - 12);
     const s = grab.style, height = Math.max(54, Math.min(end + m.tail, H - 4) - first);
-    s.transform = `translate(${geo.canvasX + left}px, ${geo.canvasY + first}px)`;
+    s.transform = `translate(${left}px, ${first}px)`;
     s.width = `${Math.min(m.sw + 24, W - left)}px`;
     s.height = `${Math.min(height, H - first)}px`;
   }
@@ -544,16 +580,17 @@ const scene: SceneFactory = (host) => {
   addEventListener('scroll', () => {
     sy = scrollY;
     if (!live) return;
+    place = locate();
     idle = 0;
     host.wake();
   }, { passive: true });
-  addEventListener('resize', relayout);
+  addEventListener('resize', resized);
 
   if (import.meta.env.PUBLIC_SCENE_TEST)
     ((window as any).sceneTest ??= {}).fold = {
       quality: (q: number) => {
         forced = q;
-        low = scale * q;
+        low = scale * Math.max(0.75, q);
         host.wake();
       },
       state: () => ({ renders, backing: [canvas.width, canvas.height], dpr: scale, p: P.x, k: K.x, vp: P.v, vk: K.v, target, rest: rest(target), manual: manual !== null, step, size: { W, H, ...m }, faces, bottom, spread, progress: progress(), geo: { ...geo } }),
@@ -561,11 +598,22 @@ const scene: SceneFactory = (host) => {
 
   return {
     async init() {
+      root.dataset.started = '';
       gl = canvas.getContext('webgl2', { antialias: true, alpha: false });
-      if (!gl) return false;
-      sheetP = program(gl, VS, FS);
-      floorP = program(gl, FULLSCREEN_VS, FLOOR_FS);
-      if (!sheetP || !floorP) return false;
+      if (gl) {
+        sheetP = program(gl, VS, FS);
+        floorP = program(gl, FULLSCREEN_VS, FLOOR_FS);
+      }
+      if (!gl || !sheetP || !floorP) {
+        unlay();
+        return false;
+      }
+      // only after reduced motion or a lost context: at load the inline script has done it
+      if (root.dataset.motion === undefined)
+        keep(locate(), () => {
+          root.dataset.motion = '';
+          root.fitPin();
+        });
       vao = gl.createVertexArray();
       buffer = gl.createBuffer();
       gl.bindVertexArray(vao);
@@ -581,30 +629,24 @@ const scene: SceneFactory = (host) => {
       live = fresh = true;
       built = '';
       sy = scrollY;
-      // where the next section stands before the canvas and the pinning change this one's height
-      html.style.overflowAnchor = 'none';
-      kept = after.getBoundingClientRect().top;
       return true;
     },
     resize(size) {
       W = size.width;
       H = size.height;
       scale = size.dpr;
-      low = scale * ((import.meta.env.PUBLIC_SCENE_TEST && forced) || size.quality);
+      // below three quarters the text turns to mush, so this scene stops there
+      low = scale * Math.max(0.75, (import.meta.env.PUBLIC_SCENE_TEST && forced) || size.quality);
       const first = fresh;
       if (first) {
         fresh = false;
-        button.hidden = false;
-        choosePin();
-        hold(kept);
         watcher = new ResizeObserver(() => {
-          measure();
+          place = locate();
           host.wake();
         });
         watcher.observe(document.body);
-        // pinning changes the canvas, so size from what it is now
-        W = canvas.clientWidth;
-        H = canvas.clientHeight;
+        // the window may have changed since the page was laid out
+        root.fitPin();
         calm = 1;
       }
       measure();
@@ -621,6 +663,7 @@ const scene: SceneFactory = (host) => {
         K.x = sk.x = target.k;
         P.v = K.v = sp.v = sk.v = 0;
         words(script().step);
+        place = locate();
       }
       idle = 0;
       // drawn in the same call, so a change of resolution never shows an empty canvas
@@ -685,11 +728,8 @@ const scene: SceneFactory = (host) => {
     },
     finish() {},
     lost() {
-      const wasPinned = !fresh && live;
       live = fresh = false;
-      html.style.overflowAnchor = 'none';
-      delete root.dataset.pin;
-      button.hidden = true;
+      unlay();
       button.textContent = still;
       label = '';
       step = -1;
@@ -698,12 +738,6 @@ const scene: SceneFactory = (host) => {
       watcher?.disconnect();
       watcher = null;
       drag = manual = null;
-      if (wasPinned) {
-        // the old layout is gone, so work from what was measured
-        const above = geo.section - sy, then = above + geo.height, height = root.offsetHeight;
-        if (above < 0) scrollTo({ top: then < innerHeight * 0.6 ? sy + height - geo.height : geo.section - geo.head, behavior: 'instant' });
-      }
-      setTimeout(() => (html.style.overflowAnchor = ''));
       if (!gl) return;
       for (const t of Object.values(tex)) gl.deleteTexture(t);
       gl.deleteBuffer(buffer);
