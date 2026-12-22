@@ -27,7 +27,7 @@ A shell command is left alone when it:
 - shows differences (`diff`, `git diff`, `git show`, `git apply`, `git format-patch`);
 - is a test or build run with raw output flags such as `--nocapture`, `--verbose` or `-vv`.
 
-A successful command whose effect stays on disk, such as `npm install`, `cargo build` or `git commit`, shrinks to a status line, its warnings, errors and final line. This applies in every client to a single command: with a pipe, a chain, a redirect, `$`, or a `-v`, `-vv`, `--verbose`, `-n` or `--dry-run` flag, the command does not get this view. When a command fails, the view keeps the failures and says `[hypercompact: exit=N]`.
+A successful command whose effect stays on disk, such as `npm install`, `cargo build` or `git commit`, shrinks to a status line, its warnings, errors and final line. This applies in every client to a single command: with a pipe, a chain, a redirect, `$`, or a `-v`, `-vv`, `--verbose`, `-n` or `--dry-run` flag, the command does not get this view. The one exception is a final `2>&1` on a command the hook runs directly, such as `npm install 2>&1` or `cargo build 2>&1` in Claude Code, Codex CLI and Antigravity. When a command fails, the view keeps the failures and says `[hypercompact: exit=N]`.
 
 ## Recover the original output
 

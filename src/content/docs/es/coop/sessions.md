@@ -100,7 +100,7 @@ El comando comprueba que el commit es alcanzable desde esa referencia. `--qa-pas
 
 ## Archivos privados y servidores de confianza
 
-Las herramientas `session_create` y `session_join` aceptan una ruta `secret_file`, como `--secret-file`. Para automatizar, guarda la clave de invitación en `<config>/hypercoop/invitation` y no pases nada más; `<config>` es `$XDG_CONFIG_HOME` o `~/.config`, y `%USERPROFILE%\.config` en Windows. Sin archivo secreto, estas herramientas devuelven el comando de terminal para que lo ejecutes tú. Debe ser un archivo normal, tuyo, legible solo por ti (modo 600) y de 4096 bytes como máximo. Hypercoop rechaza lo demás y nunca imprime su contenido. En Windows el archivo debe ser tuyo o de Administrators y solo pueden acceder tú, SYSTEM y Administrators; lo mismo vale para la carpeta donde Hypercoop guarda las credenciales. Se rechazan los enlaces, los puntos de reanálisis y los volúmenes sin listas de control de acceso. Cada comprobación tarda unos segundos.
+Las herramientas `session_create` y `session_join` aceptan una ruta `secret_file`, como `--secret-file`. Para automatizar, guarda la clave de invitación en `<config>/hypercoop/invitation` y no pases nada más; `<config>` es `$XDG_CONFIG_HOME` o `~/.config`, y `%USERPROFILE%\.config` en Windows. Sin archivo secreto, estas herramientas devuelven el comando de terminal para que lo ejecutes tú. El archivo secreto debe ser un archivo normal, tuyo, legible solo por ti (modo 600) y de 4096 bytes como máximo. Hypercoop rechaza lo demás y nunca imprime su contenido. En Windows el archivo debe ser tuyo o de Administrators y solo pueden acceder tú, SYSTEM y Administrators; lo mismo vale para la carpeta donde Hypercoop guarda las credenciales. Se rechazan los enlaces, los puntos de reanálisis y los volúmenes sin listas de control de acceso. Cada comprobación tarda unos segundos.
 
 Antes de que Hypercoop envíe un archivo secreto a un servidor de otra máquina, confía en ese servidor una vez:
 
@@ -108,7 +108,7 @@ Antes de que Hypercoop envíe un archivo secreto a un servidor de otra máquina,
 hypercoop session trust https://<your-server>
 ```
 
-Si el servidor todavía no es de confianza y tu cliente admite diálogos, `session_create` y `session_join` te piden en su lugar que apruebes esa dirección exacta. Solo se añade si aceptas de forma explícita, y tienes 120 segundos, durante los cuales Hypercoop no atiende otras peticiones. Las direcciones de loopback siempre son de confianza. La lista es `<config>/hypercoop/trusted-servers`, un origen por línea y comentarios con `#`; una línea mal formada hace que se rechace el archivo entero. Admite hasta 64 KiB. Mira en [Seguridad](/hyperai/es/docs/coop/security/) qué protege.
+Si el servidor todavía no es de confianza y tu cliente admite diálogos, `session_create` y `session_join` te piden en su lugar que apruebes esa dirección exacta. Solo se añade si aceptas de forma explícita, y tienes 120 segundos, durante los cuales Hypercoop rechaza otras peticiones. Las direcciones de loopback siempre son de confianza. La lista es `<config>/hypercoop/trusted-servers`, un origen por línea y comentarios con `#`; una línea mal formada hace que se rechace el archivo entero. Admite hasta 64 KiB. Mira en [Seguridad](/hyperai/es/docs/coop/security/) qué protege.
 
 ## Salir
 

@@ -100,7 +100,7 @@ The command checks that the commit is reachable from that ref. `--qa-passed` is 
 
 ## Private files and trusted servers
 
-The `session_create` and `session_join` tools take a `secret_file` path, like `--secret-file`. For automation, save the invitation key in `<config>/hypercoop/invitation` and pass nothing else; `<config>` is `$XDG_CONFIG_HOME` or `~/.config`, and `%USERPROFILE%\.config` on Windows. With no secret file, these tools return the terminal command for you to run. The file must be a regular file that you own, readable only by you (mode 600), up to 4096 bytes. Hypercoop refuses anything else and never prints its content. On Windows, the file must be owned by you or Administrators, and only you, SYSTEM and Administrators may have access; the same applies to the folder where Hypercoop stores credentials. Links, reparse points and volumes without access control lists are refused. Each check takes a few seconds.
+The `session_create` and `session_join` tools take a `secret_file` path, like `--secret-file`. For automation, save the invitation key in `<config>/hypercoop/invitation` and pass nothing else; `<config>` is `$XDG_CONFIG_HOME` or `~/.config`, and `%USERPROFILE%\.config` on Windows. With no secret file, these tools return the terminal command for you to run. The secret file must be a regular file that you own, readable only by you (mode 600), up to 4096 bytes. Hypercoop refuses anything else and never prints its content. On Windows, the file must be owned by you or Administrators, and only you, SYSTEM and Administrators may have access; the same applies to the folder where Hypercoop stores credentials. Links, reparse points and volumes without access control lists are refused. Each check takes a few seconds.
 
 Before Hypercoop sends a secret file to a server on another machine, trust that server once:
 
@@ -108,7 +108,7 @@ Before Hypercoop sends a secret file to a server on another machine, trust that 
 hypercoop session trust https://<your-server>
 ```
 
-If the server is not trusted yet and your client supports dialogs, `session_create` and `session_join` ask you to approve that exact address instead. Only an explicit accept adds it, and you have 120 seconds, during which Hypercoop answers no other requests. Loopback addresses are always trusted. The list is `<config>/hypercoop/trusted-servers`, one origin per line with `#` comments; one malformed line makes Hypercoop refuse the whole file. It can be up to 64 KiB. See [Security](/hyperai/docs/coop/security/) for what this protects.
+If the server is not trusted yet and your client supports dialogs, `session_create` and `session_join` ask you to approve that exact address instead. Only an explicit accept adds it, and you have 120 seconds, during which Hypercoop rejects other requests. Loopback addresses are always trusted. The list is `<config>/hypercoop/trusted-servers`, one origin per line with `#` comments; one malformed line makes Hypercoop refuse the whole file. It can be up to 64 KiB. See [Security](/hyperai/docs/coop/security/) for what this protects.
 
 ## Leave
 

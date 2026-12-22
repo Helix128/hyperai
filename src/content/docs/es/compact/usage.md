@@ -27,7 +27,7 @@ Un comando de shell se deja como está cuando:
 - muestra diferencias (`diff`, `git diff`, `git show`, `git apply`, `git format-patch`);
 - es un test o una compilación con opciones de salida completa como `--nocapture`, `--verbose` o `-vv`.
 
-Un comando correcto cuyo efecto queda en disco, como `npm install`, `cargo build` o `git commit`, se reduce a una línea de estado, sus avisos, errores y la línea final. Esto vale en todos los clientes para un solo comando: con una tubería, una cadena de comandos, una redirección, `$` o las opciones `-v`, `-vv`, `--verbose`, `-n` o `--dry-run`, el comando no recibe esta vista. Cuando un comando falla, la vista conserva los fallos e indica `[hypercompact: exit=N]`.
+Un comando correcto cuyo efecto queda en disco, como `npm install`, `cargo build` o `git commit`, se reduce a una línea de estado, sus avisos, errores y la línea final. Esto vale en todos los clientes para un solo comando: con una tubería, una cadena de comandos, una redirección, `$` o las opciones `-v`, `-vv`, `--verbose`, `-n` o `--dry-run`, el comando no recibe esta vista. La única excepción es un `2>&1` final en un comando que el hook ejecuta directamente, como `npm install 2>&1` o `cargo build 2>&1` en Claude Code, Codex CLI y Antigravity. Cuando un comando falla, la vista conserva los fallos e indica `[hypercompact: exit=N]`.
 
 ## Recuperar la salida original
 

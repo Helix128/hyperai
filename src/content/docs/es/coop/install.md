@@ -68,7 +68,7 @@ hypercoop doctor --target opencode
 
 `setup` escribe en el `opencode.jsonc` del proyecto, o en un `opencode.json` que ya exista. Con `--global` escribe en `~/.config/opencode/`. Conserva tus comentarios y las demás entradas, y también una entrada `hypercoop` distinta salvo que pases `--force`. La configuración global añade además `~/.agents/rules/workflow.md` a `instructions`, y el `init` global escribe esa regla y las habilidades en `~/.agents/`. El `init` global no escribe ningún `AGENTS.md`.
 
-El `init` del proyecto escribe `AGENTS.md`, las reglas y habilidades en `.agents/` y un agente por rol en `.opencode/agents/`. Ningún rol puede lanzar subagentes. Solo el `worker` puede editar tu código, y solo él y el revisor pueden usar el shell. `doctor --target opencode` informa además de si está el plugin de Hypercompact.
+El `init` del proyecto escribe los [archivos de OpenCode](/hyperai/es/docs/coop/reference/cli-mcp/#archivos), con un agente por rol. Ningún rol puede lanzar subagentes. Solo el `worker` puede editar tu código, y solo él y el revisor pueden usar el shell. `doctor --target opencode` informa además de si está el plugin de Hypercompact.
 
 ## Comprobar que funciona
 

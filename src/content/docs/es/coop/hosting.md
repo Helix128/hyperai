@@ -75,7 +75,7 @@ hypercoop admin delete <name>
 
 Los tres aceptan `--server <origin>` y `--secret-file <path>`. El servidor es por defecto el de la sesión enlazada y el archivo, `<config>/hypercoop/admin-token`. `admin delete` pide escribir el nombre de la sesión. Falla sin terminal y ninguna opción omite la confirmación. Borrar elimina la sesión, sus miembros y credenciales, corta sus paneles abiertos y no se puede deshacer.
 
-La página de administración está en `/admin`, lista, como `admin list`, el repositorio, los miembros, las tareas integradas, la revisión del plan, el tamaño, la última actividad y el estado de cada sesión, además del tamaño total de la base de datos. El estado depende del último cambio en la sesión (`active` en 24 horas, `idle` en 7 días, después `dormant`); las lecturas no cuentan. La página mantiene el acceso hasta una hora. Al recargar se conserva la lista pero Delete queda desactivado; ejecuta `admin dashboard` otra vez. La lista se actualiza cada 30 segundos y se ordena por nombre, tamaño o actividad. Fuera de loopback necesita HTTPS.
+La página de administración está en `/admin`. Muestra, como `admin list`, el repositorio, los miembros, las tareas integradas, la revisión del plan, el tamaño, la última actividad y el estado de cada sesión, además del tamaño total de la base de datos. El estado depende del último cambio en la sesión (`active` en 24 horas, `idle` en 7 días, después `dormant`); las lecturas no cuentan. La página mantiene el acceso hasta una hora. Al recargar se conserva la lista pero Delete queda desactivado; ejecuta `admin dashboard` otra vez. La lista se actualiza cada 30 segundos y se ordena por nombre, tamaño o actividad. Fuera de loopback necesita HTTPS.
 
 ## Ejecutarlo con systemd
 
