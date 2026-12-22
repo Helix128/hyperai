@@ -1,32 +1,46 @@
 ---
-title: Daily usage
-description: What Hypercompact compacts, how to recover omitted output with hypercomp show, and how to read counters.
+title: Daily use
+description: See what gets shortened, recover omitted output and check how much you saved.
 order: 3
 group: Start
 ---
 
-After installation the client calls Hypercompact, so you rarely run it by hand. You and the agent use the recovery commands when you need omitted lines.
+Once your client is set up, shortening happens on its own. Use these commands to recover omitted lines and to see what was saved.
 
-## What gets compacted
+```sh
+hypercomp show 0123456789ab --lines 2:249
+```
 
-Hypercompact folds repetitive build logs, passing test runs (keeping every failure and stack trace), search results, JSON payloads and web navigation boilerplate.
+## What gets shortened
 
-It leaves non-test failures, diffs, file readers such as `cat` and `sed`, raw-output flags such as `--nocapture` and `--verbose`, and interactive commands untouched. A folded view must save at least 512 bytes and 20%, otherwise the original passes through.
+Typical cases are repetitive build output, passing tests (every failure and stack trace stays), search results, JSON and web page navigation text. Output qualifies when all of these hold:
 
-Each compacted view carries a 12-hex recovery reference.
+- It is valid UTF-8 and between 4 KiB and 1 MiB.
+- The shorter view is at least 512 bytes and 20% smaller.
+- The command is allowed.
 
-## Recover output
+A shell command is left alone when it:
 
-Run recovery commands from the same workspace.
+- spans several lines, uses a heredoc, ends with `&`, is longer than 4,096 bytes or mentions `hypercomp`;
+- is interactive, such as `vim`, `less`, `top`, `ssh` or `sudo`, or uses `eval`, `exec` or `source`;
+- reads files (`cat`, `head`, `tail`, `sed`, `nl`, `bat`, `xxd`, `hexdump`, `base64`);
+- shows differences (`diff`, `git diff`, `git show`, `git apply`, `git format-patch`);
+- is a test or build run with raw output flags such as `--nocapture`, `--verbose` or `-vv`.
+
+A successful command whose effect stays on disk, such as `npm install`, `cargo build` or `git commit`, shrinks to a status line, its warnings, errors and final line. When a command fails, the view keeps the failures and says `[hypercompact: exit=N]`.
+
+## Recover the original output
+
+Each shortened view carries a 12-character recovery ID. Run these from the same repository; all worktrees of one repository share their saved originals. Outside Git, use the same directory.
 
 ```sh
 hypercomp show 0123456789ab
 hypercomp show 0123456789ab --lines 2:41
 ```
 
-`--lines FIRST:LAST` is a 1-based inclusive range. The reference can be any unique prefix of at least 8 hex digits. An ambiguous prefix fails with an error; pass more digits or `--session`.
+`--lines FIRST:LAST` counts from 1 and includes both ends. You can type any unique prefix of at least 8 characters.
 
-To inspect an artifact without printing all of it:
+To look inside a large original without printing it all:
 
 ```sh
 hypercomp facts 0123456789ab
@@ -34,37 +48,33 @@ hypercomp search 0123456789ab "FAILED"
 hypercomp around 0123456789ab --context 2 "FAILED"
 ```
 
-Results are JSON with 1-based line ranges. See the [hooks CLI reference](/hyperai/docs/compact/reference/hooks-cli/) for all options.
+These print JSON. `facts` gives sizes and line counts, `search` returns matching lines and `around` adds the lines near each match. All their options are in the [command reference](/hyperai/docs/compact/reference/hooks-cli/).
 
-## Counters
+Saved originals are temporary. See [how long they are kept](/hyperai/docs/compact/security/).
 
-```sh
-hypercomp hooks stats
-hypercomp hooks stats --agent claude
-hypercomp hooks sessions
-```
-
-Counters include eligible events, changed events, and bytes before and after.
-
-## Observe mode
-
-`--mode observe` records eligible output and counters without changing what the model reads. The default mode is `compact`.
+## See what you saved
 
 ```sh
-hypercomp install --mode observe
+hypercomp stats
+hypercomp stats --agent claude
+hypercomp sessions
 ```
+
+`stats` prints JSON. `eligible_stdout_bytes` is what the commands printed and `presented_stdout_bytes` is what the agent read. `sessions` shows the same per session.
+
+## Measure before you change anything
+
+```sh
+hypercomp install claude --mode observe
+```
+
+In `observe` mode Hypercompact counts eligible output and the agent reads it unchanged. The default mode is `compact`.
 
 ## Optional features
 
-- Cost-aware router (experimental): set `HC_ROUTER=1`, or pass `--router` to `hypercomp handle` or `hypercomp exec`. Off by default.
-- Haiku fallback: in compact mode with the router enabled, `HC_AI_FALLBACK=1` plus `ANTHROPIC_API_KEY` lets eligible output that stayed literal go to Anthropic. The default path stays local.
-- Response skill: the repository ships a skill in `skills/hypercompact`. Copy it into `.agents/skills/` (Codex) or `.claude/skills/` (Claude Code) and ask the agent to use it.
+Both are off by default.
 
-## Check your setup
+- **Experimental router.** Set `HC_ROUTER=1` to try additional shorter views and keep one only if it preserves paths, numbers, errors and similar details. Otherwise the output stays as it was.
+- **Haiku fallback.** With the router on, in `compact` mode, `HC_AI_FALLBACK=1` plus `ANTHROPIC_API_KEY` sends eligible output that could not be shortened locally to Anthropic (`claude-haiku-5-5`) for a summary. The original stays recoverable. This sends your tool output off your machine.
 
-```sh
-hypercomp hooks status
-hypercomp hooks doctor
-```
-
-`doctor` checks that `claude`, `codex`, `agy` and `opencode` are available and reports the state directory.
+The [response skill](/hyperai/docs/compact/install/) works on the other side: it asks the agent to write shorter replies.

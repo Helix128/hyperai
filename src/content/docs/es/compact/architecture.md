@@ -1,70 +1,51 @@
 ---
-title: Arquitectura
-description: Estructura de paquetes, reglas de dependencia y flujo de peticiones de los hooks de Hypercompact y del relay de Codex.
+title: Cómo funciona
+description: Sigue la salida de una herramienta desde el cliente hasta la vista corta y mira cómo está organizado el código.
 order: 30
-group: Arquitectura
+group: A fondo
 ---
 
-Hypercompact es un único binario, `hypercomp`, con dos puntos de entrada que comparten las mismas reglas de compactación y de sesión:
+Entiende dónde actúa Hypercompact para poder prever lo que lee tu agente. Un solo binario, `hypercomp`, atiende a todos los clientes.
 
-- Hooks: el cliente llama a `hypercomp` cada vez que emite un evento de ciclo de vida.
-- Relay: en las sesiones de Codex con clave de API, `hypercomp proxy` compacta la salida compactable dentro de la petición saliente a la Responses API.
+```sh
+hypercomp doctor
+```
 
-El sistema de archivos, los protocolos de los agentes y HTTP viven en adaptadores en el borde. El núcleo no realiza E/S.
+## Tres vías de entrada
 
-## Estructura de paquetes
-
-| Capa | Paquete | Rol |
+| Vía | Clientes | Cuándo se acorta la salida |
 | --- | --- | --- |
-| Dominio | `internal/domain/compact` | Pliega la salida reconocida en vistas deterministas y reversibles; codecs versionados `codec/v1/*`, invariantes protegidos, política de costo, replay. |
-| | `internal/domain/evidence` | Busca en originales verificados y construye vistas acotadas por rango de líneas. |
-| | `internal/domain/policy` | Decide qué comandos se pueden compactar o envolver. |
-| | `internal/domain/session` | Identidad de sesión, estado, decisiones de proyección, historial, estadísticas. |
-| | `internal/domain/skills` | Definiciones de skills que se sirven a los agentes. |
-| | `internal/domain/trajectory` | Planificación por presión de capacidad y checkpoints. |
-| Aplicación | `internal/application/hooks` | Envoltura de comandos, proyección de salida, eventos, búsqueda de recuperación, estadísticas. |
-| | `internal/application/proxy` | Manejo de peticiones y respuestas con interfaces de codec y almacén. |
-| | `internal/application/update` | Resuelve un release, verifica el SHA-256 y valida el paquete. |
-| Adaptadores | `internal/adapters/storage/fs` | Persiste los datos de sesión. |
-| | `internal/adapters/protocol/{claude,codex,agy,opencode}` | Analizan el formato de cada hook y dan forma a su respuesta. |
-| | `internal/adapters/protocol/responses` | Inspecciona y modifica el JSON de la Responses API. |
-| | `internal/adapters/protocol/mcp` | Servidor MCP para `hypercompact-skills` y `artifact_evidence`. |
-| | `internal/adapters/{runner,installer,release,httpproxy,hookenv}` | Ejecución de comandos, instalación de hooks, acceso a releases, relay HTTP local, búsqueda de sesión. |
-| | `internal/adapters/cli/*` | Despachador, hooks, proxy y comandos de evidencia. |
-| Punto de entrada | `cmd/hypercomp` | Raíz de composición. |
+| Envoltorio de comandos (`hypercomp exec`) | Claude Code, Codex CLI, Antigravity | Cuando el comando termina |
+| Hook o plugin de resultado | Claude Code, OpenCode | Cuando la herramienta devuelve |
+| [Relay de API](/hyperai/es/docs/compact/reference/proxy/) | Codex CLI con clave de API | En la petición saliente |
 
-Los paquetes de dominio solo importan otros paquetes de dominio. Los paquetes de aplicación importan de las capas de dominio y de aplicación. Una prueba de imports (`internal/arch_test.go`) hace cumplir ambas reglas y rechaza los imports directos de `os`, `os/exec`, `syscall` y `net/http` en esas capas.
+## Qué le pasa a una salida
 
-## PostToolUse de Claude Code
+```mermaid
+flowchart TD
+    In["Salida de herramienta"] --> Gate{"¿Permitida y lo bastante grande?"}
+    Gate -- "No" --> Keep["Sin cambios"]
+    Gate -- "Sí" --> Fit{"¿Ahorra 512 B y 20 %?"}
+    Fit -- "No" --> Keep
+    Fit -- "Sí" --> Save["Guardar original"]
+    Save --> View["Vista corta con ID de recuperación"]
+```
 
-Para un resultado exitoso de Bash:
+El original se guarda antes de que el agente vea la vista. Si no se puede guardar, los hooks imprimen el original. Las vistas son deterministas: la recuperación puede contrastarlas con el original guardado y una llamada repetida recibe los mismos bytes. Un informe de tests correctos idéntico, más adelante en la sesión, puede remitir al anterior.
 
-1. Claude Code envía el evento y la salida de la herramienta al adaptador de protocolo de Claude.
-2. El adaptador consulta a `domain/policy` si el comando se puede compactar.
-3. El adaptador llama a `application/hooks` para proyectar la salida.
-4. El almacén de sesión produce una vista compactada reversible y guarda el original.
-5. El adaptador devuelve la vista como `updatedToolOutput`.
+La vista depende de la salida: las líneas de progreso repetidas conservan la primera y la última, los tests correctos se agrupan por nombre, los arrays JSON uniformes comparten los nombres de columna, los resultados de búsqueda se agrupan y los listados de `ls -la`, `ps aux` y `kubectl get pods` conservan las filas anómalas.
 
-Las demás herramientas reconocidas siguen la misma ruta de proyección una vez extraída su salida.
+Con `HC_ROUTER=1` compiten más candidatas y solo se usa una si conserva rutas, números, errores y códigos de salida. Está desactivado por defecto.
 
-## Wrapper PreToolUse de Codex y Antigravity
+Un original guardado en tu disco no es un acierto de la caché del proveedor. Reescribir turnos anteriores puede romper la caché de prompts, y por eso una vista ya mostrada no cambia.
 
-Estos clientes no pueden reescribir la salida después de que se ejecuta la herramienta. El adaptador revisa el evento y `application/hooks` planifica el comando con `domain/policy`. Si el comando se puede compactar, el adaptador devuelve un comando actualizado que se ejecuta con `hypercomp exec`. El runner lo ejecuta, captura la salida, proyecta la salida compactable, persiste la decisión e imprime la salida compactada o la original. Los comandos no compactables reciben una respuesta neutra.
+## Organización del código
 
-## Relay
+| Directorio | Contiene |
+| --- | --- |
+| `cmd/hypercomp` | El punto de entrada del programa |
+| `internal/domain` | Acortado, búsqueda, política de comandos y reglas de sesión, sin entrada ni salida |
+| `internal/application` | Casos de uso de hooks, relay y actualización |
+| `internal/adapters` | Formatos de cliente, almacenamiento, instalador, red y línea de comandos |
 
-El relay local autentica al cliente, pide al coordinador de aplicación que valide y prepare el JSON de la petición, lo reenvía al upstream y luego registra la respuesta.
-
-1. Codex envía `POST /v1/responses` con el bearer token local.
-2. El relay valida el host, el token, la ruta y el tamaño del cuerpo (límite de 64 MiB).
-3. El coordinador verifica el estado almacenado y el codec de Responses modifica solo las cadenas de salida seleccionadas.
-4. Una petición inválida o una sesión inconsistente devuelve un error JSON (petición incorrecta o conflicto). En caso contrario, el relay reenvía con la clave de API upstream y devuelve la respuesta en streaming.
-5. El coordinador registra las llamadas, los límites y las estadísticas.
-
-En modo compact, perder el estado transformado devuelve un conflicto en lugar de enviar bytes distintos. El almacén mantiene estable el formato JSON de la sesión, la recuperación comprueba las vistas guardadas contra el original, y el replay del relay conserva cada byte fuera de los campos proyectados.
-
-## Router
-
-Cuando se define `--router` o `HC_ROUTER=1`, `CostPolicy` selecciona entre candidatos versionados `codec/v1/*` y `VerifyProtectedInvariants` debe pasar; de lo contrario, la salida queda literal. Está desactivado por defecto. Las versiones de codec futuras desconocidas fallan de forma cerrada durante el replay.
-
-Código fuente: [ARCHITECTURE.md](https://github.com/Helix128/hypercompact/blob/main/ARCHITECTURE.md).
+Un test de importaciones mantiene las capas de dominio y aplicación sin acceso a archivos, procesos ni red. Los detalles para colaborar están en [ARCHITECTURE.md](https://github.com/Helix128/hypercompact/blob/main/ARCHITECTURE.md) del repositorio.

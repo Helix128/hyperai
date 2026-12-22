@@ -1,62 +1,68 @@
 ---
 title: Codex API relay
-description: Reference for hypercomp proxy, the loopback Responses API relay for Codex sessions that use an API key.
+description: Run one Codex API-key session through a local relay that records usage and shortens Cargo output.
 order: 21
 group: Reference
 ---
 
-`hypercomp proxy` runs a loopback HTTP relay for Codex sessions that use an API key. Use it to measure provider token usage or to shorten eligible Cargo output in a Responses API request. For ordinary Codex sessions with installed hooks, run `codex` normally. See the [Codex guide](/hyperai/docs/compact/clients/codex/).
+The relay sits between Codex CLI and the OpenAI Responses API for one session. Use it to record provider token usage or to shorten Cargo output. For everyday use, the [Codex hooks](/hyperai/docs/compact/clients/codex/) are enough.
 
-## Commands
-
-```text
-hypercomp proxy run codex --profile api [--mode observe|compact] [--model MODEL] [--session ID] [--upstream URL] [--api-key-env VAR] [--router] [--] [args...]
-hypercomp proxy run codex --profile native -- [args...]
-hypercomp codex show ID [--lines FIRST:LAST] [--session ID]
-hypercomp codex stats [--session ID]
-hypercomp codex report [--session ID]
-hypercomp codex doctor [codex]
-hypercomp proxy facts <REF_ID>
-hypercomp proxy search <REF_ID>
-hypercomp proxy around <REF_ID>
+```sh
+OPENAI_API_KEY=sk-... hypercomp codex --profile api --mode compact -- exec "Run cargo test"
 ```
 
-`hypercomp codex --profile api` invokes the same launcher. `show`, `search`, `around`, `facts`, `stats`, `report` and `doctor` are also available under `hypercomp codex`.
+At start it prints `HC_CODEX_SESSION=<id>` to stderr. Keep that ID to recover output later.
+
+## Start a session
+
+```text
+hypercomp codex [--profile native|api] [--mode observe|compact] [--model MODEL] [--session ID] [--upstream URL] [--api-key-env VAR] [--router] [--] [codex args...]
+```
+
+`hypercomp proxy run codex` takes the same options.
 
 | Flag | Meaning |
 | --- | --- |
-| `--profile native\|api` | `native` uses Codex's own provider and auth. `api` starts the relay. |
-| `--mode observe\|compact` | Default for the API profile is `observe`. |
-| `--model MODEL` | Model passed to the session. |
-| `--session ID` | Relay session ID. |
-| `--upstream URL` | Upstream API base URL. Default `https://api.openai.com/v1`. |
-| `--api-key-env VAR` | Variable holding the API key. Default `OPENAI_API_KEY`. |
-| `--router` | Opt into the cost-aware router (same as `HC_ROUTER=1`). |
+| `--profile` | `native` (default) starts Codex with its own provider and sign-in. `api` starts the relay. |
+| `--mode` | With `api` only. `observe` (default) records; `compact` also shortens. |
+| `--model MODEL` | Pin the session to this model. |
+| `--session ID` | Resume an existing relay session. |
+| `--upstream URL` | Default `https://api.openai.com/v1`. Only `api.openai.com` over HTTPS, or a loopback address over HTTP. |
+| `--api-key-env VAR` | Variable holding the key. Default `OPENAI_API_KEY`. |
+| `--router` | Experimental router, like `HC_ROUTER=1`. |
 
-`report` reads a stored session, or Responses JSON or SSE from stdin. `doctor` inspects CLI availability, API key presence and state settings.
+The `api` profile refuses `--oss`, `--local-provider` and model provider overrides.
 
-## Transport
-
-The relay binds to `127.0.0.1` on an ephemeral port. Codex authenticates to it with a random local bearer token; the relay uses the upstream API key and strips hop-by-hop headers. It accepts HTTP and SSE on `POST /v1/responses` and `POST /v1/responses/compact`, and allows plain HTTP upstreams for loopback fixtures.
-
-## Compaction and recovery
-
-Observe mode forwards the request body unchanged and records available usage. Compact mode looks for successful `cargo build`, `cargo check` and `cargo test` results whose call IDs match shell calls from an earlier response. Results with truncation markers, TTY mode or escalated permissions stay literal. The relay patches only the selected output strings and leaves the other request bytes alone.
-
-The relay saves each decision and any changed original before forwarding, so retries reuse the saved views, including `/v1/responses/compact`. A model mismatch, a divergent transformed history or lost state returns HTTP 409 locally. A session holds up to 64 MiB and closed sessions expire after 24 hours.
-
-Recover with the output ID from the marker and the session ID printed to stderr at relay start:
+## Recover and measure
 
 ```sh
 hypercomp codex show ID --session SESSION_ID
-hypercomp proxy around REF_ID QUERY --context 2
+hypercomp codex stats --session SESSION_ID
 ```
 
-## State and environment
+`search`, `around` and `facts` work the same way, with the [search options](/hyperai/docs/compact/reference/hooks-cli/) and `--session`. They do not accept `--dir` or `--agent`. Inside the launched session `HC_CODEX_SESSION` is set, so `--session` is optional. Run them from the same repository.
 
-| Variable | Effect |
+- `hypercomp codex report [--session ID]` prints a stored session, or reads Responses JSON or SSE from stdin.
+- `hypercomp codex doctor` shows whether Codex and an API key are present and where state goes.
+
+## What gets changed
+
+In `observe` mode the request body is forwarded unchanged. In `compact` mode the relay shortens only the output of successful `cargo build`, `cargo check` and `cargo test` calls that the model made earlier in the session. Truncated output, terminal (TTY) calls and calls with extra permissions stay as they are. The rest of the request is not touched.
+
+The relay saves each original before forwarding, and retries reuse the same view, including on `/v1/responses/compact`.
+
+## Limits and errors
+
+| Case | Result |
 | --- | --- |
-| `HC_CODEX_STATE_DIR` | Relay state directory. Must be an absolute path. Default: `hypercompact/codex` under `$XDG_STATE_HOME` (on Linux, `~/.local/state` when unset). |
-| `OPENAI_API_KEY` | Default upstream key. |
-| `HC_ROUTER` | Enables the router. |
-| `HC_CODEX_SESSION` | Set in the launched Codex environment; relay subcommands use it as the default session ID when `--session` is absent. |
+| Model differs from the pinned one, or a saved view is missing | HTTP 409 |
+| `previous_response_id` after output was shortened | HTTP 409 |
+| More than 8 requests at once | HTTP 429 |
+| Request over 64 MiB | HTTP 413 |
+| Request over 4 MiB | Forwarded unchanged, or HTTP 413 if the session already shortened output |
+
+A session stores up to 64 MiB. See [how long it is kept](/hyperai/docs/compact/security/).
+
+## Network
+
+The relay listens on `127.0.0.1` on a random port. Codex authenticates with a random local token, and the relay adds your real key when it forwards. The launched Codex process does not receive the key variable. It accepts `POST /v1/responses` and `/v1/responses/compact`. Do not expose the relay or its token to untrusted processes.

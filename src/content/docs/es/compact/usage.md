@@ -1,32 +1,46 @@
 ---
 title: Uso diario
-description: Qué compacta Hypercompact, cómo recuperar la salida omitida con hypercomp show y cómo leer los contadores.
+description: Mira qué se acorta, recupera la salida omitida y comprueba cuánto has ahorrado.
 order: 3
 group: Inicio
 ---
 
-Tras la instalación el cliente llama a Hypercompact, así que casi nunca lo ejecutas a mano. Tú y el agente usan los comandos de recuperación cuando necesitan las líneas omitidas.
+Con tu cliente configurado, el acortado ocurre solo. Usa estos comandos para recuperar líneas omitidas y ver lo que se ahorró.
 
-## Qué se compacta
+```sh
+hypercomp show 0123456789ab --lines 2:249
+```
 
-Hypercompact pliega logs de compilación repetitivos, ejecuciones de pruebas aprobadas (conservando todos los fallos y stack traces), resultados de búsqueda, payloads JSON y el contenido repetitivo de navegación web.
+## Qué se acorta
 
-No toca los fallos que no son de pruebas, los diffs, los lectores de archivos como `cat` y `sed`, los flags de salida cruda como `--nocapture` y `--verbose`, ni los comandos interactivos. Una vista plegada debe ahorrar al menos 512 bytes y 20 %; de lo contrario, el original pasa sin cambios.
+Los casos habituales son la salida repetitiva de compilación, los tests correctos (todos los fallos y trazas se quedan), los resultados de búsqueda, el JSON y el texto de navegación de páginas web. Una salida se acorta cuando se cumple todo esto:
 
-Cada vista compactada incluye una referencia de recuperación de 12 dígitos hexadecimales.
+- Es UTF-8 válido y ocupa entre 4 KiB y 1 MiB.
+- La vista corta es al menos 512 bytes y un 20 % menor.
+- El comando está permitido.
 
-## Recuperar la salida
+Un comando de shell se deja como está cuando:
 
-Ejecuta los comandos de recuperación desde el mismo workspace.
+- ocupa varias líneas, usa un heredoc, termina en `&`, supera los 4.096 bytes o menciona `hypercomp`;
+- es interactivo, como `vim`, `less`, `top`, `ssh` o `sudo`, o usa `eval`, `exec` o `source`;
+- lee archivos (`cat`, `head`, `tail`, `sed`, `nl`, `bat`, `xxd`, `hexdump`, `base64`);
+- muestra diferencias (`diff`, `git diff`, `git show`, `git apply`, `git format-patch`);
+- es un test o una compilación con opciones de salida completa como `--nocapture`, `--verbose` o `-vv`.
+
+Un comando correcto cuyo efecto queda en disco, como `npm install`, `cargo build` o `git commit`, se reduce a una línea de estado, sus avisos, errores y la línea final. Cuando un comando falla, la vista conserva los fallos e indica `[hypercompact: exit=N]`.
+
+## Recuperar la salida original
+
+Cada vista corta lleva un ID de recuperación de 12 caracteres. Ejecuta estos comandos desde el mismo repositorio; todos sus worktrees comparten los originales guardados. Fuera de Git, usa el mismo directorio.
 
 ```sh
 hypercomp show 0123456789ab
 hypercomp show 0123456789ab --lines 2:41
 ```
 
-`--lines FIRST:LAST` es un rango inclusivo basado en 1. La referencia puede ser cualquier prefijo único de al menos 8 dígitos hexadecimales. Un prefijo ambiguo falla con un error; indica más dígitos o usa `--session`.
+`--lines FIRST:LAST` cuenta desde 1 e incluye ambos extremos. Puedes escribir cualquier prefijo único de al menos 8 caracteres.
 
-Para inspeccionar un artefacto sin imprimirlo completo:
+Para mirar dentro de un original grande sin imprimirlo entero:
 
 ```sh
 hypercomp facts 0123456789ab
@@ -34,37 +48,33 @@ hypercomp search 0123456789ab "FAILED"
 hypercomp around 0123456789ab --context 2 "FAILED"
 ```
 
-Los resultados son JSON con rangos de líneas basados en 1. Consulta la [referencia de la CLI de hooks](/hyperai/es/docs/compact/reference/hooks-cli/) para ver todas las opciones.
+Imprimen JSON. `facts` da tamaños y recuento de líneas, `search` devuelve las líneas que coinciden y `around` añade las líneas cercanas a cada coincidencia. Todas sus opciones están en la [referencia de comandos](/hyperai/es/docs/compact/reference/hooks-cli/).
 
-## Contadores
+Los originales guardados son temporales. Consulta [cuánto tiempo se conservan](/hyperai/es/docs/compact/security/).
 
-```sh
-hypercomp hooks stats
-hypercomp hooks stats --agent claude
-hypercomp hooks sessions
-```
-
-Los contadores incluyen eventos que se pueden compactar, eventos modificados y los bytes antes y después.
-
-## Modo observe
-
-`--mode observe` registra la salida que se puede compactar y los contadores sin cambiar lo que lee el modelo. El modo por defecto es `compact`.
+## Ver lo que ahorraste
 
 ```sh
-hypercomp install --mode observe
+hypercomp stats
+hypercomp stats --agent claude
+hypercomp sessions
 ```
+
+`stats` imprime JSON. `eligible_stdout_bytes` es lo que imprimieron los comandos y `presented_stdout_bytes` es lo que leyó el agente. `sessions` muestra lo mismo por sesión.
+
+## Medir antes de cambiar nada
+
+```sh
+hypercomp install claude --mode observe
+```
+
+En modo `observe`, Hypercompact cuenta la salida apta y el agente la lee sin cambios. El modo por defecto es `compact`.
 
 ## Funciones opcionales
 
-- Router según el costo (experimental): define `HC_ROUTER=1` o pasa `--router` a `hypercomp handle` o `hypercomp exec`. Desactivado por defecto.
-- Fallback con Haiku: en modo compact con el router activado, `HC_AI_FALLBACK=1` junto con `ANTHROPIC_API_KEY` permite enviar a Anthropic la salida compactable que quedó literal. La ruta por defecto es local.
-- Skill de respuesta: el repositorio incluye una skill en `skills/hypercompact`. Cópiala en `.agents/skills/` (Codex) o `.claude/skills/` (Claude Code) y pide al agente que la use.
+Las dos están desactivadas por defecto.
 
-## Verificar la configuración
+- **Router experimental.** Define `HC_ROUTER=1` para probar otras vistas cortas y quedarte con una solo si conserva rutas, números, errores y detalles parecidos. Si no, la salida queda como estaba.
+- **Respaldo con Haiku.** Con el router activo y en modo `compact`, `HC_AI_FALLBACK=1` junto con `ANTHROPIC_API_KEY` envía a Anthropic (`claude-haiku-5-5`) la salida apta que no se pudo acortar en local para obtener un resumen. El original sigue siendo recuperable. Esto saca la salida de tus herramientas de tu máquina.
 
-```sh
-hypercomp hooks status
-hypercomp hooks doctor
-```
-
-`doctor` comprueba que `claude`, `codex`, `agy` y `opencode` estén disponibles e informa el directorio de estado.
+La [skill de respuesta](/hyperai/es/docs/compact/install/) actúa en el otro sentido: pide al agente que escriba respuestas más cortas.
