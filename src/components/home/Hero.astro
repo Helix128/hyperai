@@ -1,0 +1,228 @@
+---
+// The first view. Water scene hooks (scripts/home/water.ts, contract in motion.ts):
+//   root [data-scene="water"], canvas [data-canvas], headline h1, .lede,
+//   the four lines .summary > li (.om is the omission note), head .result-head,
+//   installer [data-term], command block [data-cta],
+//   button [data-recall] (data-show, data-hide) with status text data-restored on root.
+// The 251 lines are in [data-raw] in the Hypercompact section.
+// With data-running on the root the canvas covers the still picture (public/home/water.webp).
+import { EXAMPLE_LINES, strings, type Lang } from '../../i18n';
+import Command from './Command.astro';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const t = strings[lang].hero;
+const docs = `${import.meta.env.BASE_URL}${lang === 'es' ? 'es/' : ''}docs/`;
+const [first, last, failure] = [EXAMPLE_LINES[0], EXAMPLE_LINES[249], EXAMPLE_LINES[250]];
+const passed = (line: string) => line.slice(0, -'PASSED'.length);
+const clients = ['Claude Code', 'Codex CLI', 'OpenCode', 'Antigravity'];
+---
+<section class="hero" aria-labelledby="title" data-scene="water" data-restored={t.restored}>
+  <canvas data-canvas aria-hidden="true"></canvas>
+  <div class="intro-text">
+    <h1 id="title">{t.title}</h1>
+    <p class="lede">{t.lede}</p>
+  </div>
+
+  <div class="cta" data-cta>
+    <div class="os" role="group" aria-label={t.system}>
+      <button type="button" data-system="sh" aria-pressed="true">Linux</button>
+      <button type="button" data-system="ps1" aria-pressed="false">Windows</button>
+    </div>
+    <div class="sh"><p class="os-name">Linux</p><Command lang={lang} tool="linux" /></div>
+    <div class="ps1"><p class="os-name">Windows (PowerShell)</p><Command lang={lang} tool="windows" /></div>
+    <p class="note">{t.platforms}</p>
+    <p class="note links">
+      <span>{t.installDocs} <a href={`${docs}compact/install/`}>Hypercompact</a> · <a href={`${docs}coop/install/`}>Hypercoop</a></span>
+      <a href={`${docs}compact/benchmarks/`}>{t.benchmarks}</a>
+      <a href={`${docs}compact/security/`}>{t.sensitive}</a>
+    </p>
+    <p class="actions"><a class="btn btn-primary" href={docs}>{t.readDocs}</a><a class="btn" href="#compact">{t.how}</a></p>
+  </div>
+
+  <figure class="term" aria-label={t.previewLabel} data-term>
+    <div class="bar"><span>{t.preview}</span><button class="replay" type="button" data-replay hidden>{t.replay}</button></div>
+    <div class="screen" lang="en" translate="no">
+      <p data-at="0"><i>$</i> curl -fsSL …/hyperai/install.sh | sh</p>
+      <p data-at="0.7" class="crumbs"><b>HyperAI</b> <span>Tools › Clients › Review › Install › Result</span></p>
+      <p data-at="1" class="q">Choose tools</p>
+      <p data-at="1.3"><u>[x]</u> Hypercompact</p>
+      <p data-at="1.6"><u>[x]</u> Hypercoop</p>
+      <p data-at="2" class="q">Choose clients</p>
+      <ul>
+        {clients.map((name, n) => <li data-at={2.3 + n * 0.2}><u>[x]</u> {name}</li>)}
+      </ul>
+      <p data-at="3.2" class="q review">Nothing is downloaded or written until you press enter.</p>
+      <p data-at="3.5" class="prog"><span>hypercomp</span><s></s><em>done</em></p>
+      <p data-at="3.8" class="prog coop"><span>hypercoop</span><s></s><em>done</em></p>
+      <p data-at="5.4" class="ok">Everything is ready</p>
+    </div>
+  </figure>
+
+  <div class="result">
+    <p class="result-head"><span>{t.agentSees}</span> <span class="tag">{t.illustrative}</span></p>
+    <ol class="summary" lang="en" translate="no">
+      <li>{passed(first)}<b>PASSED</b></li>
+      <li class="om">[hypercompact: omitted 248 passing test lines (original lines 2-249); recover: <em>hypercomp show 0123456789ab --lines 2:249</em>]</li>
+      <li>{passed(last)}<b>PASSED</b></li>
+      <li class="fail"><b>FAILED</b>{failure.slice('FAILED'.length)}</li>
+    </ol>
+    <p class="result-foot">
+      <button class="btn" type="button" data-recall data-show={t.show} data-hide={t.hide}>{t.show}</button>
+      <span class="hint">{t.touch}</span>
+    </p>
+  </div>
+</section>
+
+<style>
+  .hero {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+    grid-template-areas: 'text term' 'cta term' 'res res';
+    grid-template-rows: auto auto 1fr;
+    column-gap: clamp(2rem, 4vw, 4rem);
+    align-content: start;
+    min-height: clamp(50rem, calc(100svh - 4rem), 62rem);
+    padding: clamp(1.75rem, 3.5vh, 3rem) var(--page-left) var(--space-8);
+    background: var(--ground) url('/hyperai/home/water.webp') center top / cover;
+    overflow: hidden;
+  }
+  canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: -1;
+    visibility: hidden;
+    touch-action: pan-y;
+  }
+  .hero[data-running] canvas { visibility: visible; }
+  .intro-text { grid-area: text; min-width: 0; }
+  h1 {
+    /* The second bound keeps the longest word inside a narrow column with large text. */
+    font-size: min(var(--size-h1), 11vw);
+    letter-spacing: -0.04em;
+    max-width: 37rem;
+  }
+  .lede {
+    margin-top: var(--space-4);
+    max-width: 31rem;
+    font-size: clamp(1.0625rem, 1.35vw, 1.25rem);
+    line-height: 1.5;
+    color: #dbe0e9;
+    text-shadow: 0 1px 12px var(--ground), 0 0 4px var(--ground);
+  }
+
+  .cta { grid-area: cta; margin-top: var(--space-4); max-width: 37rem; min-width: 0; }
+  .os { display: none; gap: var(--space-1); margin-bottom: var(--space-1); }
+  .os button {
+    min-height: 1.75rem;
+    padding: 0 var(--space-3);
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    color: var(--muted);
+    font-size: var(--size-caption);
+    font-weight: 600;
+  }
+  .os button[aria-pressed='true'] { border-color: var(--line2); background: var(--surface-raised); color: var(--ink); }
+  .os-name { margin: var(--space-2) 0 var(--space-1); font-size: var(--size-caption); color: var(--muted); }
+  :global(html.js) .os { display: flex; }
+  :global(html.js) .os-name { display: none; }
+  :global(html.js) .cta:not([data-os='ps1']) .ps1,
+  :global(html.js) .cta[data-os='ps1'] .sh { display: none; }
+  .note { margin-top: var(--space-2); font-size: var(--size-caption); color: var(--muted); text-shadow: 0 0 6px var(--ground); }
+  .note.links { display: flex; flex-wrap: wrap; gap: 0 var(--space-3); max-width: none; margin-top: var(--space-1); font-size: 0.75rem; }
+  .links a { display: inline-block; padding-block: var(--space-1); text-decoration: underline; text-underline-offset: 0.2em; }
+  .links a:hover { color: var(--cyan); }
+  .actions { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-2); }
+  .actions .btn { white-space: normal; text-align: center; }
+
+  .term {
+    grid-area: term;
+    align-self: start;
+    justify-self: end;
+    width: 100%;
+    max-width: 44rem;
+    min-width: 0;
+    margin: 0;
+    border: 1px solid #2a303c;
+    border-radius: var(--radius-box);
+    background: #080a0f;
+    box-shadow: 0 30px 60px -20px #000c;
+  }
+  .bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    min-height: 2.75rem;
+    padding: 0 var(--space-3) 0 1.25rem;
+    border-bottom: 1px solid var(--line);
+    font: 500 var(--size-caption) var(--font-mono);
+    color: var(--muted);
+  }
+  .replay { border: 1px solid var(--line2); border-radius: var(--radius); font-size: 0.75rem; padding: var(--space-1) 0.625rem; }
+  .screen { padding: 1.25rem 1.5rem 1.5rem; font: 400 clamp(0.875rem, 1.15vw, 1.0625rem) / 1.9 var(--font-mono); }
+  .screen p, .screen li {
+    max-width: none;
+    font-size: inherit;
+    line-height: inherit;
+    color: var(--ink);
+    transition: opacity 0.5s var(--ease-out-expo), transform 0.6s var(--ease-out-expo);
+    overflow-wrap: anywhere;
+  }
+  .screen ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, max(17ch, 40%)), 1fr)); column-gap: 1ch; margin: 0; padding: 0; list-style: none; }
+  .screen .off { opacity: 0; transform: translateY(5px); transition: none; }
+  .screen i { font-style: normal; color: var(--muted); }
+  .screen .crumbs { margin-top: var(--space-2); color: var(--muted); font-size: 0.8em; }
+  .crumbs b { color: var(--ink); margin-right: 1ch; }
+  .screen .q { color: var(--muted); margin-top: var(--space-2); }
+  .screen .review { font-size: 0.75em; }
+  .screen u { text-decoration: none; color: var(--cyan); margin-right: 0.25rem; }
+  .screen .prog { display: flex; flex-wrap: wrap; gap: 0 1.5ch; align-items: center; }
+  .screen .q + .prog { margin-top: var(--space-1); }
+  .prog s {
+    flex: 1;
+    min-width: 3ch;
+    height: 0.4rem;
+    border-radius: var(--radius-s);
+    background: linear-gradient(90deg, var(--cyan), var(--mint)) left / var(--p, 100%) 100% no-repeat var(--surface-raised);
+    text-decoration: none;
+  }
+  .coop s { background-image: linear-gradient(90deg, var(--lilac), var(--violet)); }
+  .prog em { font-style: normal; color: var(--mint); min-width: 4ch; }
+  .screen .ok { margin-top: var(--space-2); color: var(--mint); }
+
+  .result { grid-area: res; align-self: end; margin-top: var(--space-4); font-family: var(--font-mono); min-width: 0; }
+  .result-head { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); max-width: none; margin-bottom: 0.625rem; font-size: 0.75rem; color: var(--muted); }
+  .tag { color: var(--cyan); }
+  .summary { margin: 0; padding: 0; list-style: none; font-size: clamp(0.75rem, 1.02vw, 0.9375rem); line-height: 1.85; color: #f2fbff; overflow-wrap: anywhere; }
+  .summary li { text-shadow: 0 0 10px var(--ground), 0 0 3px var(--ground); }
+  .summary b { color: var(--cyan); }
+  .summary .fail b { color: var(--coral); }
+  .summary .om { color: #9fd6ff; }
+  .summary em { font-style: normal; color: #fff; }
+  .result-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); max-width: none; margin-top: 0.875rem; font-family: var(--font-sans); }
+  .result-foot .btn { white-space: normal; text-align: center; }
+  .hint { display: none; font-size: 0.875rem; color: var(--muted); }
+  .hero[data-running] .hint { display: inline; }
+  :global(html:not(.js)) .result-foot { display: none; }
+
+  @media (max-width: 62rem) {
+    .hero { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'text' 'res' 'cta' 'term'; grid-template-rows: none; min-height: 0; padding-top: 1.75rem; }
+    .result { margin-top: 1.75rem; }
+    .cta { margin-top: var(--space-8); }
+    .term { justify-self: stretch; max-width: none; margin-top: 2.5rem; }
+  }
+  @media (max-width: 40rem) {
+    .summary { font-size: 0.75rem; line-height: 1.7; }
+    .summary li + li { margin-top: 0.375rem; }
+    .screen { padding: var(--space-4); font-size: 0.8125rem; }
+  }
+</style>

@@ -1,196 +1,71 @@
-/* Home page only: imported by Landing.astro, never by the docs. */
+/* Home page only, never the docs: what more than one section uses, and the install section.
+   Styles of one scene live in its component under components/home/. */
 
-/* Fixed WebGL2 Domain-Warped Dark Silk Backdrop */
-#silk-backdrop {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  z-index: 0;
-  pointer-events: none;
-  display: block;
+.product {
+  margin: 0 0 0.625rem;
+  font-weight: 600;
+  color: var(--muted);
 }
 
-/* Fixed 12-Column Swiss Architectural Guide Lines */
-.swiss-guides {
-  position: fixed;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
+/* One size per heading level; the viewport bound keeps long words inside narrow columns with large text. */
+main h2 {
+  font-size: min(var(--size-h2), 10vw);
+}
+
+main h3 {
+  font-size: min(var(--size-h3), 7vw);
+}
+
+/* Command box */
+.cmd {
   display: flex;
-  justify-content: center;
-  padding-inline: var(--container-gutter);
-}
-
-.swiss-guides-inner {
-  width: 100%;
-  max-width: var(--container-max);
-  height: 100%;
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  border-inline: 1px solid var(--guide);
-}
-
-.swiss-guides-inner span {
-  border-right: 1px solid var(--guide);
-  height: 100%;
-}
-
-.swiss-guides-inner span:last-child {
-  border-right: none;
-}
-
-.page-shell {
-  position: relative;
-  z-index: 2;
-}
-
-.page-shell .hero h1 {
-  max-width: 37rem;
-}
-
-/* 12-column grid */
-.grid-12 {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: clamp(20px, 2.4vw, 32px);
-}
-
-/* Band Seam + Registration Crosshair Marks */
-.stratum {
-  position: relative;
-  border-top: 1px solid var(--line);
-  padding-block: clamp(64px, 7.5vw, 112px);
-  scroll-margin-top: calc(var(--header-height) + 12px);
-}
-
-/* Band rhythm: coop gets room, together is tighter */
-.band-coop { padding-block: clamp(80px, 9.5vw, 144px); }
-.band-together { padding-block: clamp(48px, 5vw, 72px); }
-
-.stratum-marks {
-  position: absolute;
-  top: 0;
-  left: 50%;
-  transform: translateX(-50%);
-  width: calc(100% - var(--container-gutter) * 2);
-  max-width: var(--container-max);
-  height: 1px;
-  pointer-events: none;
-  z-index: 4;
-}
-
-.crosshair {
-  position: absolute;
-  width: 9px;
-  height: 9px;
-  transform: translate(-50%, -50%);
-}
-
-.crosshair::before,
-.crosshair::after {
-  content: '';
-  position: absolute;
-  background: rgba(255, 255, 255, 0.34);
-}
-
-.crosshair::before {
-  left: 4px;
-  top: 0;
-  width: 1px;
-  height: 9px;
-}
-
-.crosshair::after {
-  top: 4px;
-  left: 0;
-  height: 1px;
-  width: 9px;
-}
-
-.crosshair-left {
-  left: 0;
-  top: 0;
-}
-
-.crosshair-mid {
-  left: 41.6667%;
-  top: 0;
-}
-
-.crosshair-right {
-  left: 100%;
-  top: 0;
-}
-
-/* Matte Obsidian Slab Primitive */
-.slab {
-  background: var(--bg-slab);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-slab);
-  box-shadow: var(--specular), var(--shadow-slab);
-  position: relative;
-}
-
-.slab-mint {
-  border-top: 2px solid var(--mint);
-}
-
-.slab-violet {
-  border-top: 2px solid var(--violet);
-}
-
-.slab-vermilion {
-  border-top: 2px solid var(--vermilion);
-}
-
-/* Restrained hover: slab border lifts toward its brand color */
-@media (hover: hover) {
-  .slab {
-    transition: border-color var(--dur-state) var(--ease-swiss);
-  }
-
-  .slab-mint:hover {
-    border-color: var(--mint-line);
-  }
-
-  .slab-violet:hover {
-    border-color: var(--violet-line);
-  }
-}
-
-.tabular {
-  font-variant-numeric: tabular-nums;
-  font-feature-settings: 'tnum' 1, 'zero' 1;
-}
-
-.section-title-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.meta-note {
-  font-size: 0.875rem;
-  line-height: 1.55;
-  color: var(--ink-muted);
-}
-
-.badge-illustrative {
-  display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  padding: 2px 8px;
-  border-radius: var(--radius);
-  border: 1px solid var(--line-mid);
-  background: var(--bg-raised);
-  color: var(--ink-secondary);
-  font-size: 0.8rem;
-  font-weight: 500;
-  line-height: 1.4;
+  gap: var(--space-2);
+  border: 1px solid var(--line2);
+  border-radius: var(--radius-box);
+  background: var(--surface-deep);
+  padding: 0.375rem 0.375rem 0.375rem 0.875rem;
 }
 
-/* Pause button: an icon; the script's label stays as its accessible name */
+.cmd code {
+  flex: 1 1 12ch;
+  min-width: 0;
+  font-size: clamp(0.6875rem, 0.82vw, 0.8125rem);
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.cmd button {
+  margin-left: auto;
+  min-width: 4.5rem;
+  min-height: 2.25rem;
+  padding-inline: var(--space-3);
+  border-radius: var(--radius);
+  background: var(--ink);
+  color: var(--ground);
+  font-weight: 650;
+  font-size: 0.875rem;
+}
+
+.cmd button:hover {
+  background: var(--cyan);
+}
+
+html:not(.js) .cmd button {
+  display: none;
+}
+
+/* The header wraps with large text and its height is only measured by script, so it stays put without one. */
+html:not(.js) .site-header {
+  position: static;
+}
+
+html:not(.js) {
+  scroll-padding-top: var(--space-4);
+}
+
+/* Pause button: an icon; the label is its accessible name */
 .motion-btn {
   width: 2.25rem;
   height: 2.25rem;
@@ -205,112 +80,163 @@
   border-inline: 3px solid;
 }
 
-body.is-paused .motion-btn::before {
+.motion-btn[data-paused]::before {
   width: 0;
   height: 0;
   margin-left: 3px;
   border-block: 6px solid transparent;
-  border-inline: 10px solid transparent;
   border-inline-width: 10px 0;
   border-left-color: currentColor;
 }
 
-.motion-btn span {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+@media (pointer: coarse) {
+  .motion-btn {
+    width: 44px;
+    height: 44px;
+  }
+
+  .cmd button {
+    min-height: 44px;
+  }
 }
 
-.motion-btn .motion-label-short {
-  display: none;
+/* Install: solid ground, no effects */
+.install {
+  display: grid;
+  grid-template-columns: 13rem minmax(0, 44rem);
+  gap: 4rem;
+  padding: var(--space-section) var(--page-left);
+  border-top: 1px solid var(--line);
+  justify-content: start;
 }
 
-@media (max-width: 820px) {
-  /* The script also stops the shader at this width. */
-  #silk-backdrop {
+.side {
+  position: sticky;
+  top: calc(var(--header-height) + 2rem);
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: 0.375rem;
+  font-size: var(--size-small);
+}
+
+.side p {
+  margin-top: var(--space-4);
+  font-size: inherit;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.side p:first-child {
+  margin: 0;
+}
+
+.side a {
+  padding-block: 2px;
+  color: var(--muted);
+}
+
+.side a:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+.install article {
+  min-width: 0;
+}
+
+.install h2 {
+  margin-bottom: 1.25rem;
+}
+
+.install h3 {
+  margin: 2.5rem 0 0.875rem;
+}
+
+.install article > p {
+  margin-bottom: var(--space-4);
+}
+
+.install .inline {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.install .inline:hover {
+  color: var(--cyan);
+}
+
+.tool-cmd {
+  margin-bottom: var(--space-4);
+}
+
+.tool-name {
+  margin-bottom: var(--space-1);
+  font-size: var(--size-caption);
+  color: var(--muted);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--size-small);
+  text-align: left;
+}
+
+th,
+td {
+  text-align: left;
+  padding: var(--space-3) var(--space-4) var(--space-3) 0;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+thead th {
+  font-weight: 600;
+  color: var(--muted);
+  font-size: var(--size-caption);
+}
+
+td {
+  color: var(--ink-soft);
+}
+
+@media (max-width: 62rem) {
+  .install {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2.5rem;
+  }
+
+  .side {
+    position: static;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: var(--space-2) 1.25rem;
+  }
+
+  .side p {
+    display: none;
+  }
+}
+
+@media (max-width: 40rem) {
+  table, tbody, tr, th, td {
+    display: block;
+  }
+
+  thead {
     display: none;
   }
 
-  .stratum {
-    scroll-margin-top: 0;
+  tr {
+    padding: var(--space-3) 0;
+    border-bottom: 1px solid var(--line);
   }
 
-  .crosshair-mid {
-    display: none;
-  }
-}
-
-/* Static-first safe defaults: all content visible and unshifted without JS */
-[data-reveal] {
-  opacity: 1;
-  transform: none;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .cmd-prompt {
-    transition: transform var(--dur-state) var(--ease-out-expo);
-  }
-
-  html.has-motion {
-    scroll-behavior: smooth;
-  }
-
-  html.has-motion .hero-beat {
-    animation: hero-enter 520ms var(--ease-out-expo) both;
-  }
-
-  html.has-motion .hero-beat-1 {
-    animation-delay: 0ms;
-  }
-
-  html.has-motion .hero-beat-2 {
-    animation-delay: 75ms;
-  }
-
-  html.has-motion .hero-beat-3 {
-    animation-delay: 145ms;
-  }
-
-  html.has-motion [data-reveal='pending'] {
-    opacity: 0;
-    transform: translateY(14px);
-  }
-
-  html.has-motion [data-reveal='visible'] {
-    opacity: 1;
-    transform: none;
-    transition:
-      opacity var(--dur-reveal) var(--ease-out-expo),
-      transform var(--dur-reveal) var(--ease-out-expo);
-  }
-
-  html.has-motion [data-reveal='visible'][data-reveal-delay='1'] {
-    transition-delay: 80ms;
-  }
-}
-
-@keyframes hero-enter {
-  from {
-    opacity: 0;
-    transform: translateY(14px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .hero-beat,
-  [data-reveal],
-  [data-reveal='pending'],
-  [data-reveal='visible'] {
-    animation: none;
-    transition: none;
-    opacity: 1;
-    transform: none;
+  th, td {
+    border: 0;
+    padding: 0.125rem 0;
+    overflow-wrap: anywhere;
   }
 }

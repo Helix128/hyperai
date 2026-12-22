@@ -1,0 +1,79 @@
+---
+import '../styles/home.css';
+import { REPO, strings, type Lang } from '../i18n';
+import Header from './Header.astro';
+import Footer from './Footer.astro';
+import Hero from './home/Hero.astro';
+import Fold from './home/Fold.astro';
+import Streams from './home/Streams.astro';
+import Command from './home/Command.astro';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const t = strings[lang];
+const i = t.install;
+const base = import.meta.env.BASE_URL;
+const urls = { en: base, es: `${base}es/` };
+const docs = `${urls[lang]}docs/`;
+const tools = [
+  { key: 'hypercompact', name: 'Hypercompact', doc: 'compact', bin: 'hypercomp', runs: i.compactRuns },
+  { key: 'hypercoop', name: 'Hypercoop', doc: 'coop', bin: 'hypercoop', runs: i.coopRuns },
+] as const;
+---
+<script is:inline>document.documentElement.classList.add('js');</script>
+
+<Header lang={lang} urls={urls} home>
+  <button slot="controls" type="button" class="header-btn motion-btn" data-pause={t.nav.pauseMotion} data-resume={t.nav.resumeMotion} aria-label={t.nav.pauseMotion} hidden></button>
+</Header>
+
+<main id="main" tabindex="-1">
+  <Hero lang={lang} />
+  <Fold lang={lang} />
+  <Streams lang={lang} />
+
+  <section class="install" id="install" aria-labelledby="h-install">
+    <nav class="side" aria-label={i.navLabel}>
+      <p>{i.start}</p>
+      <a href="#install">{i.title}</a>
+      <a href={`${docs}compact/usage/`}>{i.recover}</a>
+      {tools.map((tool) => (
+        <>
+          <p translate="no">{tool.name}</p>
+          <a href={`${docs}${tool.doc}/install/`}>{i.guide}</a>
+          <a href={REPO[tool.key]}>{i.repo}</a>
+        </>
+      ))}
+    </nav>
+    <article>
+      <h2 id="h-install">{i.title}</h2>
+      <p>{i.intro[0]}<code>~/.local/bin</code>{i.intro[1]}</p>
+      <h3>{i.commands}</h3>
+      {tools.map((tool) => (
+        <div class="tool-cmd">
+          <p class="tool-name" translate="no">{tool.name}</p>
+          <Command lang={lang} tool={tool.key} />
+        </div>
+      ))}
+      <p>{i.note[0]}<a class="inline" href={`${docs}compact/security/`}>{i.security}</a>{i.note[1]}</p>
+      <h3>{i.platforms}</h3>
+      <table>
+        <thead><tr>{i.cols.map((col) => <th scope="col">{col}</th>)}</tr></thead>
+        <tbody>
+          {tools.map((tool) => (
+            <tr><th scope="row" translate="no">{tool.name}</th><td><code>{tool.bin}</code></td><td>{tool.runs}</td></tr>
+          ))}
+        </tbody>
+      </table>
+    </article>
+  </section>
+</main>
+
+<Footer lang={lang} />
+<output class="sr-only" data-status aria-live="polite"></output>
+
+<script>
+  import '../scripts/home/page';
+</script>

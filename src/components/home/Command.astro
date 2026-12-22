@@ -1,0 +1,16 @@
+---
+// One install command with its copy button. The text stays selectable.
+import { INSTALL, strings, type Lang } from '../../i18n';
+
+interface Props {
+  lang: Lang;
+  tool: keyof typeof INSTALL;
+}
+
+const { lang, tool } = Astro.props;
+const t = strings[lang].copy;
+---
+<div class="cmd">
+  <code translate="no">{INSTALL[tool]}</code>
+  <button type="button" data-copy data-copied={t.copied} data-failed={t.failed}>{t.copy}</button>
+</div>
