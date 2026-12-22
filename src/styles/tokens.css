@@ -4,7 +4,6 @@
   --surface: #0a0c11;
   --surface-deep: #07090d;
   --surface-raised: #161b24;
-  --surface-hover: #1e2331;
   --line: #1f232c;
   --line2: #3a4150;
 
@@ -48,8 +47,9 @@
   --radius: 6px;
   --radius-box: 8px;
 
-  /* One left edge per width: 20px at 390, 80px at 1440. */
-  --edge: clamp(1.25rem, 4.5vw, 4rem);
+  /* One left edge per width: 20px at 390, 64px from 1440. Large text on a phone needs
+     the width for words, not for the page edge. */
+  --edge: clamp(min(1.25rem, 6.25vw), 4.5vw, 4rem);
   --page-max: 80rem;
   --page-left: max(var(--edge), (100% - var(--page-max)) / 2);
   --header-min: 4rem;
@@ -61,43 +61,4 @@
   --ease-swiss: cubic-bezier(0.22, 1, 0.36, 1);
   --dur-detent: 90ms;
   --dur-state: 200ms;
-  --dur-reveal: 520ms;
-}
-
-/* =====================================================================
-   OLD TOKEN NAMES. Still used by Landing.astro, Details.astro, docs.css
-   and home.css. Do not use in new code; delete once nothing reads them.
-   ===================================================================== */
-:root {
-  --bg-void: var(--ground);
-  --bg-ground: var(--surface);
-  --bg-slab: var(--surface);
-  --bg-slab-deep: var(--surface-deep);
-  --bg-raised: var(--surface-raised);
-  --bg-raised-hover: var(--surface-hover);
-  --bg-mint-active: rgba(10, 22, 22, 0.96);
-  --shadow-slab: 0 24px 60px rgba(5, 6, 8, 0.52);
-  --line-mid: var(--line2);
-  --line-strong: var(--line2);
-  --guide: rgba(255, 255, 255, 0.028);
-  --specular: inset 0 1px 0 rgba(255, 255, 255, 0.05);
-  --ink-primary: var(--ink);
-  --ink-silver: var(--ink-soft);
-  --ink-secondary: var(--ink-soft);
-  --ink-muted: var(--muted);
-  --mint-dim: rgba(30, 229, 168, 0.12);
-  --mint-line: rgba(30, 229, 168, 0.42);
-  --violet-bright: var(--lilac);
-  --violet-dim: rgba(144, 116, 255, 0.14);
-  --violet-line: rgba(144, 116, 255, 0.44);
-  --vermilion: var(--coral);
-  --vermilion-bright: var(--coral);
-  --vermilion-dim: rgba(255, 138, 117, 0.13);
-  --scrollbar-thumb: var(--line2);
-  --scrollbar-track: var(--ground);
-  --header-height-mobile: var(--header-height);
-  --container-max: var(--page-max);
-  --container-gutter: var(--edge);
-  --radius-slab: var(--radius-box);
-  --radius-pill: var(--radius);
 }

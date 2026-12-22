@@ -1,12 +1,6 @@
 export type DocsLang = 'en' | 'es';
 export type Product = 'compact' | 'coop';
 
-/** The HyperAI installer, which installs either tool or both. */
-export const HYPERAI_INSTALL = {
-  linux: 'curl -fsSL https://helix128.github.io/hyperai/install.sh | sh',
-  windows: 'irm https://helix128.github.io/hyperai/install.ps1 | iex',
-} as const;
-
 /** Soft hyphens for long title words, used only where a narrow column needs them. */
 export const hyphenate = (title: string) =>
   title.replace(/Hypercompact|Documentation|Documentación|Troubleshooting|Architecture/g, (w) =>

@@ -1,7 +1,8 @@
 ---
 import { getCollection } from 'astro:content';
 import Docs from '../../layouts/Docs.astro';
-import { docsStrings, hyphenate, HYPERAI_INSTALL, PRODUCT_NAME, type DocsLang, type Product } from '../../docs-i18n';
+import { docsStrings, hyphenate, PRODUCT_NAME, type DocsLang, type Product } from '../../docs-i18n';
+import { INSTALL } from '../../i18n';
 
 interface Props {
   lang: DocsLang;
@@ -24,9 +25,9 @@ const href = (id: string) => `${root}${id.replace(/^(en|es)\//, '').replace(/\/i
     <h2 id="install">{t.install.title}</h2>
     <p>{t.install.intro}</p>
     <p class="docs-os">{t.install.linux}</p>
-    <pre tabindex="0"><code>{HYPERAI_INSTALL.linux}</code></pre>
+    <pre tabindex="0"><code>{INSTALL.linux}</code></pre>
     <p class="docs-os">{t.install.windows}</p>
-    <pre tabindex="0"><code>{HYPERAI_INSTALL.windows}</code></pre>
+    <pre tabindex="0"><code>{INSTALL.windows}</code></pre>
     <p>{t.install.asks} <code>--dry-run</code> {t.install.dryRun} <code>--yes</code> {t.install.yes}</p>
     <p>{t.install.pass}</p>
     <ul>

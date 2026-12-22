@@ -15,8 +15,6 @@
 }
 .docs-body .lang-switch a[aria-current='page'] { color: var(--accent); }
 .docs-body { container: docs / inline-size; }
-/* Large text on a phone needs the width for words, not for the page edge. */
-:root[data-product] { --edge: clamp(min(1.25rem, 6.25vw), 4.5vw, 4rem); }
 
 .docs-shell {
   display: grid;

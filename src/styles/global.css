@@ -164,8 +164,7 @@ p {
 }
 
 code,
-pre,
-.mono {
+pre {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
