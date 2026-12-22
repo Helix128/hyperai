@@ -22,6 +22,48 @@
   src: url('/hyperai/fonts/spline-sans-mono-var.woff2') format('woff2');
 }
 
+/* Stand-ins until the fonts above arrive: local faces scaled to the same widths and line
+   boxes, so a late font does not move the page. Measured against Arial's metric twins. */
+@font-face {
+  font-family: 'Unbounded Fallback';
+  font-weight: 600 900;
+  src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold');
+  size-adjust: 130.8%;
+  ascent-override: 76.5%;
+  descent-override: 19.2%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Hanken Fallback';
+  font-weight: 100 500;
+  src: local('Arial'), local('ArialMT'), local('Liberation Sans');
+  size-adjust: 100.4%;
+  ascent-override: 99.6%;
+  descent-override: 29.9%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Hanken Fallback';
+  font-weight: 600 900;
+  src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold');
+  size-adjust: 94.5%;
+  ascent-override: 105.8%;
+  descent-override: 31.7%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Spline Fallback';
+  font-weight: 300 700;
+  src: local('Courier New'), local('CourierNewPSMT'), local('Liberation Mono');
+  size-adjust: 100%;
+  ascent-override: 96%;
+  descent-override: 24%;
+  line-gap-override: 0%;
+}
+
 /* Cross-document EN <-> ES View Transitions */
 @media (prefers-reduced-motion: no-preference) {
   @view-transition {
@@ -279,6 +321,11 @@ summary {
   border-bottom: 1px solid var(--line);
 }
 
+/* Set by Header.astro when, stuck, it would cover much of the window. */
+.site-header[data-loose] {
+  position: static;
+}
+
 .header-bar {
   display: flex;
   align-items: center;
@@ -365,7 +412,7 @@ summary {
 /* GitHub repositories popover */
 #repos {
   position: fixed;
-  inset: calc(var(--header-height) + 4px) max(var(--edge), (100% - var(--page-max)) / 2) auto auto;
+  inset: calc(var(--header-box, var(--header-height)) + 4px) max(var(--edge), (100% - var(--page-max)) / 2) auto auto;
   margin: 0;
   padding: var(--space-2);
   min-width: 14rem;
@@ -420,6 +467,7 @@ summary {
 .footer-links a {
   display: inline-flex;
   align-items: center;
+  min-height: 1.5rem;
 }
 
 .footer-links a:hover {

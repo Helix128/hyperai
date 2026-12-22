@@ -21,9 +21,9 @@
   --focus: #ffd66b;
 
   /* Type */
-  --font-display: 'Unbounded', 'Hanken Grotesk', system-ui, sans-serif;
-  --font-sans: 'Hanken Grotesk', system-ui, -apple-system, sans-serif;
-  --font-mono: 'Spline Sans Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  --font-display: 'Unbounded', 'Unbounded Fallback', 'Hanken Grotesk', system-ui, sans-serif;
+  --font-sans: 'Hanken Grotesk', 'Hanken Fallback', system-ui, -apple-system, sans-serif;
+  --font-mono: 'Spline Sans Mono', 'Spline Fallback', ui-monospace, 'SFMono-Regular', Menlo, monospace;
   --size-h1: clamp(2.125rem, 3.9vw, 3.625rem);
   --size-h2: clamp(1.875rem, 3.2vw, 2.75rem);
   --size-h3: 1.1875rem;
