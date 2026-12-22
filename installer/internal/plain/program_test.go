@@ -46,7 +46,7 @@ func newBox(t *testing.T) box {
 			t.Fatal(err)
 		}
 	}
-	for _, name := range []string{"sh", "mkdir", "rmdir", "chmod", "cat", "sleep"} {
+	for _, name := range []string{"sh", "mkdir", "rmdir", "chmod", "cat", "sleep", "rm"} {
 		real, err := exec.LookPath(name)
 		if err != nil {
 			t.Fatal(err)
@@ -116,7 +116,7 @@ func TestHelp(t *testing.T) {
 	if code != 0 {
 		t.Errorf("exit %d", code)
 	}
-	has(t, out, "--tools", "--clients", "--dry-run", "--yes", "--scripts")
+	has(t, out, "--tools", "--clients", "--action", "--dry-run", "--yes", "--scripts")
 }
 
 func TestPlanOnly(t *testing.T) {
@@ -306,6 +306,51 @@ func touch(t *testing.T, b box, names ...string) {
 	for _, n := range names {
 		if err := os.WriteFile(filepath.Join(b.home, n), nil, 0o600); err != nil {
 			t.Fatal(err)
+		}
+	}
+}
+
+func TestActions(t *testing.T) {
+	b := newBox(t)
+	// Nothing is installed, so there is nothing to do.
+	for _, action := range []string{"update", "repair", "uninstall"} {
+		code, out := b.run(t, "--action", action)
+		if code != 0 {
+			t.Errorf("%s: exit %d\n%s", action, code, out)
+		}
+		has(t, out, "Hypercompact: not installed, skipped", "Nothing was changed")
+	}
+	b.untouched(t)
+	if code, out := b.run(t, "--action", "purge"); code != 2 {
+		t.Errorf("exit %d\n%s", code, out)
+	}
+
+	if code, out := b.run(t, "--yes", "--clients", "claude,codex"); code != 0 {
+		t.Fatalf("exit %d\n%s", code, out)
+	}
+	check := func(args string, code int, wants ...string) string {
+		t.Helper()
+		got, out := b.run(t, strings.Fields(args)...)
+		if got != code {
+			t.Fatalf("%s: exit %d, want %d\n%s", args, got, code, out)
+		}
+		has(t, out, wants...)
+		return out
+	}
+	check("--action update --yes", 0, "Hypercompact: updated", "Hypercoop: updated", "Codex CLI: ready")
+	// A client left out of --clients stays.
+	out := check("--action repair --clients claude --yes", 0, "Hypercoop: repaired")
+	if strings.Contains(out, "Remove ") {
+		t.Errorf("a removal is planned:\n%s", out)
+	}
+	check("--action uninstall --dry-run", 0, "Removes: ", "kept")
+	check("--action uninstall", 2, "Removes: ")
+	check("--action uninstall --clients codex --yes", 0, "Codex CLI: removed", "Restart Codex CLI.",
+		"Hypercoop: still installed")
+	out = check("--action uninstall --yes", 0, "Hypercompact: uninstalled", "Hypercoop: uninstalled")
+	for _, not := range []string{"not in PATH", "Restart", "hypercomp update", "hypercoop update"} {
+		if strings.Contains(out, not) {
+			t.Errorf("unexpected %q in:\n%s", not, out)
 		}
 	}
 }
