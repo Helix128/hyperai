@@ -1,0 +1,174 @@
+// Pseudo-terminal runs that manage installed stand-in tools.
+package tui_test
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// startInstalled starts the program where the stand-in install scripts have
+// already run. marks are files in the home directory: what is set up and how the
+// stand-ins behave.
+func startInstalled(t *testing.T, width, height int, marks ...string) *term {
+	t.Helper()
+	scripts, _ := filepath.Abs("../../testdata/scripts")
+	prepare := func(vars []string) {
+		for _, name := range []string{"hypercompact.sh", "hypercoop.sh"} {
+			cmd := exec.Command("/bin/sh", filepath.Join(scripts, name))
+			cmd.Env = vars
+			if out, err := cmd.CombinedOutput(); err != nil {
+				t.Fatalf("%s: %v\n%s", name, err, out)
+			}
+		}
+	}
+	tm := startOn(t, width, height, []string{"HYPERAI_NO_MOTION=1"}, nil, prepare, marks...)
+	tm.wait("[Update]")
+	return tm
+}
+
+const right, enter = "\x1b[C", "\r"
+
+func (tm *term) log(name string) {
+	tm.t.Helper()
+	tm.t.Logf("%s:\n%s", name, strings.TrimRight(screenOf(tm.output()), "\n"))
+}
+
+func (tm *term) calls() string {
+	tm.t.Helper()
+	data, err := os.ReadFile(filepath.Join(tm.home, "calls.log"))
+	if err != nil {
+		tm.t.Fatal(err)
+	}
+	return string(data)
+}
+
+func (tm *term) exists(name string) bool {
+	_, err := os.Stat(filepath.Join(tm.home, name))
+	return err == nil
+}
+
+// finishRun waits for the result, closes it and returns what was left in the terminal.
+func (tm *term) finishRun(title string) string {
+	tm.t.Helper()
+	tm.wait(title)
+	tm.wait("enter close")
+	tm.log("result")
+	tm.send(enter)
+	code, out := tm.exit()
+	if code != 0 {
+		tm.t.Errorf("exit %d:\n%s", code, out)
+	}
+	return out
+}
+
+func eachSize(t *testing.T, run func(t *testing.T, width, height int)) {
+	for _, size := range [][2]int{{60, 18}, {80, 24}, {120, 40}} {
+		t.Run(fmt.Sprintf("%dx%d", size[0], size[1]), func(t *testing.T) { run(t, size[0], size[1]) })
+	}
+}
+
+func TestUpdateInstalled(t *testing.T) {
+	eachSize(t, func(t *testing.T, width, height int) {
+		tm := startInstalled(t, width, height, "compact-claude", "coop-claude")
+		tm.log("tools")
+		tm.send(enter)
+		tm.wait("enter update")
+		tm.send(enter)
+		out := tm.finishRun("✓ Updated")
+		has(t, out, "HyperAI: updated.")
+		has(t, tm.calls(), "hypercomp update", "hypercoop update", "hypercomp install claude")
+		if strings.Contains(tm.calls(), "uninstall") {
+			t.Errorf("an update uninstalled:\n%s", tm.calls())
+		}
+	})
+}
+
+func TestModifyRemovesAClient(t *testing.T) {
+	eachSize(t, func(t *testing.T, width, height int) {
+		tm := startInstalled(t, width, height, "compact-claude", "compact-codex", "coop-claude")
+		tm.send(right) // repair Hypercompact
+		tm.wait("[Repair or modify]")
+		tm.send("jlll") // leave Hypercoop as is
+		tm.wait("[Leave as is]")
+		tm.send(enter)
+		tm.wait("found, set up") // Claude Code
+		tm.send("j ")
+		tm.wait("will be removed")
+		tm.log("clients")
+		tm.send(enter)
+		tm.wait("Remove Hypercompact from Codex CLI?")
+		tm.log("review")
+		tm.send(enter) // does nothing: a removal needs y
+		tm.send("\x1b")
+		tm.wait("will be removed")
+		if strings.Contains(tm.calls(), "uninstall") {
+			t.Fatalf("enter removed something:\n%s", tm.calls())
+		}
+		tm.send(enter)
+		tm.wait("y confirm")
+		tm.send("y")
+		tm.finishRun("✓ Changes made")
+		has(t, tm.calls(), "hypercomp uninstall codex", "hypercomp install claude")
+		if tm.exists("compact-codex") || !tm.exists("compact-claude") || !tm.exists(".local/bin/hypercomp") {
+			t.Errorf("wrong removal:\n%s", tm.calls())
+		}
+		if strings.Contains(tm.calls(), "hypercoop setup") {
+			t.Errorf("a tool left as is was set up:\n%s", tm.calls())
+		}
+	})
+}
+
+// uninstallBoth chooses Uninstall for both tools and opens the review.
+func uninstallBoth(tm *term) {
+	tm.t.Helper()
+	tm.send(right + right)
+	tm.wait("[Uninstall]")
+	tm.send("jll")
+	tm.wait("Removes it.")
+	tm.send(enter)
+	tm.wait("Uninstall Hypercompact and Hypercoop?")
+}
+
+func uninstalled(t *testing.T, tm *term) {
+	t.Helper()
+	tm.send("y")
+	out := tm.finishRun("✓ Uninstalled")
+	has(t, out, "HyperAI: uninstalled.")
+	for _, unwanted := range []string{"Restart", " update", "not in PATH"} {
+		if strings.Contains(out, unwanted) {
+			t.Errorf("unwanted %q in:\n%s", unwanted, out)
+		}
+	}
+	if tm.exists(".local/bin/hypercomp") || tm.exists(".local/bin/hypercoop") {
+		t.Errorf("a program is left:\n%s", tm.calls())
+	}
+}
+
+func TestUninstall(t *testing.T) {
+	eachSize(t, func(t *testing.T, width, height int) {
+		tm := startInstalled(t, width, height, "compact-claude", "coop-claude")
+		uninstallBoth(tm)
+		tm.log("review")
+		uninstalled(t, tm)
+		has(t, tm.calls(), "hypercomp uninstall --yes", "hypercoop uninstall --yes")
+	})
+}
+
+func TestUninstallUpdatesFirst(t *testing.T) {
+	eachSize(t, func(t *testing.T, width, height int) {
+		tm := startInstalled(t, width, height, "compact-claude", "coop-claude", "old-coop")
+		uninstallBoth(tm)
+		tm.wait("Update Hypercoop first")
+		tm.log("review")
+		uninstalled(t, tm)
+		calls := tm.calls()
+		update, remove := strings.Index(calls, "hypercoop update"), strings.Index(calls, "hypercoop uninstall")
+		if update < 0 || remove < update {
+			t.Errorf("not updated first:\n%s", calls)
+		}
+	})
+}

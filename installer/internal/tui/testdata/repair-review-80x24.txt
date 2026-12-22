@@ -18,7 +18,7 @@
      hypercomp remove
      removes ~/.settings
   Stays
-     Hypercompact itself stays installed.
+    ↓ 2 more
 
-  y confirm   esc back   q quit
+  y confirm   ↑↓ scroll   esc back   q quit
 

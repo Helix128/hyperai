@@ -24,7 +24,7 @@
                          removes ~/.settings
                       Stays
                          Hypercompact itself stays installed.
-
+                         Saved data is kept.
 
 
 

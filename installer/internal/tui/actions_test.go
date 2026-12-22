@@ -35,6 +35,9 @@ func fakePlan(s engine.State, c engine.Choice) (steps []engine.Step) {
 	add := func(verb string, t engine.Tool, cl engine.Client, removes ...string) {
 		st := engine.Step{ID: verb + ":" + string(t), Title: verb + " " + t.Name(), Tool: t, Client: cl,
 			Command: t.Command() + " " + verb, Removes: removes}
+		if verb == "uninstall" || verb == "remove" {
+			st.Note = "Saved data is kept."
+		}
 		if cl != "" {
 			st.ID += ":" + string(cl)
 			st.Title += " for " + cl.Name()
@@ -167,8 +170,9 @@ func TestRepairPreselectsAndMarksRemovals(t *testing.T) {
 	}
 	h.press("enter")
 	h.on(reviewScreen)
-	h.has("Install or change", "Remove", "Stays", "Remove Hypercompact from Codex CLI?", "y confirm",
-		"Hypercompact itself stays installed")
+	h.has("Install or change", "Remove", "Stays", "Remove Hypercompact from Codex CLI?", "y confirm")
+	h.press("down", "down", "down")
+	h.has("Hypercompact itself stays installed")
 	h.press("enter")
 	h.on(reviewScreen)
 	if len(h.ran) != 0 {
@@ -182,7 +186,7 @@ func TestRepairPreselectsAndMarksRemovals(t *testing.T) {
 	h.has("Repairing")
 	h.finish()
 	h.on(resultScreen)
-	h.has("Changes made", "removed", "set up again")
+	h.has("Changes made", "removed", "repaired, version")
 }
 
 func TestUninstall(t *testing.T) {
@@ -193,10 +197,10 @@ func TestUninstall(t *testing.T) {
 	h := manage(t, s, 80, 24)
 	h.press("right", "right", "down", "right", "right", "enter")
 	h.on(reviewScreen) // no clients to choose
-	h.has("Uninstall Hypercompact and Hypercoop?", "updated first", "removes ~/.local/bin/hypercomp", "y confirm")
+	h.has("Uninstall Hypercompact and Hypercoop?", "removes ~/.local/bin/hypercomp", "y confirm")
 	h.lacks("enter uninstall")
 	h.press("down", "down", "down", "down", "down", "down")
-	h.has("Saved data, edited files and your projects")
+	h.has("Saved data is kept.")
 	h.press("esc")
 	h.on(toolsScreen)
 	h.press("enter", "enter")
@@ -209,7 +213,7 @@ func TestUninstall(t *testing.T) {
 	h.press("n")
 	h.finish("uninstall:coop")
 	h.on(resultScreen)
-	h.has("Some steps did not finish", "uninstall not finished", "r retry")
+	h.has("Some steps did not finish", "not uninstalled", "r retry")
 	h.press("r")
 	h.on(progressScreen)
 	if len(h.ran[1]) != 1 || h.ran[1][0].ID != "uninstall:coop" {
@@ -217,7 +221,7 @@ func TestUninstall(t *testing.T) {
 	}
 	h.finish()
 	h.on(resultScreen)
-	h.has("Uninstalled", "uninstalled", "are kept")
+	h.has("Uninstalled", "uninstalled", "Saved data is kept.")
 	h.lacks("Restart", "update with", "Update Hyper", "not in PATH")
 }
 
@@ -282,4 +286,46 @@ func TestManageGolden(t *testing.T) {
 		h.finish()
 		golden("uninstall-result")
 	}
+}
+
+// The real plan reads right on the screen: what is removed is under Remove, and
+// an uninstall beside a repair that removes clients is still a full one.
+func TestEnginePlanOnScreen(t *testing.T) {
+	s := installed()
+	ts := s.Tools[engine.Coop]
+	ts.UpdateFirst = true
+	s.Tools[engine.Coop] = ts
+	h := newHarness(t, false, 60, 18)
+	h.send(foundMsg(s))
+	h.press("right", "down", "right", "right", "enter", "down", "space", "enter")
+	h.on(reviewScreen)
+	var change, remove []string
+	for _, st := range h.m.steps {
+		if h.m.takesAway(st) {
+			remove = append(remove, st.ID)
+		} else {
+			change = append(change, st.ID)
+		}
+	}
+	if got := fmt.Sprint(change, remove); got != "[setup:compact:claude verify:compact:claude update:coop] [remove:compact:codex uninstall:coop verify:coop]" {
+		t.Errorf("planned %s", got)
+	}
+	seen := h.text()
+	for range 60 {
+		h.press("down")
+		seen += h.text()
+	}
+	for _, want := range []string{"Update Hypercoop first, as this version cannot", "Stored outputs and statistics", "Files you edited"} {
+		if !strings.Contains(seen, want) {
+			t.Errorf("the review never shows %q", want)
+		}
+	}
+	h.press("y")
+	h.finish()
+	h.on(resultScreen)
+	r := h.m.report()
+	if len(r.Tools) != 2 || !r.Tools[1].Gone || r.Tools[1].State != "uninstalled" {
+		t.Errorf("report %+v", r.Tools)
+	}
+	h.has("removed", "uninstalled", "repaired, version")
 }

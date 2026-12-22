@@ -528,5 +528,11 @@ func (m *Model) report() engine.Report {
 	for id, r := range m.runs {
 		states[id], messages[id] = r.status, r.message
 	}
-	return engine.Summarize(*m.found, m.choice(), m.steps, states, messages)
+	c := m.choice()
+	// Remove would make an uninstall read as one that keeps the program. The
+	// screen only removes clients by repairing, and the steps say which.
+	if m.has(engine.Uninstall) {
+		c.Remove = nil
+	}
+	return engine.Summarize(*m.found, c, m.steps, states, messages)
 }

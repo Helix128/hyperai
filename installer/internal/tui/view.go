@@ -460,11 +460,15 @@ func (m *Model) review(width int) content {
 	}
 
 	var change, remove []engine.Step
+	var keeps []string // what the removing steps say they leave
 	for _, s := range m.steps {
-		if len(s.Removes) > 0 || slices.Contains(m.choice().Remove, s.Client) {
-			remove = append(remove, s)
-		} else {
+		if !m.takesAway(s) {
 			change = append(change, s)
+			continue
+		}
+		remove = append(remove, s)
+		if s.Note != "" && !slices.Contains(keeps, s.Note) {
+			keeps = append(keeps, s.Note)
 		}
 	}
 
@@ -479,25 +483,28 @@ func (m *Model) review(width int) content {
 		switch {
 		case !slices.Contains(chosen, t):
 			stay(t.Name() + " " + strings.TrimPrefix(ts.Version, "unknown") + ", left as it is.")
-		case m.action(t) == engine.Uninstall && ts.UpdateFirst:
-			list = append(list, wrap(t.Name()+" is updated first: this version cannot uninstall itself.", "", width,
-				func(s string) string { return m.theme.fg(amber, s) })...)
 		case m.action(t) == engine.Repair && slices.ContainsFunc(m.choice().Remove, func(c engine.Client) bool { return ts.Clients[c] }):
 			stay(t.Name() + " itself stays installed.")
 		}
 	}
-	if m.has(engine.Uninstall) {
-		stay("Saved data, edited files and your projects.")
+	for _, k := range keeps {
+		stay(k)
 	}
 	number := 0 // steps are numbered as they are shown
 	show := func(steps []engine.Step) {
 		for _, s := range steps {
 			number++
 			p, _ := toolPaint(s.Tool)
-			list = append(list, m.theme.fg(p, fmt.Sprintf("%2d ", number))+m.theme.fg(bright, s.Title))
+			title := wrap(s.Title, "   ", width, func(t string) string { return m.theme.fg(bright, t) })
+			title[0] = m.theme.fg(p, fmt.Sprintf("%2d ", number)) + strings.TrimPrefix(title[0], "   ")
+			list = append(list, title...)
 			list = append(list, wrap(s.Command, "   ", width, m.theme.dim)...)
 			if len(s.Writes) > 0 {
-				list = append(list, wrap("writes "+m.short(strings.Join(s.Writes, ", ")), "   ", width, m.theme.dim)...)
+				verb := "writes "
+				if m.takesAway(s) {
+					verb = "edits "
+				}
+				list = append(list, wrap(verb+m.short(strings.Join(s.Writes, ", ")), "   ", width, m.theme.dim)...)
 			}
 			if len(s.Removes) > 0 {
 				list = append(list, wrap("removes "+m.short(strings.Join(s.Removes, ", ")), "   ", width, m.theme.dim)...)
@@ -516,6 +523,12 @@ func (m *Model) review(width int) content {
 	group("Stays", len(stays) > 0)
 	list = append(list, stays...)
 	return content{head: head, list: list, focus: -1}
+}
+
+// takesAway reports whether a step belongs under Remove in the review.
+func (m *Model) takesAway(s engine.Step) bool {
+	return len(s.Removes) > 0 || strings.HasPrefix(s.ID, "remove:") || strings.HasPrefix(s.ID, "uninstall:") ||
+		strings.HasPrefix(s.ID, "verify:") && m.action(s.Tool) == engine.Uninstall
 }
 
 func clock(d time.Duration) string {
@@ -679,11 +692,7 @@ func (m *Model) outcome(width int) content {
 	var list []string
 	text := func(s string) string { return m.theme.fg(bright, s) }
 	// A missing PATH entry breaks the clients, so it comes first.
-	missing := r.MissingPath
-	if !m.has(engine.Install, engine.Update, engine.Repair) {
-		missing = nil // nothing is left to find in PATH
-	}
-	for _, dir := range missing {
+	for _, dir := range r.MissingPath {
 		warn := wrap(m.short(dir)+" is not in PATH. Add it, then restart your clients.", "  ", width,
 			func(s string) string { return m.theme.fg(amber, s) })
 		warn[0] = m.theme.fg(amber, "! ") + strings.TrimPrefix(warn[0], "  ")
@@ -716,24 +725,25 @@ func (m *Model) outcome(width int) content {
 			b = append(b, m.theme.dim("– ")+name)
 			b = append(b, wrap("unavailable. "+t.Unavailable, "  ", column-1, m.theme.dim)...)
 		default:
-			said, done := m.said(t)
 			mark := m.theme.fg(mint, "✓ ")
-			if !done {
+			unfinished := slices.ContainsFunc(m.steps, func(s engine.Step) bool {
+				return s.Tool == t.Tool && m.runs[s.ID].status != engine.Done
+			})
+			if unfinished {
 				mark = m.theme.fg(coral, "✕ ")
 			}
 			b = append(b, mark+name)
-			b = append(b, wrap(said, "  ", column-1, m.theme.dim)...)
+			b = append(b, wrap(t.State, "  ", column-1, m.theme.dim)...)
 		}
 		for _, c := range t.Clients {
-			gone := m.action(t.Tool) == engine.Uninstall || slices.Contains(m.choice().Remove, c.Client)
 			state, mark := "not set up", m.theme.dim("–")
-			if gone {
+			if c.Removed {
 				state = "not removed"
 			}
 			switch c.Status {
 			case engine.Done:
 				state, mark = "ready", m.theme.fg(mint, "✓")
-				if gone {
+				if c.Removed {
 					state = "removed"
 				}
 			case engine.Failed:
@@ -756,10 +766,6 @@ func (m *Model) outcome(width int) content {
 		}
 		list = append(list, row)
 	}
-	if m.has(engine.Uninstall) {
-		list = append(list, "")
-		list = append(list, wrap("Saved data, edited files and your projects are kept.", "", width, text)...)
-	}
 	if len(r.Notes) > 0 {
 		list = append(list, "", m.theme.strong("Notes"))
 		for _, n := range r.Notes {
@@ -767,11 +773,11 @@ func (m *Model) outcome(width int) content {
 		}
 	}
 	var next []string
-	if restart := restarts(r, m.action); len(restart) > 0 {
-		next = append(next, wrap("Restart "+names(restart)+".", "  ", width, text)...)
+	if len(r.Restart) > 0 {
+		next = append(next, wrap("Restart "+names(r.Restart)+".", "  ", width, text)...)
 	}
 	for _, t := range r.Tools {
-		if t.Unavailable == "" && m.action(t.Tool) != engine.Uninstall {
+		if t.Unavailable == "" && !t.Gone {
 			next = append(next, "  "+m.theme.dim("Update "+t.Tool.Name()+" with ")+m.theme.fg(cyan, t.Tool.Update()))
 		}
 	}
@@ -779,36 +785,4 @@ func (m *Model) outcome(width int) content {
 		list = append(append(list, "", m.theme.strong("Next")), next...)
 	}
 	return content{head: head, list: list, focus: -1}
-}
-
-// said is what happened to a tool, and whether all of it did.
-func (m *Model) said(t engine.ToolReport) (string, bool) {
-	done := true
-	for _, s := range m.steps {
-		if s.Tool == t.Tool && m.runs[s.ID].status != engine.Done {
-			done = false
-		}
-	}
-	a := m.action(t.Tool)
-	switch {
-	case a == engine.Install:
-		unfinished := slices.ContainsFunc(t.Clients, func(c engine.ClientReport) bool { return c.Status != engine.Done })
-		return t.State, t.State != "not installed" && !unfinished
-	case !done:
-		return strings.ToLower(wording[a].step) + " not finished", false
-	case a == engine.Repair && slices.ContainsFunc(m.choice().Remove, func(c engine.Client) bool { return m.found.Tools[t.Tool].Clients[c] }):
-		return "changes made", true
-	}
-	return strings.ToLower(wording[a].done), true
-}
-
-// restarts is the clients to restart, without those that only lost a tool that
-// was uninstalled.
-func restarts(r engine.Report, action func(engine.Tool) engine.Action) []engine.Client {
-	return slices.DeleteFunc(slices.Clone(r.Restart), func(c engine.Client) bool {
-		return !slices.ContainsFunc(r.Tools, func(t engine.ToolReport) bool {
-			return action(t.Tool) != engine.Uninstall &&
-				slices.Contains(t.Clients, engine.ClientReport{Client: c, Status: engine.Done})
-		})
-	})
 }

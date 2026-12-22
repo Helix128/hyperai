@@ -16,7 +16,7 @@
      hypercoop uninstall
      removes ~/.local/bin/hypercoop
   Stays
-     Saved data, edited files and your projects.
+     Saved data is kept.
 
 
 

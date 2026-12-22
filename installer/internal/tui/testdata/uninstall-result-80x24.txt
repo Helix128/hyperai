@@ -9,9 +9,9 @@
   ✓ Hypercompact                        ✓ Hypercoop
     uninstalled                           uninstalled
 
-  Saved data, edited files and your projects are kept.
-
-
+  Notes
+    uninstall Hypercompact: Saved data is kept.
+    uninstall Hypercoop: Saved data is kept.
 
 
 

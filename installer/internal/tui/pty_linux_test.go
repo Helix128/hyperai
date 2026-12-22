@@ -62,6 +62,12 @@ func start(t *testing.T, width, height int, marks ...string) *term {
 // startWith adds env to the program's environment.
 func startWith(t *testing.T, width, height int, env, args []string, marks ...string) *term {
 	t.Helper()
+	return startOn(t, width, height, env, args, nil, marks...)
+}
+
+// startOn can prepare the home directory before the program starts.
+func startOn(t *testing.T, width, height int, env, args []string, prepare func(vars []string), marks ...string) *term {
+	t.Helper()
 	program, err := build()
 	if err != nil {
 		t.Fatal(err)
@@ -73,7 +79,7 @@ func startWith(t *testing.T, width, height int, env, args []string, marks ...str
 			t.Fatal(err)
 		}
 	}
-	for _, name := range []string{"sh", "mkdir", "rmdir", "chmod", "cat", "sleep"} {
+	for _, name := range []string{"sh", "mkdir", "rmdir", "chmod", "cat", "sleep", "rm"} {
 		real, err := exec.LookPath(name)
 		if err != nil {
 			t.Fatal(err)
@@ -107,8 +113,14 @@ func startWith(t *testing.T, width, height int, env, args []string, marks ...str
 	ioctl(t, master, syscall.TIOCSWINSZ, uintptr(unsafe.Pointer(&size)))
 
 	cmd := exec.Command(program, append([]string{"--scripts", scripts}, args...)...)
-	cmd.Env = []string{"HOME=" + home, "PATH=" + bin, "TERM=xterm-256color"}
+	// Every place the tools write to is inside the temporary home.
+	cmd.Env = []string{"HOME=" + home, "USERPROFILE=" + home, "HYPERCOOP_HOME=" + home,
+		"XDG_CONFIG_HOME=" + filepath.Join(home, ".config"), "CLAUDE_CONFIG_DIR=" + filepath.Join(home, ".claude"),
+		"CODEX_HOME=" + filepath.Join(home, ".codex"), "PATH=" + bin, "TERM=xterm-256color"}
 	cmd.Env = append(cmd.Env, env...)
+	if prepare != nil {
+		prepare(cmd.Env)
+	}
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = slave, slave, slave
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Setctty: true}
 	if err := cmd.Start(); err != nil {
@@ -218,6 +230,11 @@ func screenOf(out string) string {
 				row = count - 1
 			case 'X':
 				clear(row, col, col+count)
+			case 'P': // delete characters, moving the rest of the row left
+				if col < 200 {
+					at := copy(grid[row][col:], grid[row][min(col+count, 200):])
+					clear(row, col+at, 200)
+				}
 			case 'b':
 				for range count {
 					put(last)

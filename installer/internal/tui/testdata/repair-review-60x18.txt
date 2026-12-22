@@ -13,6 +13,6 @@
    2 setup Hypercoop for Claude Code
      hypercoop setup
   Remove
-    ↓ 5 more
+    ↓ 6 more
 
   y confirm   ↑↓ scroll   esc back   q quit
