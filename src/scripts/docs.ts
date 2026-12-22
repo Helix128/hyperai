@@ -13,13 +13,14 @@ if (btn && sidebar && label) {
     label.textContent = (open ? body.dataset.labelClose : body.dataset.labelOpen) ?? label.textContent;
   };
   btn.addEventListener('click', () => set(btn.getAttribute('aria-expanded') !== 'true'));
-  // Tabbing out would otherwise put the focus behind the open menu.
-  const leave = (e: FocusEvent) => {
-    const to = e.relatedTarget as Node | null;
-    if (to && to !== btn && !sidebar.contains(to)) set(false);
-  };
-  sidebar.addEventListener('focusout', leave);
-  btn.addEventListener('focusout', leave);
+  // Tabbing into the page would otherwise put the focus behind the open menu. Only for the
+  // keyboard: closing during a mouse press moves the page and loses the click.
+  document.querySelector('.docs-main')?.addEventListener('focusin', (e) => {
+    const to = e.target as Element;
+    if (btn.getAttribute('aria-expanded') !== 'true' || !to.matches(':focus-visible')) return;
+    set(false);
+    to.scrollIntoView({ block: 'nearest' });
+  });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && btn.getAttribute('aria-expanded') === 'true') {
       set(false);

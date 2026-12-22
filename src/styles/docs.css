@@ -126,7 +126,7 @@
    with the content and hide it at either end. */
 .docs-main :is(pre, .flow) {
   --cover: var(--surface);
-  --glow: rgb(163 171 186 / 0.3);
+  --glow: rgb(163 171 186 / 0.25);
   --scroll-cue:
     linear-gradient(to right, var(--cover) 40%, transparent) 0 0 / 3rem 100% no-repeat local,
     linear-gradient(to left, var(--cover) 40%, transparent) 100% 0 / 3rem 100% no-repeat local,
@@ -145,6 +145,17 @@
 .docs-main table:has(th:nth-child(3)) td:not(:first-child) { min-width: 9rem; }
 /* A command or flag in a table stays on one line while it is short. */
 .docs-main td:first-child code { overflow-wrap: normal; }
+
+/* In a narrow column a table of two columns becomes a list of pairs. */
+@container (max-width: 30rem) {
+  .docs-main table:not(:has(th:nth-child(3))) :is(tbody, tr, td) { display: block; width: auto; }
+  .docs-main table:not(:has(th:nth-child(3))) thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .docs-main table:not(:has(th:nth-child(3))) tr { padding-block: var(--space-3); border-bottom: 1px solid var(--line); }
+  .docs-main table:not(:has(th:nth-child(3))) td { padding: 0; border: 0; }
+  .docs-main table:not(:has(th:nth-child(3))) td + td { margin-top: var(--space-1); }
+  .docs-main table:not(:has(th:nth-child(3))) td:last-child { width: auto; }
+  .docs-main table:not(:has(th:nth-child(3))) td code { overflow-wrap: anywhere; }
+}
 
 /* Code blocks. The copy button has its own place beside the code, or under it
    when the column is narrow, so it never covers a line. */
