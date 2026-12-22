@@ -171,6 +171,9 @@
 
 /* Docs home */
 .docs-main .docs-lead { margin-bottom: var(--space-8); font-size: min(1.1875rem, max(1rem, 14cqi)); line-height: 1.55; }
+.docs-main .docs-os { margin: 0 0 var(--space-2); font-size: var(--size-small); font-weight: 650; color: var(--ink); }
+.docs-home pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.docs-home .code-block pre { flex-basis: 24rem; }
 .docs-products { margin-top: var(--space-12); border-bottom: 1px solid var(--line); }
 .docs-product { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: var(--space-2) var(--space-8); padding-block: var(--space-8); border-top: 1px solid var(--line); }
 .docs-main .docs-product h2 { margin: 0; font-size: 1.1875rem; }

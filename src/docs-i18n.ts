@@ -1,6 +1,12 @@
 export type DocsLang = 'en' | 'es';
 export type Product = 'compact' | 'coop';
 
+/** The HyperAI installer, which installs either tool or both. */
+export const HYPERAI_INSTALL = {
+  linux: 'curl -fsSL https://helix128.github.io/hyperai/install.sh | sh',
+  windows: 'irm https://helix128.github.io/hyperai/install.ps1 | iex',
+} as const;
+
 export const PRODUCT_NAME: Record<Product, string> = {
   compact: 'Hypercompact',
   coop: 'Hypercoop',
@@ -25,6 +31,16 @@ const en = {
     description:
       'How to install and use Hypercompact and Hypercoop with Claude Code, Codex CLI, OpenCode and Antigravity.',
     lead: 'Install Hypercompact or Hypercoop, set up your client and look up any command. Each tool works on its own, and both have the same sections: Start, Guides, Reference, Background and Help.',
+    install: {
+      title: 'Install with one command',
+      intro: 'The HyperAI installer installs Hypercompact, Hypercoop or both, and sets them up for your clients. It runs on Linux and Windows. macOS is not supported.',
+      linux: 'Linux',
+      windows: 'Windows (PowerShell)',
+      asks: 'In a terminal it asks what to install before it writes anything.',
+      dryRun: 'prints the plan and changes nothing.',
+      yes: 'installs without asking.',
+      pass: 'To pass a flag, end the command like this:',
+    },
     cards: {
       compact: {
         role: 'Shorter tool output, with the original saved',
@@ -57,6 +73,16 @@ const es: typeof en = {
     description:
       'Cómo instalar y usar Hypercompact y Hypercoop con Claude Code, Codex CLI, OpenCode y Antigravity.',
     lead: 'Instala Hypercompact o Hypercoop, configura tu cliente y consulta cualquier comando. Cada herramienta funciona por sí sola y las dos tienen las mismas secciones: Inicio, Guías, Referencia, A fondo y Ayuda.',
+    install: {
+      title: 'Instala con un comando',
+      intro: 'El instalador de HyperAI instala Hypercompact, Hypercoop o ambos, y los configura para tus clientes. Funciona en Linux y Windows. No es compatible con macOS.',
+      linux: 'Linux',
+      windows: 'Windows (PowerShell)',
+      asks: 'En una terminal pregunta qué instalar antes de escribir nada.',
+      dryRun: 'muestra el plan y no cambia nada.',
+      yes: 'instala sin preguntar.',
+      pass: 'Para pasar una opción, termina el comando así:',
+    },
     cards: {
       compact: {
         role: 'Salida de herramientas más corta, con el original guardado',
