@@ -345,7 +345,7 @@ func (m *Model) clientList() content {
 // wrap breaks s into indented rows of at most width columns.
 func wrap(s, indent string, width int, style func(string) string) []string {
 	var out []string
-	for _, line := range strings.Split(lipgloss.Wrap(s, width-lipgloss.Width(indent), " /"), "\n") {
+	for _, line := range strings.Split(lipgloss.Wrap(s, width-lipgloss.Width(indent), ` /\`), "\n") {
 		out = append(out, indent+style(line))
 	}
 	return out
