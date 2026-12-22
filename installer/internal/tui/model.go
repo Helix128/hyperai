@@ -5,6 +5,7 @@ package tui
 import (
 	"context"
 	"slices"
+	"strings"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -40,6 +41,7 @@ type Config struct {
 	Detect func() engine.State
 	// Run runs steps and closes the channel when they are over.
 	Run     func(context.Context, []engine.Step) <-chan engine.Event
+	Plan    func(engine.State, engine.Choice) []engine.Step // nil is engine.Plan
 	Now     func() time.Time
 	Motion  bool
 	Tools   []engine.Tool   // chosen with --tools; nil is both
@@ -64,10 +66,11 @@ type Model struct {
 	cursor  int
 	from    int // row the cursor glides from
 	scroll  int
-	follow  bool // the progress list follows the running step
-	tools   map[engine.Tool]bool
+	follow  bool                 // the progress list follows the running step
+	tools   map[engine.Tool]bool // whether to install a missing tool
+	pick    map[engine.Tool]int  // the entry of offers for an installed tool
 	clients map[engine.Client]bool
-	// touched clients keep their value when detection arrives.
+	// touched clients keep their value when the clients screen opens again.
 	touched map[engine.Client]bool
 	found   *engine.State // nil until detection ends
 	notice  string
@@ -81,6 +84,7 @@ type Model struct {
 	leaving bool // stopping, and quitting when the steps are over
 	ran     bool
 
+	reviewed                                time.Time // when the review opened
 	now                                     time.Time
 	intro, slide, glide, began, ended, seen time.Time
 	direction                               int
@@ -102,8 +106,12 @@ func New(cfg Config) *Model {
 	if cfg.Now == nil {
 		cfg.Now = time.Now
 	}
+	if cfg.Plan == nil {
+		cfg.Plan = engine.Plan
+	}
 	m := &Model{
-		cfg: cfg, theme: theme{depth: trueColor, dark: true},
+		pick: map[engine.Tool]int{},
+		cfg:  cfg, theme: theme{depth: trueColor, dark: true},
 		tools: map[engine.Tool]bool{}, clients: map[engine.Client]bool{}, touched: map[engine.Client]bool{},
 	}
 	for _, t := range engine.Tools {
@@ -189,19 +197,13 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m *Model) detected(s engine.State) {
-	m.found = &s
-	for _, c := range engine.Clients {
-		if m.cfg.Clients == nil && !m.touched[c] {
-			m.clients[c] = s.Clients[c]
-		}
-	}
+	m.found, m.notice = &s, ""
 	for _, t := range engine.Tools {
-		if s.Tools[t].Unavailable != "" {
-			m.tools[t] = false
+		// A tool that was not chosen, by --tools or by space, is left as is.
+		if s.Tools[t].Installed && !m.tools[t] {
+			m.pick[t] = len(offers) - 1
 		}
-	}
-	if m.screen == reviewScreen {
-		m.plan()
+		m.tools[t] = s.Tools[t].Unavailable == "" && (m.tools[t] || s.Tools[t].Installed)
 	}
 }
 
@@ -213,25 +215,34 @@ func (m *Model) unavailable(t engine.Tool) string {
 }
 
 func (m *Model) choice() engine.Choice {
-	var c engine.Choice
+	c := engine.Choice{Actions: map[engine.Tool]engine.Action{}}
+	clients := false
 	for _, t := range engine.Tools {
-		if m.tools[t] {
-			c.Tools = append(c.Tools, t)
+		if !m.tools[t] || m.installed(t) && m.action(t) == leave {
+			continue
 		}
+		c.Tools = append(c.Tools, t)
+		if m.installed(t) {
+			c.Actions[t] = m.action(t)
+		}
+		clients = clients || m.action(t) == engine.Install || m.action(t) == engine.Repair
+	}
+	if !clients {
+		return c
+	}
+	var setUp map[engine.Client]bool
+	if m.found != nil {
+		setUp = m.setUp()
 	}
 	for _, cl := range engine.Clients {
-		if m.clients[cl] {
+		switch {
+		case m.clients[cl]:
 			c.Clients = append(c.Clients, cl)
+		case setUp[cl]:
+			c.Remove = append(c.Remove, cl)
 		}
 	}
 	return c
-}
-
-func (m *Model) plan() {
-	m.steps = nil
-	if m.found != nil {
-		m.steps = engine.Plan(*m.found, m.choice())
-	}
 }
 
 func (m *Model) rows() int {
@@ -294,13 +305,26 @@ func (m *Model) key(k string) tea.Cmd {
 		m.move(-1)
 	case "down", "j":
 		m.move(1)
+	case "left", "h":
+		m.change(-1)
+	case "right", "l":
+		m.change(1)
 	case "space":
 		m.toggle()
+	case "y":
+		// Keys that arrive in one burst must not confirm a review that was
+		// not drawn yet.
+		if m.screen == reviewScreen && m.removes() && !m.since(m.reviewed, slideFor+frame) {
+			return m.run()
+		}
 	case "enter":
 		return m.enter()
 	case "esc":
-		if m.screen == clientsScreen || m.screen == reviewScreen {
-			m.go_(m.screen-1, -1)
+		switch {
+		case m.screen == reviewScreen && m.needsClients():
+			m.go_(clientsScreen, -1)
+		case m.screen == reviewScreen || m.screen == clientsScreen:
+			m.go_(toolsScreen, -1)
 		}
 	case "r":
 		if m.screen == resultScreen {
@@ -328,7 +352,10 @@ func (m *Model) toggle() {
 	m.notice = ""
 	switch m.screen {
 	case toolsScreen:
-		if t := engine.Tools[m.cursor]; m.unavailable(t) == "" {
+		switch t := engine.Tools[m.cursor]; {
+		case m.installed(t):
+			m.pick[t] = (m.pick[t] + 1) % len(offers)
+		case m.unavailable(t) == "":
 			m.tools[t] = !m.tools[t]
 		}
 	case clientsScreen:
@@ -337,28 +364,54 @@ func (m *Model) toggle() {
 	}
 }
 
+// change moves to the action before or after, on an installed tool.
+func (m *Model) change(d int) {
+	if m.screen != toolsScreen || !m.installed(engine.Tools[m.cursor]) {
+		return
+	}
+	t := engine.Tools[m.cursor]
+	m.pick[t], m.notice = max(min(m.pick[t]+d, len(offers)-1), 0), ""
+}
+
 func (m *Model) enter() tea.Cmd {
 	switch m.screen {
 	case toolsScreen:
-		if len(m.choice().Tools) == 0 {
+		switch {
+		case m.found == nil:
+			m.notice = "Still looking for installed tools. One moment."
+		case len(m.choice().Tools) > 0 && m.needsClients():
+			m.preselect()
+			m.go_(clientsScreen, 1)
+		case len(m.choice().Tools) > 0:
+			m.review_()
+		case slices.ContainsFunc(engine.Tools, m.installed):
+			m.notice = "Nothing to do. Change an action to continue."
+		default:
 			m.notice = "Choose at least one tool with space."
-			return nil
 		}
-		m.go_(clientsScreen, 1)
 	case clientsScreen:
-		m.go_(reviewScreen, 1)
-		m.plan()
+		m.review_()
 	case reviewScreen:
-		if len(m.steps) == 0 {
-			return nil // still looking
+		if len(m.steps) == 0 || m.removes() {
+			return nil // a removal needs y
 		}
-		m.runs = map[string]*stepRun{}
-		m.go_(progressScreen, 1)
-		return m.start(m.steps)
+		return m.run()
 	case resultScreen:
 		return m.quit()
 	}
 	return nil
+}
+
+func (m *Model) review_() {
+	m.go_(reviewScreen, 1)
+	m.steps, m.reviewed = m.planSteps(), m.now
+}
+
+// run starts the accepted plan.
+func (m *Model) run() tea.Cmd {
+	m.runs = map[string]*stepRun{}
+	m.go_(progressScreen, 1)
+	return m.start(m.steps)
 }
 
 func (m *Model) start(steps []engine.Step) tea.Cmd {
@@ -479,5 +532,24 @@ func (m *Model) report() engine.Report {
 	for id, r := range m.runs {
 		states[id], messages[id] = r.status, r.message
 	}
-	return engine.Summarize(*m.found, m.choice(), m.steps, states, messages)
+	c := m.choice()
+	// Remove would make an uninstall read as one that keeps the program. The
+	// screen only removes clients by repairing, and the steps say which.
+	if m.has(engine.Uninstall) {
+		c.Remove = nil
+	}
+	r := engine.Summarize(*m.found, c, m.steps, states, messages)
+	// A repair that took the tool from a client that had it is not only a repair.
+	for i, t := range r.Tools {
+		var from []engine.Client
+		for _, c := range t.Clients {
+			if c.Removed && c.Status == engine.Done && c.Before {
+				from = append(from, c.Client)
+			}
+		}
+		if len(from) > 0 && strings.HasPrefix(t.State, "repaired") {
+			r.Tools[i].State = "removed from " + names(from)
+		}
+	}
+	return r
 }

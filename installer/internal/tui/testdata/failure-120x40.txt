@@ -17,7 +17,7 @@
                       ✕ Install Hypercoop
                         │ Downloading hypercoop
                         │ Checksum mismatch
-                        exit status 1
+                        Install Hypercoop did not work. Press r to try again.
                         Run it by hand:
                         curl -fsSL https://raw.githubusercontent.com/Helix128/hypercoop/main/
                         scripts/install.sh | HYPERCOOP_SKIP_SETUP=1 sh

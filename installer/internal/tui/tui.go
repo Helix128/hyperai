@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -98,7 +99,7 @@ func (m *Model) summary(out io.Writer) {
 	case m.interrupted:
 		fmt.Fprintln(out, "HyperAI: stopped. Finished steps stay. Run hyperai again to do the rest.")
 	case m.report().OK:
-		fmt.Fprintln(out, "HyperAI: everything is ready.")
+		fmt.Fprintln(out, "HyperAI: "+strings.ToLower(m.words().done)+".")
 	default:
 		fmt.Fprintln(out, "HyperAI: some steps did not finish.")
 	}

@@ -1,0 +1,24 @@
+
+    ▄██▀ ▄██▀
+   ▄███▄▄██▀   HyperAI
+   ███▀▀▀██    Tools › Clients › Review › Uninstall › Result
+  ███  ███
+
+  ✓ Uninstalled
+
+  ✓ Hypercompact                        ✓ Hypercoop
+    uninstalled                           uninstalled
+
+  Notes
+    uninstall Hypercompact: Saved data is kept.
+    uninstall Hypercoop: Saved data is kept.
+
+
+
+
+
+
+
+
+  enter close
+

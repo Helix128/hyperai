@@ -1,0 +1,24 @@
+
+    ▄██▀ ▄██▀
+   ▄███▄▄██▀   HyperAI
+   ███▀▀▀██    Tools › Clients › Review › Repair › Result
+  ███  ███
+
+  Review
+  Remove Hypercompact and Hypercoop from Codex CLI? Other changes are listed
+  below.
+  Saved data and your projects stay. Details below.
+  Press y to go ahead. Nothing changes before that.
+
+  Install or change
+   • setup Hypercompact for Claude Code
+     hypercomp setup
+   • setup Hypercoop for Claude Code
+     hypercoop setup
+  Remove
+   • remove Hypercompact for Codex CLI
+     hypercomp remove
+    ↓ 8 more
+
+  y confirm   ↑↓ scroll   esc back   q quit
+
