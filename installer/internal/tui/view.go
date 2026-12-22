@@ -782,20 +782,14 @@ func (m *Model) outcome(width int) content {
 			b = append(b, wrap(t.State, "  ", column-1, m.theme.dim)...)
 		}
 		for _, c := range t.Clients {
-			state, mark := "not set up", m.theme.dim("–")
-			if c.Removed {
-				state = "not removed"
-			}
+			mark := m.theme.dim("–")
 			switch c.Status {
 			case engine.Done:
-				state, mark = "ready", m.theme.fg(mint, "✓")
-				if c.Removed {
-					state = "removed"
-				}
+				mark = m.theme.fg(mint, "✓")
 			case engine.Failed:
-				state, mark = "failed", m.theme.fg(coral, "✕")
+				mark = m.theme.fg(coral, "✕")
 			}
-			b = append(b, "  "+mark+" "+pad(c.Client.Name(), 13)+m.theme.dim(state))
+			b = append(b, "  "+mark+" "+pad(c.Client.Name(), 13)+m.theme.dim(c.State()))
 		}
 		blocks = append(blocks, b)
 	}

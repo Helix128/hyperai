@@ -221,3 +221,32 @@ func TestUnknownClients(t *testing.T) {
 		has(t, out, "Could not check which clients use Hypercompact")
 	})
 }
+
+// A client whose steps did not run after a failed update is still set up.
+func TestFailedUpdateLeavesClients(t *testing.T) {
+	eachSize(t, func(t *testing.T, width, height int) {
+		tm := startInstalled(t, width, height, "compact-claude", "coop-claude", "fail-update-coop")
+		tm.send(enter)
+		tm.wait("enter update")
+		tm.send(enter)
+		tm.wait("Some steps did not finish")
+		tm.wait("r retry")
+		var seen string
+		for range 40 {
+			tm.send("j")
+			time.Sleep(10 * time.Millisecond)
+			seen += screenOf(tm.output())
+		}
+		tm.log("result")
+		tm.send("q")
+		code, out := tm.exit()
+		if code != 1 {
+			t.Errorf("exit %d", code)
+		}
+		has(t, seen, "– Claude Code  not changed")
+		has(t, out, "Claude Code: not changed")
+		if strings.Contains(seen+out, "not set up") {
+			t.Errorf("a client that is set up reads as not:\n%s\n%s", screenOf(tm.output()), out)
+		}
+	})
+}
