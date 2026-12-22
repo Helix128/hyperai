@@ -64,6 +64,30 @@ export function emDashes(html) {
   return text.includes('\u2014') ? ['visible text contains an em dash (U+2014)'] : [];
 }
 
+// AC-007: built scripts fetch and import nothing from another origin.
+const SCRIPT_BODY = /<script\b[^>]*>([\s\S]*?)<\/script>/gi;
+const inlineScripts = (html) => [...html.matchAll(SCRIPT_BODY)].map((m) => m[1]).join('\n');
+export function remoteCalls(js) {
+  return [...js.matchAll(/\b(?:fetch\s*\(|import\s*\(?|from)\s*(["'`])((?:https?:)?\/\/[^"'`]*)\1/g)]
+    .filter((m) => !isOwnSite(m[2]))
+    .map((m) => `third-party request in script: ${m[2]}`);
+}
+
+// A custom property read without a fallback must be defined somewhere, or its declaration is silently dropped.
+// `css` is built CSS plus inline styles; `js` is built plus inline scripts.
+const styleText = (html) =>
+  [...html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].map((m) => m[1])
+    .concat([...html.matchAll(attr('style'))].map((m) => `{${value(m)}}`))
+    .join('\n');
+export function undefinedVars(css, js) {
+  const defined = new Set([
+    ...[...css.matchAll(/(?:^|[{;])\s*(--[\w-]+)\s*:/g), ...css.matchAll(/@property\s+(--[\w-]+)/g)].map((m) => m[1]),
+    ...[...js.matchAll(/setProperty\(\s*["'`](--[\w-]+)/g)].map((m) => m[1]),
+  ]);
+  const read = new Set([...css.matchAll(/var\(\s*(--[\w-]+)\s*\)/g)].map((m) => m[1]));
+  return [...read].filter((name) => !defined.has(name)).map((name) => `var(${name}) is read but never defined`);
+}
+
 // AC-014: the detector must still catch what it exists to catch.
 function selfTest() {
   const bad = [
@@ -89,6 +113,17 @@ function selfTest() {
     `@font-face{src:url(/hyperai/fonts/unbounded-var.woff2)}`,
   ];
   for (const sample of good) assert.deepEqual(scan(sample), [], `self-test: false alarm on ${sample}`);
+  for (const sample of ['fetch("https://evil.example/a")', "import('//cdn.example/x.mjs')", 'await import(`https://cdn.example/x.js`)', 'import{a}from"https://cdn.example/x.js"'])
+    assert.ok(remoteCalls(sample).length === 1, `self-test: missed remote call ${sample}`);
+  for (const sample of ['fetch("/hyperai/a.json")', 'import("./b.js")', 'fetch("https://helix128.github.io/hyperai/a")', 'const repo="https://github.com/x"'])
+    assert.deepEqual(remoteCalls(sample), [], `self-test: remote call false alarm on ${sample}`);
+  assert.equal(undefinedVars('a{width:var(--gone)}.b--gone:hover{}', '').length, 1, 'self-test: missed undefined custom property');
+  assert.equal(undefinedVars(styleText('<p style="color:var(--gone)">x</p>'), '').length, 1, 'self-test: missed undefined property in a style attribute');
+  assert.deepEqual(
+    undefinedVars(`:root{--a:1;--b:2}@property --c{syntax:"*"}p{x:var(--a) var( --b ) var(--c) var(--d) var(--e,0)}${styleText('<p style="--a:1">var(--text)</p>')}`, 'e.style.setProperty("--d","1")'),
+    [],
+    'self-test: custom property false alarm',
+  );
   for (const sample of [`<p>one \u2014 two</p>`, `<li><a href="/hyperai/">go \u2014 now</a></li>`]) assert.ok(emDashes(sample).length > 0, `self-test: missed em dash in ${sample}`);
   for (const sample of [`<pre>a \u2014 b</pre>`, `<p>use <code>a \u2014 b</code></p>`, `<meta content="a \u2014 b">`, `<p>a \u2013 b</p>`]) assert.deepEqual(emDashes(sample), [], `self-test: em dash false alarm on ${sample}`);
 }
@@ -318,22 +353,25 @@ export const BUDGET = { homeTextGzip: 48_000, fontsTotal: 135_000, docsPageTextG
 
 // Every built script and stylesheet a page loads, following static and dynamic imports.
 // `read(rel)` returns the file's text, or undefined when there is no such file.
-export function pageAssets(html, read) {
-  const found = new Set([...html.matchAll(/\/hyperai\/(_astro\/[^"'`\s)<>?#]+\.(?:js|css))/g)].map((m) => m[1]));
+export function pageAssets(html, read, page = 'index.html') {
+  // Where `url`, written in the file `from`, lands under dist. Vite's preload lists are relative to the base.
+  const resolve = (url, from) => new URL(url, `${SITE}${url.startsWith('_astro/') ? '' : from}`).pathname.slice(BASE.length);
+  const refs = (js, from) =>
+    [...js.matchAll(/(["'`])((?:\.\.?\/|\/hyperai\/|_astro\/)[^"'`\s]+?\.(?:m?js|css))\1/g)]
+      .map((m) => resolve(m[2], from))
+      .filter((rel) => read(rel) !== undefined);
+  const found = new Set([
+    ...[...html.matchAll(/\/hyperai\/(_astro\/[^"'`\s)<>?#]+\.(?:m?js|css))/g)].map((m) => m[1]),
+    ...refs(inlineScripts(html), page),
+  ]);
   // A Set grows while it is iterated, so chunks of chunks are followed too.
-  for (const rel of found) {
-    if (!rel.endsWith('.js')) continue;
-    for (const [, , url] of (read(rel) ?? '').matchAll(/(["'`])((?:\.\.?\/|\/hyperai\/|_astro\/)[^"'`\s]+?\.(?:js|css))\1/g)) {
-      const next = url.startsWith(BASE) ? url.slice(BASE.length) : url.startsWith('.') ? posix.join(posix.dirname(rel), url) : url;
-      if (read(next) !== undefined) found.add(next);
-    }
-  }
+  for (const rel of found) if (/\.m?js$/.test(rel)) for (const next of refs(read(rel) ?? '', rel)) found.add(next);
   return [...found];
 }
 
-export function checkBudget(html, read, limit) {
+export function checkBudget(html, read, limit, page) {
   const size = (body) => gzipSync(body, { level: 9 }).length;
-  const assets = pageAssets(html, read);
+  const assets = pageAssets(html, read, page);
   const missing = assets.filter((r) => read(r) === undefined).map((r) => `missing asset ${r}`);
   const gz = assets.reduce((n, r) => n + size(read(r) ?? ''), size(html));
   return gz <= limit ? missing : [...missing, `HTML+CSS+JS gzip ${gz} > ${limit} bytes`];
@@ -367,6 +405,9 @@ function assetsSelfTest() {
   }
   const inline = '<script type="module">import("/hyperai/_astro/c.js")</script>';
   assert.ok(checkBudget(inline, read({ '_astro/c.js': heavy }), BUDGET.docsPageTextGzip).length > 0, 'self-test: inline import not counted');
+  const relative = '<script type="module">import("../../_astro/c.js")</script>';
+  assert.deepEqual(pageAssets(relative, read({ '_astro/c.js': heavy }), 'docs/a/index.html'), ['_astro/c.js'], 'self-test: relative inline import not counted');
+  assert.deepEqual(pageAssets(html, read({ '_astro/a.js': 'import"./b.mjs"', '_astro/b.mjs': 'import("./c.js")', '_astro/c.js': '' })), ['_astro/a.js', '_astro/b.mjs', '_astro/c.js'], 'self-test: .mjs chunk not followed');
   assert.deepEqual(checkBudget(html, read({ '_astro/a.js': 'const s="./none.js"' }), BUDGET.docsPageTextGzip), [], 'self-test: budget false alarm');
 }
 
@@ -385,7 +426,7 @@ const SOURCES = new URL('../src/content/docs/', import.meta.url).pathname;
 const sourceErrors = checkSources(Object.fromEntries(files(SOURCES).map((f) => [f.slice(SOURCES.length), readFileSync(f, 'utf8')])));
 assert.deepEqual(sourceErrors, [], `docs sources:\n  ${sourceErrors.join('\n  ')}`);
 const all = files(DIST);
-const text = all.filter((f) => /\.(html|css|js|svg|xml|txt)$/.test(f));
+const text = all.filter((f) => /\.(html|css|m?js|svg|xml|txt)$/.test(f));
 
 // AC-001: both languages with reciprocal alternates.
 const pages = { en: 'index.html', es: 'es/index.html' };
@@ -431,6 +472,12 @@ for (const f of text.filter((f) => !isLicense(f.slice(DIST.length)))) {
   assert.deepEqual(errors, [], `${f}:\n  ${errors.join('\n  ')}`);
 }
 
+const bodies = text.map((f) => [f, readFileSync(f, 'utf8')]);
+const scripts = bodies.map(([f, body]) => (/\.m?js$/.test(f) ? body : f.endsWith('.html') ? inlineScripts(body) : '')).join('\n');
+assert.deepEqual(remoteCalls(scripts), [], `scripts:\n  ${remoteCalls(scripts).join('\n  ')}`);
+const css = bodies.map(([f, body]) => (f.endsWith('.css') ? body : f.endsWith('.html') ? styleText(body) : '')).join('\n');
+assert.deepEqual(undefinedVars(css, scripts), [], `styles:\n  ${undefinedVars(css, scripts).join('\n  ')}`);
+
 const styles = all.filter((f) => /\.(html|css)$/.test(f)).map((f) => readFileSync(f, 'utf8')).join('\n');
 assert.deepEqual(checkFonts(rels, styles), [], `fonts:\n  ${checkFonts(rels, styles).join('\n  ')}`);
 const fontBytes = rels.filter((r) => r.endsWith('.woff2')).reduce((n, r) => n + statSync(join(DIST, r)).size, 0);
@@ -444,7 +491,7 @@ for (const rel of ['index.html', 'es/index.html']) {
 const readAsset = (rel) => (rels.includes(rel) ? readFileSync(join(DIST, rel), 'utf8') : undefined);
 for (const rel of ['index.html', 'es/index.html', ...docsKeys]) {
   const limit = docsKeys.includes(rel) ? BUDGET.docsPageTextGzip : BUDGET.homeTextGzip;
-  assert.deepEqual(checkBudget(htmlPages[rel], readAsset, limit), [], `${rel}: ${checkBudget(htmlPages[rel], readAsset, limit).join(', ')}`);
+  assert.deepEqual(checkBudget(htmlPages[rel], readAsset, limit, rel), [], `${rel}: ${checkBudget(htmlPages[rel], readAsset, limit, rel).join(', ')}`);
 }
 
 console.log(`check: ok (self-test passed, ${text.length} text files, ${docsKeys.length} docs pages)`);
