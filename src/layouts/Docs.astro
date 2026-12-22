@@ -1,10 +1,9 @@
 ---
 import { getCollection } from 'astro:content';
-import '../styles/tokens.css';
-import '../styles/global.css';
-import '../styles/motion.css';
+import Base from './Base.astro';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
 import '../styles/docs.css';
-import Mark from '../components/Mark.astro';
 import { docsStrings, PRODUCT_NAME, type DocsLang, type Product } from '../docs-i18n';
 
 interface Props {
@@ -60,63 +59,35 @@ const next = current && idx >= 0 ? current.flat[idx + 1] ?? null : null;
 const outline = headings.filter((h) => h.depth === 2 || h.depth === 3);
 const pageTitle = t.htmlTitle(title);
 ---
-<!doctype html>
-<html lang={lang} data-product={product ?? 'none'}>
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{pageTitle}</title>
-    <meta name="description" content={description} />
-    <meta name="color-scheme" content="dark" />
-    <meta name="theme-color" content="#050608" />
-    <link rel="canonical" href={selfUrl} />
-    {hreflangPair && (
-      <>
-        <link rel="alternate" hreflang="en" href={hreflangPair.en} />
-        <link rel="alternate" hreflang="es" href={hreflangPair.es} />
-        <link rel="alternate" hreflang="x-default" href={hreflangPair.en} />
-      </>
-    )}
-    <link rel="icon" href={`${base}favicon.svg`} type="image/svg+xml" />
-    <link rel="preload" as="font" type="font/woff2" href={`${base}fonts/Bricolage_Grotesque_Bold.woff2`} crossorigin />
-    <link rel="preload" as="font" type="font/woff2" href={`${base}fonts/Figtree-Regular.woff2`} crossorigin />
-    <meta property="og:title" content={pageTitle} />
-    <meta property="og:description" content={description} />
-    <meta property="og:type" content="website" />
-  </head>
-  <body class="docs-body" data-label-open={t.nav.menu} data-label-close={t.nav.menuClose} data-copy={t.copy.label} data-copied={t.copy.done} data-copy-failed={t.copy.failed}>
-    <a class="skip-link" href="#main">{t.skip}</a>
+<Base
+  lang={lang}
+  title={pageTitle}
+  description={description}
+  canonical={selfUrl}
+  alternates={hreflangPair}
+  skip={t.skip}
+  htmlAttrs={{ 'data-product': product ?? 'none' }}
+  bodyAttrs={{
+    class: 'docs-body',
+    'data-label-open': t.nav.menu,
+    'data-label-close': t.nav.menuClose,
+    'data-copy': t.copy.label,
+    'data-copied': t.copy.done,
+    'data-copy-failed': t.copy.failed,
+  }}
+>
     <output id="live-status" class="sr-only" aria-live="polite"></output>
 
-    <header class="site-header">
-      <div class="wrap header-bar">
-        <a class="brand" href={lang === 'es' ? `${base}es/` : base}>
-          <Mark />
-          <span class="brand-name" translate="no">HyperAI</span>
-        </a>
-
-        <nav class="site-nav" aria-label={t.nav.label}>
-          <a href={lang === 'es' ? `${base}es/` : base}>{t.nav.home}</a>
-          <a href={urlFor(lang, '')} aria-current={path === '' ? 'page' : undefined}>{t.nav.docs}</a>
-          {products.map((p) => (
-            <a href={urlFor(lang, p.prod)} translate="no" aria-current={product === p.prod ? 'true' : undefined}>{PRODUCT_NAME[p.prod]}</a>
-          ))}
-        </nav>
-
-        <div class="header-controls">
-          <div class="lang-switch" aria-label={t.nav.lang} role="group">
-            {(['en', 'es'] as const).map((l) => (
-              <a lang={l} hreflang={l} aria-current={lang === l ? 'page' : undefined} href={urlFor(l, l === lang ? path : hasOther ? path : '')}>
-                {l.toUpperCase()}
-              </a>
-            ))}
-          </div>
-          <button type="button" class="header-btn docs-menu-btn" id="docs-menu-btn" aria-expanded="false" aria-controls="docs-sidebar" hidden>
-            <span id="docs-menu-label">{t.nav.menu}</span>
-          </button>
-        </div>
-      </div>
-    </header>
+    <Header
+      lang={lang}
+      urls={{ en: urlFor('en', lang === 'en' || hasOther ? path : ''), es: urlFor('es', lang === 'es' || hasOther ? path : '') }}
+      current={path === '' ? 'docs' : product ?? undefined}
+      labels={t.nav}
+    >
+      <button slot="controls" type="button" class="header-btn docs-menu-btn" id="docs-menu-btn" aria-expanded="false" aria-controls="docs-sidebar" hidden>
+        <span id="docs-menu-label">{t.nav.menu}</span>
+      </button>
+    </Header>
 
     <div class="wrap docs-shell" data-accent={product ?? 'none'}>
       <aside class="docs-sidebar" id="docs-sidebar" aria-label={t.sidebar}>
@@ -181,6 +152,8 @@ const pageTitle = t.htmlTitle(title);
       )}
     </div>
 
+    <Footer lang={lang} />
+
     <script>
       import '../scripts/docs.ts';
       // Scrollable flowchart figures need an accessible name; reuse the SVG's own label.
@@ -192,5 +165,4 @@ const pageTitle = t.htmlTitle(title);
         }
       });
     </script>
-  </body>
-</html>
+</Base>

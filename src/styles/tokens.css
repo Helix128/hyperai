@@ -1,68 +1,103 @@
 :root {
-  /* Surface Ladder — Linear × Fusion Matte Obsidian */
-  --bg-void: #050608;
-  --bg-ground: #0a0c10;
-  --bg-slab: rgba(11, 13, 19, 0.92);
-  --bg-slab-deep: rgba(7, 9, 14, 0.96);
-  --bg-raised: #161a24;
-  --bg-raised-hover: #1e2331;
-  --bg-mint-active: rgba(10, 22, 22, 0.96);
-  --shadow-slab: 0 24px 60px rgba(5, 6, 8, 0.52);
-  --shadow-popover: 0 20px 50px rgba(5, 6, 8, 0.72);
+  /* Surfaces and lines */
+  --ground: #050608;
+  --surface: #0a0c11;
+  --surface-deep: #07090d;
+  --surface-raised: #161b24;
+  --surface-hover: #1e2331;
+  --line: #1f232c;
+  --line2: #3a4150;
 
-  /* Architectural Hairlines & Guides */
-  --line: rgba(255, 255, 255, 0.085);
-  --line-mid: rgba(255, 255, 255, 0.13);
-  --line-strong: rgba(255, 255, 255, 0.2);
-  --guide: rgba(255, 255, 255, 0.028);
-  --specular: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  /* Ink */
+  --ink: #eef1f6;
+  --ink-soft: #cbd1dc;
+  --muted: #a3abba;
 
-  /* Ink Hierarchy (WCAG 2.2 AA verified on #050608 and #0b0d13) */
-  --ink-primary: #f3f6fb;
-  --ink-silver: #c5cfdf;
-  --ink-secondary: #a8b3c4;
-  --ink-muted: #8692a6;
-
-  /* Chromatic Role Polarity */
+  /* Cyan and mint: Hypercompact. Lilac and violet: Hypercoop. Coral: failures only. */
+  --cyan: #6cc4ff;
   --mint: #1ee5a8;
-  --mint-dim: rgba(30, 229, 168, 0.12);
-  --mint-line: rgba(30, 229, 168, 0.42);
-
+  --lilac: #c4a7ff;
   --violet: #9074ff;
-  --violet-bright: #b8a5ff;
-  --violet-dim: rgba(144, 116, 255, 0.14);
-  --violet-line: rgba(144, 116, 255, 0.44);
+  --coral: #ff8a75;
+  --focus: #ffd66b;
 
-  --vermilion: #ff5349;
-  --vermilion-bright: #ff857d;
-  --vermilion-dim: rgba(255, 83, 73, 0.13);
-
-  /* Browser Surfaces */
-  --selection-bg: rgba(30, 229, 168, 0.24);
-  --selection-ink: #f3f6fb;
-  --scrollbar-thumb: #2b3242;
-  --scrollbar-track: #050608;
-
-  /* Typography */
-  --font-display: 'Bricolage Grotesque', system-ui, -apple-system, sans-serif;
-  --font-sans: 'Figtree', system-ui, -apple-system, sans-serif;
-  --font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
-
-  /* Grid, Spacing & Architectural Radii */
-  --container-max: 1320px;
-  --container-gutter: clamp(16px, 3vw, 40px);
-  --header-height: 62px;
-  --header-height-mobile: 58px;
+  /* Type */
+  --font-display: 'Unbounded', 'Hanken Grotesk', system-ui, sans-serif;
+  --font-sans: 'Hanken Grotesk', system-ui, -apple-system, sans-serif;
+  --font-mono: 'Spline Sans Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  --size-h1: clamp(2.125rem, 3.9vw, 3.625rem);
+  --size-h2: clamp(1.875rem, 3.2vw, 2.75rem);
+  --size-h3: 1.1875rem;
+  --size-body: 1.0625rem;
+  --size-small: 0.9375rem;
+  --size-caption: 0.8125rem;
   --measure-prose: 54ch;
 
-  --radius: 3px;
-  --radius-slab: 3px;
-  --radius-pill: 3px;
+  /* Spacing */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+  --space-section: clamp(5rem, 10vw, 8rem);
 
-  /* Motion Curves & Durations */
+  /* Radii */
+  --radius-s: 2px;
+  --radius: 6px;
+  --radius-box: 8px;
+
+  /* One left edge per width: 20px at 390, 80px at 1440. */
+  --edge: clamp(1.25rem, 4.5vw, 4rem);
+  --page-max: 80rem;
+  --page-left: max(var(--edge), (100% - var(--page-max)) / 2);
+  --header-min: 4rem;
+  /* Header.astro replaces this with the measured height, which grows when the header wraps. */
+  --header-height: var(--header-min);
+
+  /* Motion */
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-swiss: cubic-bezier(0.22, 1, 0.36, 1);
   --dur-detent: 90ms;
   --dur-state: 200ms;
   --dur-reveal: 520ms;
+}
+
+/* =====================================================================
+   OLD TOKEN NAMES. Still used by Landing.astro, Details.astro, docs.css
+   and home.css. Do not use in new code; delete once nothing reads them.
+   ===================================================================== */
+:root {
+  --bg-void: var(--ground);
+  --bg-ground: var(--surface);
+  --bg-slab: var(--surface);
+  --bg-slab-deep: var(--surface-deep);
+  --bg-raised: var(--surface-raised);
+  --bg-raised-hover: var(--surface-hover);
+  --bg-mint-active: rgba(10, 22, 22, 0.96);
+  --shadow-slab: 0 24px 60px rgba(5, 6, 8, 0.52);
+  --line-mid: var(--line2);
+  --line-strong: var(--line2);
+  --guide: rgba(255, 255, 255, 0.028);
+  --specular: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --ink-primary: var(--ink);
+  --ink-silver: var(--ink-soft);
+  --ink-secondary: var(--ink-soft);
+  --ink-muted: var(--muted);
+  --mint-dim: rgba(30, 229, 168, 0.12);
+  --mint-line: rgba(30, 229, 168, 0.42);
+  --violet-bright: var(--lilac);
+  --violet-dim: rgba(144, 116, 255, 0.14);
+  --violet-line: rgba(144, 116, 255, 0.44);
+  --vermilion: var(--coral);
+  --vermilion-bright: var(--coral);
+  --vermilion-dim: rgba(255, 138, 117, 0.13);
+  --scrollbar-thumb: var(--line2);
+  --scrollbar-track: var(--ground);
+  --header-height-mobile: var(--header-height);
+  --container-max: var(--page-max);
+  --container-gutter: var(--edge);
+  --radius-slab: var(--radius-box);
+  --radius-pill: var(--radius);
 }

@@ -1,0 +1,21 @@
+---
+import { REPO, strings, type Lang } from '../i18n';
+
+interface Props {
+  lang: Lang;
+}
+
+const { lang } = Astro.props;
+const t = strings[lang].footer;
+const base = import.meta.env.BASE_URL;
+---
+<footer class="site-footer">
+  <div class="wrap footer-bar">
+    <p>{t.credit}</p>
+    <div class="footer-links">
+      <a href={`${lang === 'es' ? `${base}es/` : base}#install`}>{t.install}</a>
+      <a href={REPO.hypercompact} target="_blank" rel="noopener noreferrer">{t.compactRepo}</a>
+      <a href={REPO.hypercoop} target="_blank" rel="noopener noreferrer">{t.coopRepo}</a>
+    </div>
+  </div>
+</footer>
