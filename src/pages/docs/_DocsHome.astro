@@ -1,0 +1,45 @@
+---
+import { getCollection } from 'astro:content';
+import Docs from '../../layouts/Docs.astro';
+import { docsStrings, PRODUCT_NAME, type DocsLang, type Product } from '../../docs-i18n';
+
+interface Props {
+  lang: DocsLang;
+}
+
+const { lang } = Astro.props;
+const t = docsStrings[lang].home;
+const root = `${import.meta.env.BASE_URL}${lang === 'es' ? 'es/' : ''}docs/`;
+const products: Product[] = ['compact', 'coop'];
+const entries = (await getCollection('docs')).filter((e) => e.id.startsWith(`${lang}/`));
+const main = /^[a-z]+\/[a-z]+\/(install|usage|reference\/(hooks-cli|cli-mcp)|troubleshooting)$/;
+const step = (p: Product) =>
+  entries.filter((e) => e.id.split('/')[1] === p && main.test(e.id)).sort((a, b) => a.data.order - b.data.order);
+const href = (id: string) => `${root}${id.replace(/^(en|es)\//, '').replace(/\/index$/, '')}/`;
+---
+<Docs lang={lang} title={t.title} description={t.description} path="">
+  <div class="docs-home">
+    <h1>{t.title}</h1>
+    <p class="docs-lead">{t.lead}</p>
+    <div class="docs-products">
+      {products.map((p) => {
+        const [first, ...more] = step(p);
+        return (
+          <section class="docs-product" data-product={p}>
+            <h2 translate="no"><a href={`${root}${p}/`}>{PRODUCT_NAME[p]}</a></h2>
+            <div>
+              <p class="docs-product-role">{t.cards[p].role}</p>
+              <p>{t.cards[p].body}</p>
+              {first && (
+                <p class="docs-product-steps">
+                  <a class="docs-product-first" href={href(first.id)}>{first.data.title} →</a>
+                  {more.map((e) => <a href={href(e.id)}>{e.data.title}</a>)}
+                </p>
+              )}
+            </div>
+          </section>
+        );
+      })}
+    </div>
+  </div>
+</Docs>
