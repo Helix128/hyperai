@@ -14,13 +14,13 @@ hypercomp install codex
 hypercomp status
 ```
 
-Añade `--scope project` o `--mode observe` si los necesitas. Si la instalación es de proyecto, compruébala con `hypercomp status --scope project`. Usa `codex` como siempre. Si muestra un aviso sobre hooks, revísalo antes de aceptarlo: el comando debe ejecutar tu `hypercomp` con `handle codex`.
+Añade `--scope project` o `--mode observe` si los necesitas. Si la instalación es de proyecto, compruébala con `hypercomp status --scope project`. Después abre una sesión nueva de Codex, porque una que ya está en marcha no carga los hooks. Si muestra un aviso sobre hooks, revísalo antes de aceptarlo: el comando debe ejecutar tu `hypercomp` con `handle codex`.
 
 ## Qué cambia en tus sesiones
 
 Los hooks de Codex no pueden reescribir la salida cuando un comando ya se ejecutó, así que el hook cambia antes el comando. Pasa por `hypercomp exec`, que guarda el original e imprime la vista corta. El estado de salida se conserva.
 
-El hook además aprueba cada comando que reescribe. Lee [qué implica](/hyperai/es/docs/compact/security/) antes de usarlo con aprobaciones.
+El hook además devuelve la decisión `allow` con cada comando que reescribe. Lee [qué implica](/hyperai/es/docs/compact/security/) antes de usarlo con aprobaciones.
 
 Si el sandbox de solo lectura de Codex impide guardar el original, recibes la salida completa. En Windows solo se envuelven los comandos simples: sin comillas, tuberías, redirecciones, variables ni `;` y `&`.
 

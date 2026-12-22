@@ -26,7 +26,7 @@ hypercomp status --json
 
 The integrations call `handle` and `exec`. `hooks` is an alias kept for compatibility: `hypercomp hooks status` is the same as `hypercomp status`.
 
-Without a target, or with `all`, `uninstall` removes every client and the binary, as described in [install](/hyperai/docs/compact/install/).
+With no arguments, or with `all`, `uninstall` removes every client and the binary, as described in [install](/hyperai/docs/compact/install/).
 
 ## Setup and status
 
