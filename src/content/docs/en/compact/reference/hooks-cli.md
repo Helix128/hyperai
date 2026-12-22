@@ -59,7 +59,7 @@ hypercomp search <REF_ID> [--dir PATH] [--regex|--related] [--kind diagnostics|p
 hypercomp around <REF_ID> [--dir PATH] [--context N] [search options] [--] [QUERY]
 ```
 
-- `search` matches literal, case-sensitive text. `--regex` uses RE2. `--related` ranks lines by the words of a question. `--kind` without a query lists likely lines of that kind.
+- `search` matches literal, case-sensitive text. `--regex` uses RE2. `--related` ranks lines by the words of a question. `--kind` without a query lists likely lines of that kind. It guesses from the text of each line, so to find an exact identifier or an unusual format, search for it literally or with `--regex`.
 - `around` adds 2 lines on each side; `--context` takes 0 to 20.
 - A page holds up to 10 matches (`--limit` 1 to 50) and 8 KiB of text. Pass the returned `next_after` to `--after` for more.
 - A line range too big for a page is reported with its bounds; read it with `show --lines`.
@@ -80,7 +80,7 @@ By default it reads `.claude/skills`, `.agents/skills`, `.gemini/skills` and `sk
 
 `skills vault` **moves** skill directories out of those places into `~/.hypercompact/skills-vault`, so clients no longer list them and the server still finds them. Run it with `--dry-run` first. `skills unvault` moves them back.
 
-With `--evidence-workspace`, the server also offers a read-only `artifact_evidence` tool for that project. Pass the recovery ID as `ref`, with optional `query`, `regex`, `related`, `kind`, `context` or `after`.
+With `--evidence-workspace`, the server also offers a read-only `artifact_evidence` tool for that project. It reads the originals saved by hooks and plugins; for relay output, use `hypercomp codex show`, `search`, `around` or `facts`. Pass the recovery ID as `ref`, with optional `query`, `regex`, `related`, `kind`, `context` or `after`.
 
 ```sh
 hypercomp skills mcp --evidence-workspace /absolute/path/to/project

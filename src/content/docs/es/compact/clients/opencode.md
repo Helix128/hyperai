@@ -41,6 +41,7 @@ Después de que el agente ejecute un comando con salida larga, un `changed_bash_
 - La salida se acorta cuando el comando ya ha terminado.
 - Si lo instalas a la vez en usuario y en proyecto, el plugin se ejecuta dos veces: elige uno.
 - Solo se atienden las sesiones del directorio donde se ejecuta OpenCode.
+- No se acortan los servidores MCP que OpenCode añade después de arrancar el plugin.
 
 ## Quitarlo
 

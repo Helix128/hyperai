@@ -51,9 +51,9 @@ A task line in `docs/TASKS.md` has an ID, `depends:`, `accepts:` and usually `fi
 | `class: research` | Read-only investigation. |
 | `milestone: app/auth` | Branch of the project's area tree. |
 | `boost: 2` | Up to that many challenge rounds, 1 to 3. Implementation only. |
-| `subtasks: a; b` | Up to 20 steps, used for progress in team sessions. |
+| `subtasks: a; b` | Up to 20 steps of at most 200 characters, without `\|`, used for progress in team sessions. |
 
-Each task should deliver an outcome you can try, with the smallest set of files and its own check. Add a research task when an unknown can change a decision, and make other tasks depend on it only if they must wait.
+Each task should deliver an outcome you can try, with the smallest set of files and its own check. Add a research task when an unknown can change a decision, and make other tasks depend on it only if they must wait. Keep tightly coupled changes under one owner.
 
 `hypercoop validate` checks the dependencies, the criteria references and that every criterion has a task. In `auto` mode, the default, valid contracts proceed once you have confirmed the request. In `strict` mode a person must also run `hypercoop approve` after contracts change. Agents must not approve for you. Switch with `hypercoop mode strict` or `hypercoop mode auto`.
 
@@ -85,9 +85,9 @@ flowchart LR
     Gate -- "conflict or red" --> Work
 ```
 
-`hypercoop qa-packet T001` gives the reviewer the criteria and test hints. Add the real diff or research file, the test command and its output, and use a clean context without the worker's conversation. Skipped or mocked checks need a reason in the PRD.
+`hypercoop qa-packet T001` gives the reviewer the criteria and test hints. Add the real diff or research file, the test command and its output, and use a clean context without the worker's conversation. Skipped or mocked checks need a reason in the PRD. If no independent reviewer is available, the task stays open.
 
-`record-qa` records the verdict. A failure sends the findings back to the worker. After `max_qa_retries` failures (default 3) the task is escalated to you, and independent tasks continue.
+`record-qa` records the verdict. On a failure, the lead resumes the same worker session with the findings, unless the review asked for a [step up](#model-and-effort). After `max_qa_retries` failures (default 3) the task is escalated to you, and independent tasks continue.
 
 `hypercoop complete T001 --test-cmd 'cargo test'` checks the merge with `git merge-tree`, runs the command in a temporary worktree and only then updates `main`. Without `--test-cmd` or `integration_test_cmd`, no tests run.
 
@@ -118,7 +118,7 @@ Ask for a skill by its full name.
 
 | Skill | Use it to |
 | --- | --- |
-| `hypercoop-discovery` | Run the interview and write the contracts. |
+| `hypercoop-discovery` | Run the interview and write the contracts. Ask for grill mode to get one question at a time. |
 | `hypercoop-grill-me` | Settle a design one question at a time. |
 | `hypercoop-teamwork` | Take a feature from requirements through review. |
 | `hypercoop-swarm` | Run a validated plan in parallel. |

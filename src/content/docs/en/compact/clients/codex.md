@@ -24,7 +24,7 @@ The hook also returns an `allow` decision with each command it rewrites. Read [w
 
 If Codex's read-only sandbox blocks saving the original, you get the full output. On Windows, only simple commands are wrapped: no quotes, pipes, redirects, variables or `;` and `&`.
 
-The hooks also give the agent and its subagents a [short hint](/hyperai/docs/compact/reference/hooks-cli/), and after context compaction give it the latest recovery IDs and failed exit codes.
+The hooks also give the agent and its subagents a [short hint](/hyperai/docs/compact/reference/hooks-cli/), and after context compaction give it up to 8 recovery IDs from the session and failed exit codes.
 
 ## Check that it works
 

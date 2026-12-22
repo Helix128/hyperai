@@ -59,7 +59,7 @@ hypercomp search <REF_ID> [--dir PATH] [--regex|--related] [--kind diagnostics|p
 hypercomp around <REF_ID> [--dir PATH] [--context N] [search options] [--] [QUERY]
 ```
 
-- `search` busca texto literal y distingue mayúsculas. `--regex` usa RE2. `--related` ordena las líneas según las palabras de una pregunta. `--kind` sin consulta lista las líneas candidatas de ese tipo.
+- `search` busca texto literal y distingue mayúsculas. `--regex` usa RE2. `--related` ordena las líneas según las palabras de una pregunta. `--kind` sin consulta lista las líneas candidatas de ese tipo. Las deduce del texto de cada línea, así que para encontrar un identificador exacto o un formato poco habitual, búscalo literalmente o con `--regex`.
 - `around` añade 2 líneas a cada lado; `--context` admite de 0 a 20.
 - Una página tiene hasta 10 coincidencias (`--limit` de 1 a 50) y 8 KiB de texto. Pasa el `next_after` devuelto a `--after` para continuar.
 - Si un rango de líneas no cabe en una página, se indican sus límites; léelo con `show --lines`.
@@ -80,7 +80,7 @@ Por defecto lee `.claude/skills`, `.agents/skills`, `.gemini/skills` y `skills` 
 
 `skills vault` **mueve** los directorios de skills de esos lugares a `~/.hypercompact/skills-vault`, de modo que los clientes dejan de listarlas y el servidor las sigue encontrando. Ejecútalo antes con `--dry-run`. `skills unvault` las devuelve a su sitio.
 
-Con `--evidence-workspace`, el servidor ofrece además una herramienta `artifact_evidence` de solo lectura para ese proyecto. Pasa el ID de recuperación como `ref`, y opcionalmente `query`, `regex`, `related`, `kind`, `context` o `after`.
+Con `--evidence-workspace`, el servidor ofrece además una herramienta `artifact_evidence` de solo lectura para ese proyecto. Lee los originales que guardan los hooks y plugins; para la salida del relay usa `hypercomp codex show`, `search`, `around` o `facts`. Pasa el ID de recuperación como `ref`, y opcionalmente `query`, `regex`, `related`, `kind`, `context` o `after`.
 
 ```sh
 hypercomp skills mcp --evidence-workspace /absolute/path/to/project

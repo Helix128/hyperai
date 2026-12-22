@@ -59,9 +59,9 @@ hypercoop session revoke <MEMBER_ID>
 hypercoop release T001
 ```
 
-`rotate` cancels the old invitation and shows a new one; existing members stay. `revoke` cancels a member's credential and frees their claims. The host also has these actions on the web dashboard: **Remove member**, **Release** next to a claim, **Rotate invitation** and **Member limit**. Members find their ID with `hypercoop ready --json`. `release` frees one abandoned claim. Agree first, because local edits stay on the member's machine.
+`rotate` and `revoke` need the host role and also work from Windows. `rotate` cancels the old invitation and shows a new one; existing members stay. `revoke` cancels a member's credential and frees their claims. The host also has these actions on the web dashboard: **Remove member**, **Release** next to a claim, **Rotate invitation** and **Member limit**. Members find their ID with `hypercoop ready --json`. `release` frees one abandoned claim. Agree first, because local edits stay on the member's machine.
 
-A new session has five seats, including yours. Raise the limit up to 64 with **Member limit**. Clients in worktrees of one linked clone share a seat; another clone takes a new one. Sessions created by older releases keep a limit of 64.
+A new session has five seats, including yours. Raise the limit up to 64 with **Member limit**. Clients in worktrees of one linked clone share a seat; another clone takes a new one. A shared seat also shares its permissions, so give each concurrent editor its own worktree and branch. Sessions created by older releases keep a limit of 64.
 
 ## Administer the server
 
@@ -73,9 +73,9 @@ hypercoop admin list
 hypercoop admin delete <name>
 ```
 
-All three accept `--server <origin>` and `--secret-file <path>`. The server defaults to the linked session's, and the file to `<config>/hypercoop/admin-token`. `admin delete` asks you to type the session name on a terminal. Deletion removes the session, members and credentials, and cannot be undone.
+All three accept `--server <origin>` and `--secret-file <path>`. The server defaults to the linked session's, and the file to `<config>/hypercoop/admin-token`. `admin delete` asks you to type the session name. It fails without a terminal, and no flag skips the confirmation. Deletion removes the session, members and credentials, ends its open dashboards and cannot be undone.
 
-The admin page lives at `/admin`, lists size, members, last activity and status (`active` within 24 hours, `idle` within 7 days, then `dormant`), and signs in for up to one hour. Reloading keeps the list but disables Delete; run `admin dashboard` again. Outside loopback it needs HTTPS.
+The admin page lives at `/admin`, lists, like `admin list`, each session's repository, members, integrated tasks, plan revision, size, last activity and status, plus the total database size. Status follows the last change to the session (`active` within 24 hours, `idle` within 7 days, then `dormant`); reads do not count. The page and signs in for up to one hour. Reloading keeps the list but disables Delete; run `admin dashboard` again. The list refreshes every 30 seconds and sorts by name, size or activity. Outside loopback it needs HTTPS.
 
 ## Run it with systemd
 

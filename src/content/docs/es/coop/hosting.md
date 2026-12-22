@@ -59,9 +59,9 @@ hypercoop session revoke <MEMBER_ID>
 hypercoop release T001
 ```
 
-`rotate` anula la invitación anterior y muestra una nueva; los miembros actuales siguen. `revoke` anula la credencial de un miembro y libera sus reclamaciones. El anfitrión tiene también estas acciones en el panel web: **Remove member**, **Release** junto a una reclamación, **Rotate invitation** y **Member limit**. Cada miembro ve su ID con `hypercoop ready --json`. `release` libera una reclamación abandonada. Acordadlo antes, porque los cambios locales siguen en la máquina de esa persona.
+`rotate` y `revoke` requieren el rol de anfitrión y también funcionan desde Windows. `rotate` anula la invitación anterior y muestra una nueva; los miembros actuales siguen. `revoke` anula la credencial de un miembro y libera sus reclamaciones. El anfitrión tiene también estas acciones en el panel web: **Remove member**, **Release** junto a una reclamación, **Rotate invitation** y **Member limit**. Cada miembro ve su ID con `hypercoop ready --json`. `release` libera una reclamación abandonada. Acordadlo antes, porque los cambios locales siguen en la máquina de esa persona.
 
-Una sesión nueva tiene cinco plazas, incluida la tuya. Puedes subir el límite hasta 64 con **Member limit**. Los clientes en worktrees de un mismo clon enlazado comparten plaza; otro clon ocupa una nueva. Las sesiones creadas con versiones antiguas conservan el límite de 64.
+Una sesión nueva tiene cinco plazas, incluida la tuya. Puedes subir el límite hasta 64 con **Member limit**. Los clientes en worktrees de un mismo clon enlazado comparten plaza; otro clon ocupa una nueva. Compartir plaza es compartir permisos, así que da a cada persona o agente que edite a la vez su propio worktree y rama. Las sesiones creadas con versiones antiguas conservan el límite de 64.
 
 ## Administrar el servidor
 
@@ -73,9 +73,9 @@ hypercoop admin list
 hypercoop admin delete <name>
 ```
 
-Los tres aceptan `--server <origin>` y `--secret-file <path>`. El servidor es por defecto el de la sesión enlazada y el archivo, `<config>/hypercoop/admin-token`. `admin delete` pide escribir el nombre de la sesión en una terminal. Borrar elimina la sesión, sus miembros y credenciales, y no se puede deshacer.
+Los tres aceptan `--server <origin>` y `--secret-file <path>`. El servidor es por defecto el de la sesión enlazada y el archivo, `<config>/hypercoop/admin-token`. `admin delete` pide escribir el nombre de la sesión. Falla sin terminal y ninguna opción omite la confirmación. Borrar elimina la sesión, sus miembros y credenciales, corta sus paneles abiertos y no se puede deshacer.
 
-La página de administración está en `/admin`, lista tamaño, miembros, última actividad y estado (`active` en 24 horas, `idle` en 7 días, después `dormant`), y mantiene el acceso hasta una hora. Al recargar se conserva la lista pero Delete queda desactivado; ejecuta `admin dashboard` otra vez. Fuera de loopback necesita HTTPS.
+La página de administración está en `/admin`, lista, como `admin list`, el repositorio, los miembros, las tareas integradas, la revisión del plan, el tamaño, la última actividad y el estado de cada sesión, además del tamaño total de la base de datos. El estado depende del último cambio en la sesión (`active` en 24 horas, `idle` en 7 días, después `dormant`); las lecturas no cuentan. La página mantiene el acceso hasta una hora. Al recargar se conserva la lista pero Delete queda desactivado; ejecuta `admin dashboard` otra vez. La lista se actualiza cada 30 segundos y se ordena por nombre, tamaño o actividad. Fuera de loopback necesita HTTPS.
 
 ## Ejecutarlo con systemd
 

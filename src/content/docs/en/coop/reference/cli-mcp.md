@@ -107,6 +107,10 @@ Roles are `architect`, `qa-auditor`, `worker`, `product-analyst` and `researcher
 model = "sonnet"
 effort = "medium"
 
+[roles.worker.codex]
+model = "gpt-6.1-terra"
+effort = "medium"
+
 [roles.worker.opencode]
 model = "anthropic/claude-sonnet-5-6"
 effort = "medium"
@@ -114,7 +118,7 @@ effort = "medium"
 
 Both fields are optional. `effort` is `low`, `medium`, `high`, `xhigh` or `max`. Claude Code and Codex CLI model names have 1 to 64 letters, digits, `.`, `-` or `_`; OpenCode uses `provider/model`, up to 96 characters. An invalid value anywhere in the file stops the commands that read it, such as `validate`, `ready`, `status` and `init`. Run project `init` to apply changes; global `init` ignores them.
 
-Without settings, profiles for Claude Code and OpenCode start with Opus for `architect`, Haiku for `researcher` and Sonnet for the rest, all at `medium`, and the lead can change them per task. Codex CLI profiles name no model or effort, because Codex applies the profile over the spawn request: a `[roles.<id>.codex]` entry pins it. Codex then uses `agents.default_subagent_model` from its own config, shown by `hypercoop doctor --target codex`, or the session model. Profiles from older releases may still pin effort; `hypercoop init --target codex --force` replaces them, along with your other edits to Hypercoop files. In OpenCode, `effort` becomes the model variant (`model#effort`) and is ignored without `model`.
+Without settings, profiles for Claude Code and OpenCode start with Opus for `architect`, Haiku for `researcher` and Sonnet for the rest, all at `medium`, and the lead can change them per task. OpenCode writes them as `anthropic/claude-opus-5-6`, `anthropic/claude-haiku-5-5` and `anthropic/claude-sonnet-5-6`. Codex CLI profiles name no model or effort, because Codex applies the profile over the spawn request: a `[roles.<id>.codex]` entry pins it. Codex then uses `agents.default_subagent_model` from its own config, shown by `hypercoop doctor --target codex`, or the session model. That setting applies to all Codex subagents, so Hypercoop never writes it. Profiles from older releases may still pin effort; `hypercoop init --target codex --force` replaces them, along with your other edits to Hypercoop files. In OpenCode, `effort` becomes the model variant (`model#effort`) and is ignored without `model`.
 
 ## Environment variables
 

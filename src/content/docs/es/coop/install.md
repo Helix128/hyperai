@@ -66,7 +66,9 @@ hypercoop setup --target opencode
 hypercoop doctor --target opencode
 ```
 
-`setup` escribe en el `opencode.jsonc` del proyecto, o en un `opencode.json` que ya exista. Con `--global` escribe en `~/.config/opencode/`. Si ya hay una entrada `hypercoop` distinta, la conserva salvo que pases `--force`. La configuración global añade además `~/.agents/rules/workflow.md` a `instructions`, y el `init` global escribe esa regla y las habilidades en `~/.agents/`.
+`setup` escribe en el `opencode.jsonc` del proyecto, o en un `opencode.json` que ya exista. Con `--global` escribe en `~/.config/opencode/`. Conserva tus comentarios y las demás entradas, y también una entrada `hypercoop` distinta salvo que pases `--force`. La configuración global añade además `~/.agents/rules/workflow.md` a `instructions`, y el `init` global escribe esa regla y las habilidades en `~/.agents/`. El `init` global no escribe ningún `AGENTS.md`.
+
+El `init` del proyecto escribe `AGENTS.md`, las reglas y habilidades en `.agents/` y un agente por rol en `.opencode/agents/`. Ningún rol puede lanzar subagentes. Solo el `worker` puede editar tu código, y solo él y el revisor pueden usar el shell. `doctor --target opencode` informa además de si está el plugin de Hypercompact.
 
 ## Comprobar que funciona
 
@@ -98,7 +100,7 @@ hypercoop update
 hypercoop update --version <TAG>
 ```
 
-`update` sustituye el binario y no toca la configuración del cliente. Ejecuta después `hypercoop init` para recibir las reglas y habilidades nuevas. Con sesiones de equipo, sigue [Actualizar](/hyperai/es/docs/coop/hosting/#actualizar).
+`update` sustituye el binario y no toca la configuración del cliente. Ejecuta después `hypercoop init` para recibir las reglas y habilidades nuevas. La habilidad de entrevista se llama ahora `hypercoop-discovery`: `hypercoop init --force` borra la antigua `discovery` si nunca la editaste, y sin `--force` `init` te avisa de que sigue ahí. Con sesiones de equipo, sigue [Actualizar](/hyperai/es/docs/coop/hosting/#actualizar).
 
 ## Siguiente paso
 
