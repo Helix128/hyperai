@@ -14,13 +14,13 @@ hypercomp install codex
 hypercomp status
 ```
 
-Add `--scope project` or `--mode observe` as needed. Open a new Codex session and accept any hook prompts, then start `codex` as usual.
+Add `--scope project` or `--mode observe` as needed. For a project setup, check it with `hypercomp status --scope project`. Start `codex` as usual. If it shows a hook prompt, review it before you accept: the command should run your `hypercomp` with `handle codex`.
 
 ## What changes in your sessions
 
 Codex hooks cannot rewrite output after a command runs, so the hook changes the command first. It runs through `hypercomp exec`, which saves the original and prints the shorter view. Exit status is preserved.
 
-The hook returns `permissionDecision: "allow"` with each rewritten command. Read [what this means](/hyperai/docs/compact/security/) before using it with approvals.
+The hook also approves each command it rewrites. Read [what this means](/hyperai/docs/compact/security/) before using it with approvals.
 
 If Codex's read-only sandbox blocks saving the original, you get the full output. On Windows, only simple commands are wrapped: no quotes, pipes, redirects, variables or `;` and `&`.
 

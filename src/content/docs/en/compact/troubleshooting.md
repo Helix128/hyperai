@@ -20,16 +20,16 @@ Add the install directory to `PATH`: `~/.local/bin` on Linux, `%LOCALAPPDATA%\Hy
 
 ## Nothing gets shortened
 
-1. In `status`, check `INSTALLED` is `yes` and `MODE` is `compact`, not `observe`.
-2. Start a new client session and accept the hook prompts.
+1. In `status`, check `INSTALLED` is `yes` and `MODE` is `compact`, not `observe`. For a project setup, run `hypercomp status --scope project`.
+2. Start a new client session. Review any hook prompt before you accept it: the command should run your `hypercomp` with `handle` and the client name.
 3. Check the output qualifies: at least 4 KiB, an allowed command, and enough savings. See [what gets shortened](/hyperai/docs/compact/usage/).
-4. For a project setup, check you are in that repository.
+4. For a project setup, run `hypercomp status --scope project` from that repository root, or add `--dir PATH`.
 
 ## Recovery fails
 
 | Message | Fix |
 | --- | --- |
-| `reference unavailable` | Run from the same repository, or pass `--dir PATH`. The session may be older than 24 hours. For relay output, use `hypercomp codex show ID --session SESSION_ID`. |
+| `reference unavailable` | Run from the same repository, or pass `--dir PATH`. The session may have [expired](/hyperai/docs/compact/security/). For relay output, use `hypercomp codex show ID --session SESSION_ID`. |
 | `ambiguous reference prefix; pass more hex digits or --session` | Type more of the ID, or add `--session ID`. |
 | `session already in use` | Wait for the other process to finish. |
 

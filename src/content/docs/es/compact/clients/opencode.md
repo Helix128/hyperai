@@ -14,11 +14,12 @@ hypercomp install opencode
 hypercomp status
 ```
 
-OpenCode no tiene hooks de comandos, así que esto escribe un único archivo de plugin, `hypercompact.js`, en el directorio `plugins/` de tu usuario o del proyecto. No se edita ningún archivo de configuración de OpenCode. Añade `--scope project` o `--mode observe` si los necesitas y reinicia OpenCode.
+OpenCode no tiene hooks de comandos, así que esto escribe un único archivo de plugin, `hypercompact.js`, en el directorio `plugins/` de tu usuario o del proyecto. No se edita ningún archivo de configuración de OpenCode. Añade `--scope project` o `--mode observe` si los necesitas y reinicia OpenCode. Si la instalación es de proyecto, compruébala con `hypercomp status --scope project`.
 
 ## Qué cambia en tus sesiones
 
 - Cuando termina `shell`, `grep`, `glob`, `webfetch`, `websearch` o una herramienta MCP, el plugin puede sustituir el texto que lee el agente por una vista más corta. En `shell` se conserva el estado de salida.
+- Los resultados de `hypercompact-skills` nunca se acortan. Las llamadas fallidas solo actualizan los contadores.
 - Las llamadas hechas dentro de un script de Code Mode no se tocan, porque el script puede interpretarlas.
 - Las instrucciones de sistema ganan una nota sobre recuperación y skills, y las peticiones de compactación, otra sobre lo que el resumen debe conservar.
 - El plugin añade el servidor MCP `hypercompact-skills`, salvo que ya hayas definido uno con ese nombre. Sin acceso al shell, el agente recupera la salida con la herramienta `artifact_evidence` de ese servidor.
@@ -32,6 +33,8 @@ hypercomp opencode stats
 hypercomp opencode sessions
 hypercomp show 0123456789ab --lines 2:41
 ```
+
+Después de que el agente ejecute un comando con salida larga, un `changed_bash_events` mayor que 0 indica que al menos un resultado se acortó, y `show` con su ID de recuperación imprime las líneas originales. Si sigue en 0, consulta la [solución de problemas](/hyperai/es/docs/compact/troubleshooting/).
 
 ## Límites
 

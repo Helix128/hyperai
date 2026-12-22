@@ -24,7 +24,7 @@ It prints the state directory.
 | Limit | 64 MiB per session |
 | Retention | Removed 24 hours after the session closes, by a later cleanup |
 
-State is separated by client and repository. The files are not encrypted.
+State is separated by client and repository. The files are not encrypted. Do not expose the [API relay](/hyperai/docs/compact/reference/proxy/) or its token to untrusted processes.
 
 To delete saved output now, stop the processes that use Hypercompact and delete the session directory under the state directory. That output can no longer be recovered. Uninstalling does not delete it.
 
@@ -32,7 +32,7 @@ To delete saved output now, stop the processes that use Hypercompact and delete 
 
 Hypercompact rewrites commands before they run, and its list of excluded commands is a block list: most other commands are wrapped, including ones that change or delete files.
 
-- **Codex CLI:** the hook returns `permissionDecision: "allow"` for each rewritten command. Check that this fits your approval settings.
+- **Codex CLI:** the hook returns `permissionDecision: "allow"` for each rewritten command, because Codex accepts a rewritten command only with `allow`. Check that this fits your approval settings.
 - **Antigravity:** the hook returns `ask` for every `run_command`.
 - **Claude Code:** the hook returns the rewritten command without a permission decision.
 

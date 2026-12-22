@@ -24,13 +24,15 @@ hypercomp status --json
 | `claude`, `codex`, `agy`, `opencode` | Start a client or run the commands above for it. |
 | `proxy` | [Codex API relay](/hyperai/docs/compact/reference/proxy/). |
 
-`handle`, `exec` and `hooks` are called by the integrations. `hypercomp hooks status` is the same as `hypercomp status`.
+The integrations call `handle` and `exec`. `hooks` is an alias kept for compatibility: `hypercomp hooks status` is the same as `hypercomp status`.
+
+Without a target, or with `all`, `uninstall` removes every client and the binary, as described in [install](/hyperai/docs/compact/install/).
 
 ## Setup and status
 
 ```text
 hypercomp install [claude|codex|agy|opencode|all] [--scope user|project] [--dir PATH] [--mode observe|compact] [--skill] [--tui]
-hypercomp uninstall <claude|codex|agy|opencode|all> [--scope user|project] [--dir PATH]
+hypercomp uninstall [claude|codex|agy|opencode|all] [--scope user|project] [--dir PATH] [-y|--yes]
 hypercomp status [--scope user|project] [--dir PATH] [--json]
 hypercomp doctor [--json]
 hypercomp stats [--session ID] [--agent AGENT] [--dir PATH]
@@ -44,6 +46,7 @@ hypercomp sessions [--agent AGENT] [--dir PATH] [--json]
 | `--mode` | `compact` (default) shortens. `observe` only counts. |
 | `--skill` | Also install the response skill. |
 | `--tui` | Open the install menu. |
+| `-y`, `--yes` | Skip the confirmation when uninstalling everything. |
 | `--json` | Machine-readable output. |
 | `--agent` | `claude`, `codex`, `agy` or `opencode`. |
 

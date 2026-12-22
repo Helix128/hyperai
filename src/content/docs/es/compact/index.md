@@ -15,14 +15,14 @@ Funciona con Claude Code, Codex CLI, Antigravity y OpenCode. El comando es `hype
 
 ## Qué lee el agente
 
-Una ejecución de tests imprime 250 tests correctos y un fallo, y termina con estado 1. Esta vista es ilustrativa y el ID de recuperación es inventado.
+Una ejecución de tests imprime 250 tests correctos y un fallo, y termina con estado 1. El comando pasó por `hypercomp exec`, así que la línea de salida va al final. Esta vista es ilustrativa y el ID de recuperación es inventado.
 
 ```text
-[hypercompact: exit=1]
 tests/test_calc.py::test_regular_000 PASSED
 [hypercompact: omitted 248 passing test lines (original lines 2-249); recover: hypercomp show 0123456789ab --lines 2:249]
 tests/test_calc.py::test_regular_249 PASSED
 FAILED tests/test_calc.py::test_vip_discount_exact - AssertionError: expected 80 got 100
+[hypercompact: exit=1]
 ```
 
 El fallo se queda. Las líneas correctas están en disco, así que siguen describiendo aquella ejecución aunque cambies el código.

@@ -14,7 +14,7 @@ hypercomp install claude
 hypercomp status
 ```
 
-Add `--scope project` for one repository, or `--mode observe` to measure without changing output. Then open a new session and accept any hook prompts. In `hypercomp status`, the `claude` row shows `yes` under `INSTALLED` and `MCP`.
+Add `--scope project` for one repository, or `--mode observe` to measure without changing output. Then open a new session. If Claude Code shows a hook prompt, review it before you accept: the command should run your `hypercomp` with `handle claude`. In `hypercomp status`, the `claude` row shows `yes` under `INSTALLED` and `MCP`. For a project setup, use `hypercomp status --scope project`.
 
 ## Try it for one session
 

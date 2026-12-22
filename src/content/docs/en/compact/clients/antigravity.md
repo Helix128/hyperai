@@ -14,7 +14,7 @@ hypercomp install agy
 hypercomp status
 ```
 
-Add `--scope project` for the current repository. The plugin directory is `~/.gemini/config/plugins/hypercompact/` for your user and `.agents/plugins/hypercompact/` for a project. Start a new session.
+Add `--scope project` for the current repository. The plugin directory is `~/.gemini/config/plugins/hypercompact/` for your user and `.agents/plugins/hypercompact/` for a project. Start a new session. For a project setup, check it with `hypercomp status --scope project`.
 
 ## What changes in your sessions
 
@@ -30,6 +30,8 @@ hypercomp agy stats
 hypercomp agy sessions
 hypercomp agy show 0123456789ab --lines 2:41
 ```
+
+After the agent runs a command with long output, `changed_bash_events` above 0 means at least one output was shortened. If it stays at 0, see [troubleshooting](/hyperai/docs/compact/troubleshooting/).
 
 `hypercomp agy` alone starts the unmodified `agy`. If the client does not pick up the plugin, check the directory above.
 

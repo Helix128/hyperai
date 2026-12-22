@@ -20,16 +20,16 @@ Añade el directorio de instalación al `PATH`: `~/.local/bin` en Linux, `%LOCAL
 
 ## No se acorta nada
 
-1. En `status`, comprueba que `INSTALLED` es `yes` y que `MODE` es `compact`, no `observe`.
-2. Abre una sesión nueva del cliente y acepta los avisos sobre hooks.
+1. En `status`, comprueba que `INSTALLED` es `yes` y que `MODE` es `compact`, no `observe`. Si la instalación es de proyecto, ejecuta `hypercomp status --scope project`.
+2. Abre una sesión nueva del cliente. Revisa cualquier aviso sobre hooks antes de aceptarlo: el comando debe ejecutar tu `hypercomp` con `handle` y el nombre del cliente.
 3. Comprueba que la salida cumple las condiciones: al menos 4 KiB, un comando permitido y suficiente ahorro. Consulta [qué se acorta](/hyperai/es/docs/compact/usage/).
-4. Si la instalación es de proyecto, comprueba que estás en ese repositorio.
+4. Si la instalación es de proyecto, ejecuta `hypercomp status --scope project` desde la raíz de ese repositorio, o añade `--dir PATH`.
 
 ## Falla la recuperación
 
 | Mensaje | Solución |
 | --- | --- |
-| `reference unavailable` | Ejecuta desde el mismo repositorio o pasa `--dir PATH`. La sesión puede tener más de 24 horas. Para salida del relay, usa `hypercomp codex show ID --session SESSION_ID`. |
+| `reference unavailable` | Ejecuta desde el mismo repositorio o pasa `--dir PATH`. La sesión puede haber [caducado](/hyperai/es/docs/compact/security/). Para salida del relay, usa `hypercomp codex show ID --session SESSION_ID`. |
 | `ambiguous reference prefix; pass more hex digits or --session` | Escribe más caracteres del ID o añade `--session ID`. |
 | `session already in use` | Espera a que termine el otro proceso. |
 

@@ -17,7 +17,9 @@ hypercomp status
 
 El script necesita `curl` o `wget`, y `sha256sum` o `shasum`. Deja `hypercomp` en `~/.local/bin` y ejecuta `hypercomp install`. Como el script llega por una tubería, ese paso no pregunta nada y escribe la configuración de los cuatro clientes, incluidos los que no tengas instalados.
 
-`hypercomp status` muestra cada cliente con `INSTALLED`, `MCP`, `MODE` y la ruta de configuración. Después abre una sesión nueva del cliente y acepta los avisos sobre hooks.
+`hypercomp status` muestra cada cliente con `INSTALLED`, `MCP`, `MODE` y la ruta de configuración. Después abre una sesión nueva del cliente. Si aparece un aviso sobre hooks, revísalo antes de aceptarlo: el comando debe ejecutar tu `hypercomp` con `handle` y el nombre del cliente.
+
+La salida guardada puede contener datos sensibles. Lee la [página de seguridad](/hyperai/es/docs/compact/security/) antes de usarlo en trabajo privado.
 
 El script comprueba la firma de la versión cuando `openssl` puede verificar Ed25519 (OpenSSL 3). Si no puede, avisa, comprueba solo la suma SHA-256 y conviene que ejecutes `hypercomp update`, que siempre verifica la firma.
 
@@ -38,7 +40,7 @@ export PATH="$HOME/.local/bin:$PATH"
 | Solo este repositorio | `hypercomp install codex --scope project` |
 | Registrar la salida apta sin cambiarla | `hypercomp install claude --mode observe` |
 
-Con `--scope project`, ejecuta el comando desde la raíz del repositorio o pasa `--dir PATH`. Sin destino y en una terminal, `hypercomp install` abre un menú con los clientes que encuentra en `PATH`, la skill de respuesta (activada por defecto), el modo y el ámbito. Muévete con las flechas, marca con espacio, confirma con enter y sal con `q`.
+Con `--scope project`, ejecuta el comando desde la raíz del repositorio o pasa `--dir PATH`. Comprueba esa instalación con `hypercomp status --scope project`, porque `hypercomp status` a secas solo muestra la de tu usuario. Sin destino y en una terminal, `hypercomp install` abre un menú con los clientes que encuentra en `PATH`, la skill de respuesta (activada por defecto), el modo y el ámbito. Muévete con las flechas, marca con espacio, confirma con enter y sal con `q`.
 
 ## Qué escribe la instalación
 

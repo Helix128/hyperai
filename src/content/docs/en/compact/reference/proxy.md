@@ -40,7 +40,7 @@ hypercomp codex show ID --session SESSION_ID
 hypercomp codex stats --session SESSION_ID
 ```
 
-`search`, `around` and `facts` work the same way, with the [same options](/hyperai/docs/compact/reference/hooks-cli/). Inside the launched session `HC_CODEX_SESSION` is set, so `--session` is optional. Run them from the same repository.
+`search`, `around` and `facts` work the same way, with the [search options](/hyperai/docs/compact/reference/hooks-cli/) and `--session`. They do not accept `--dir` or `--agent`. Inside the launched session `HC_CODEX_SESSION` is set, so `--session` is optional. Run them from the same repository.
 
 - `hypercomp codex report [--session ID]` prints a stored session, or reads Responses JSON or SSE from stdin.
 - `hypercomp codex doctor` shows whether Codex and an API key are present and where state goes.
@@ -61,8 +61,8 @@ The relay saves each original before forwarding, and retries reuse the same view
 | Request over 64 MiB | HTTP 413 |
 | Request over 4 MiB | Forwarded unchanged, or HTTP 413 if the session already shortened output |
 
-A session stores up to 64 MiB and is removed 24 hours after it closes.
+A session stores up to 64 MiB. See [how long it is kept](/hyperai/docs/compact/security/).
 
 ## Network
 
-The relay listens on `127.0.0.1` on a random port. Codex authenticates with a random local token, and the relay adds your real key when it forwards. The launched Codex process does not receive the key variable. It accepts `POST /v1/responses` and `/v1/responses/compact`.
+The relay listens on `127.0.0.1` on a random port. Codex authenticates with a random local token, and the relay adds your real key when it forwards. The launched Codex process does not receive the key variable. It accepts `POST /v1/responses` and `/v1/responses/compact`. Do not expose the relay or its token to untrusted processes.

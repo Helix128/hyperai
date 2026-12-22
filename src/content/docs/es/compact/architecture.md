@@ -1,6 +1,6 @@
 ---
 title: Cómo funciona
-description: Sigue un resultado desde el cliente hasta la vista corta y mira cómo está organizado el código.
+description: Sigue la salida de una herramienta desde el cliente hasta la vista corta y mira cómo está organizado el código.
 order: 30
 group: A fondo
 ---

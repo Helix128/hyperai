@@ -15,14 +15,14 @@ It works with Claude Code, Codex CLI, Antigravity and OpenCode. The command is `
 
 ## What the agent reads
 
-A test run prints 250 passing tests and one failure, and exits with status 1. This is an illustrative view with a made-up recovery ID.
+A test run prints 250 passing tests and one failure, and exits with status 1. The command ran through `hypercomp exec`, so the exit line comes last. This is an illustrative view with a made-up recovery ID.
 
 ```text
-[hypercompact: exit=1]
 tests/test_calc.py::test_regular_000 PASSED
 [hypercompact: omitted 248 passing test lines (original lines 2-249); recover: hypercomp show 0123456789ab --lines 2:249]
 tests/test_calc.py::test_regular_249 PASSED
 FAILED tests/test_calc.py::test_vip_discount_exact - AssertionError: expected 80 got 100
+[hypercompact: exit=1]
 ```
 
 The failure stays. The passing lines are on disk, so they still describe that run after you change the code.

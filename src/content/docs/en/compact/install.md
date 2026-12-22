@@ -17,7 +17,9 @@ hypercomp status
 
 The script needs `curl` or `wget`, and `sha256sum` or `shasum`. It puts `hypercomp` in `~/.local/bin` and runs `hypercomp install`. Because the script arrives through a pipe, that setup step asks nothing and writes configuration for all four clients, including ones you do not have installed.
 
-`hypercomp status` lists each client with `INSTALLED`, `MCP`, `MODE` and the configuration path. Start a new client session afterwards and accept any hook prompts.
+`hypercomp status` lists each client with `INSTALLED`, `MCP`, `MODE` and the configuration path. Start a new client session afterwards. If the client shows a hook prompt, review it before you accept: the command should run your `hypercomp` with `handle` and the client name.
+
+Saved output may contain sensitive data. Read [security](/hyperai/docs/compact/security/) before you use it on private work.
 
 The script checks the release signature when `openssl` can verify Ed25519 (OpenSSL 3). Otherwise it warns, checks only the SHA-256 checksum, and you should run `hypercomp update`, which always verifies the signature.
 
@@ -38,7 +40,7 @@ export PATH="$HOME/.local/bin:$PATH"
 | Only this repository | `hypercomp install codex --scope project` |
 | Record eligible output without changing it | `hypercomp install claude --mode observe` |
 
-For `--scope project`, run the command from the repository root or pass `--dir PATH`. Run without a target in a terminal, `hypercomp install` opens a menu with the clients it finds on `PATH`, plus the response skill (on by default), the mode and the scope. Move with the arrow keys, toggle with space, confirm with enter and quit with `q`.
+For `--scope project`, run the command from the repository root or pass `--dir PATH`. Check that setup with `hypercomp status --scope project`, because plain `hypercomp status` shows only your user setup. Run without a target in a terminal, `hypercomp install` opens a menu with the clients it finds on `PATH`, plus the response skill (on by default), the mode and the scope. Move with the arrow keys, toggle with space, confirm with enter and quit with `q`.
 
 ## What setup writes
 

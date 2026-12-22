@@ -24,7 +24,7 @@ Imprime el directorio de estado.
 | Límite | 64 MiB por sesión |
 | Conservación | Se borran 24 horas después de cerrar la sesión, en una limpieza posterior |
 
-El estado se separa por cliente y repositorio. Los archivos no están cifrados.
+El estado se separa por cliente y repositorio. Los archivos no están cifrados. No expongas el [relay de API](/hyperai/es/docs/compact/reference/proxy/) ni su token a procesos que no sean de confianza.
 
 Para borrar ya la salida guardada, detén los procesos que usan Hypercompact y borra el directorio de la sesión dentro del directorio de estado. Esa salida ya no se podrá recuperar. Desinstalar no la borra.
 
@@ -32,7 +32,7 @@ Para borrar ya la salida guardada, detén los procesos que usan Hypercompact y b
 
 Hypercompact reescribe los comandos antes de ejecutarlos y su lista de comandos excluidos es una lista de bloqueo: casi todos los demás se envuelven, incluidos los que modifican o borran archivos.
 
-- **Codex CLI:** el hook devuelve `permissionDecision: "allow"` en cada comando reescrito. Comprueba que encaje con tus ajustes de aprobación.
+- **Codex CLI:** el hook devuelve `permissionDecision: "allow"` en cada comando reescrito, porque Codex solo acepta un comando reescrito con `allow`. Comprueba que encaje con tus ajustes de aprobación.
 - **Antigravity:** el hook devuelve `ask` en cada `run_command`.
 - **Claude Code:** el hook devuelve el comando reescrito sin decisión de permisos.
 

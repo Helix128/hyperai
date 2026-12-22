@@ -50,7 +50,7 @@ hypercomp around 0123456789ab --context 2 "FAILED"
 
 These print JSON. `facts` gives sizes and line counts, `search` returns matching lines and `around` adds the lines near each match. All their options are in the [command reference](/hyperai/docs/compact/reference/hooks-cli/).
 
-Saved originals are removed 24 hours after their session closes.
+Saved originals are temporary. See [how long they are kept](/hyperai/docs/compact/security/).
 
 ## See what you saved
 

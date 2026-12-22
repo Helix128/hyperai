@@ -14,7 +14,7 @@ hypercomp install agy
 hypercomp status
 ```
 
-Añade `--scope project` para el repositorio actual. El directorio del plugin es `~/.gemini/config/plugins/hypercompact/` para tu usuario y `.agents/plugins/hypercompact/` para un proyecto. Abre una sesión nueva.
+Añade `--scope project` para el repositorio actual. El directorio del plugin es `~/.gemini/config/plugins/hypercompact/` para tu usuario y `.agents/plugins/hypercompact/` para un proyecto. Abre una sesión nueva. Si la instalación es de proyecto, compruébala con `hypercomp status --scope project`.
 
 ## Qué cambia en tus sesiones
 
@@ -30,6 +30,8 @@ hypercomp agy stats
 hypercomp agy sessions
 hypercomp agy show 0123456789ab --lines 2:41
 ```
+
+Después de que el agente ejecute un comando con salida larga, un `changed_bash_events` mayor que 0 indica que al menos una salida se acortó. Si sigue en 0, consulta la [solución de problemas](/hyperai/es/docs/compact/troubleshooting/).
 
 `hypercomp agy` sin más inicia `agy` sin modificar. Si el cliente no carga el plugin, revisa el directorio anterior.
 

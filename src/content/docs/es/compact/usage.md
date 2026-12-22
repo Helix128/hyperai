@@ -50,7 +50,7 @@ hypercomp around 0123456789ab --context 2 "FAILED"
 
 Imprimen JSON. `facts` da tamaños y recuento de líneas, `search` devuelve las líneas que coinciden y `around` añade las líneas cercanas a cada coincidencia. Todas sus opciones están en la [referencia de comandos](/hyperai/es/docs/compact/reference/hooks-cli/).
 
-Los originales guardados se borran 24 horas después de cerrarse su sesión.
+Los originales guardados son temporales. Consulta [cuánto tiempo se conservan](/hyperai/es/docs/compact/security/).
 
 ## Ver lo que ahorraste
 

@@ -1,6 +1,6 @@
 ---
 title: How it works
-description: Follow a tool result from the client to the shorter view, and see how the code is organized.
+description: Follow tool output from the client to the shorter view, and see how the code is organized.
 order: 30
 group: Background
 ---

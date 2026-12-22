@@ -40,7 +40,7 @@ hypercomp codex show ID --session SESSION_ID
 hypercomp codex stats --session SESSION_ID
 ```
 
-`search`, `around` y `facts` funcionan igual, con las [mismas opciones](/hyperai/es/docs/compact/reference/hooks-cli/). Dentro de la sesión iniciada `HC_CODEX_SESSION` está definida, así que `--session` es opcional. Ejecútalos desde el mismo repositorio.
+`search`, `around` y `facts` funcionan igual, con las [opciones de búsqueda](/hyperai/es/docs/compact/reference/hooks-cli/) y `--session`. No admiten `--dir` ni `--agent`. Dentro de la sesión iniciada `HC_CODEX_SESSION` está definida, así que `--session` es opcional. Ejecútalos desde el mismo repositorio.
 
 - `hypercomp codex report [--session ID]` muestra una sesión guardada, o lee JSON o SSE de Responses desde stdin.
 - `hypercomp codex doctor` indica si están Codex y una clave de API, y dónde va el estado.
@@ -61,8 +61,8 @@ El relay guarda cada original antes de reenviar, y los reintentos reutilizan la 
 | Petición de más de 64 MiB | HTTP 413 |
 | Petición de más de 4 MiB | Se reenvía sin cambios, o HTTP 413 si la sesión ya acortó salida |
 
-Una sesión almacena hasta 64 MiB y se borra 24 horas después de cerrarse.
+Una sesión almacena hasta 64 MiB. Consulta [cuánto tiempo se conserva](/hyperai/es/docs/compact/security/).
 
 ## Red
 
-El relay escucha en `127.0.0.1` en un puerto aleatorio. Codex se autentica con un token local aleatorio y el relay añade tu clave real al reenviar. El proceso de Codex iniciado no recibe la variable de la clave. Acepta `POST /v1/responses` y `/v1/responses/compact`.
+El relay escucha en `127.0.0.1` en un puerto aleatorio. Codex se autentica con un token local aleatorio y el relay añade tu clave real al reenviar. El proceso de Codex iniciado no recibe la variable de la clave. Acepta `POST /v1/responses` y `/v1/responses/compact`. No expongas el relay ni su token a procesos que no sean de confianza.

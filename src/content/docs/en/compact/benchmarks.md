@@ -8,6 +8,9 @@ group: Background
 Judge how much Hypercompact may save you, then measure your own work with `hypercomp stats`.
 
 ```sh
+git clone https://github.com/Helix128/hypercompact.git
+cd hypercompact
+go build -o /tmp/hypercomp ./cmd/hypercomp
 python3 tests/hooks_bench.py /tmp/hypercomp
 ```
 
@@ -48,11 +51,6 @@ These used v0.1.x. With the response skill, output tokens fell 60.5% on Opus 5.5
 
 ## Reproduce
 
-From a checkout of the repository, with Python 3 and Go:
-
-```sh
-go build -o /tmp/hypercomp ./cmd/hypercomp
-python3 tests/hooks_bench.py /tmp/hypercomp
-```
+The commands at the top of this page build the current checkout and run the local benchmark. They need Git, Go and Python 3.
 
 For the comparison, build `b869f3e` in another checkout and pass its path. Full data, live commands and other suites are in [results.md](https://github.com/Helix128/hypercompact/blob/main/docs/benchmarks/results.md) and [evaluation.md](https://github.com/Helix128/hypercompact/blob/main/docs/benchmarks/evaluation.md). Live runs use your subscription or API quota.
