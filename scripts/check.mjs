@@ -86,7 +86,7 @@ function selfTest() {
     `<link rel="canonical" href="https://helix128.github.io/hyperai/">`,
     `<link rel="alternate" hreflang="es" href="https://helix128.github.io/hyperai/es/">`,
     `<img src="/hyperai/favicon.svg">`,
-    `@font-face{src:url(/hyperai/fonts/barlow-condensed-700.woff2)}`,
+    `@font-face{src:url(/hyperai/fonts/unbounded-var.woff2)}`,
   ];
   for (const sample of good) assert.deepEqual(scan(sample), [], `self-test: false alarm on ${sample}`);
   for (const sample of [`<p>one \u2014 two</p>`, `<li><a href="/hyperai/">go \u2014 now</a></li>`]) assert.ok(emDashes(sample).length > 0, `self-test: missed em dash in ${sample}`);
@@ -297,12 +297,24 @@ function sourcesSelfTest() {
   }
 }
 
-// Performance budget. Ceilings sit ~10% above measured values; they only ever go down.
-// T033 (2026-12-16), after the humanize pass removed glows, blur, counters, cards and the mobile shader:
-// landing HTML+CSS+JS gzip 21.5 KB (EN 21,245 / ES 21,477) -> 23.7 KB; woff2 faces 105.8 KB -> 116 KB
-// (unchanged; 22 KB of it is the unreferenced barlow-condensed face, drop it to reach ~83 KB);
-// heaviest docs page (es/docs/coop/workflows) 13.5 KB -> 14.7 KB.
-export const BUDGET = { landingTextGzip: 23_700, fontsTotal: 116_000, docsPageTextGzip: 14_700 };
+// AC-007: the three families, one OFL text each, and no font file that the CSS does not load.
+const FAMILIES = ['unbounded', 'hanken-grotesk', 'spline-sans-mono'];
+const FONT_SET = FAMILIES.flatMap((f) => [`fonts/${f}-var.woff2`, `fonts/OFL-${f}.txt`]);
+const isLicense = (rel) => /^fonts\/OFL[^/]*\.txt$/.test(rel);
+
+// `rels` are the shipped paths under dist; `css` is every CSS and HTML body joined.
+export function checkFonts(rels, css) {
+  const shipped = rels.filter((r) => r.startsWith('fonts/') || /\.(woff2?|ttf|otf|eot)$/i.test(r));
+  const loaded = new Set([...css.matchAll(CSS_URL)].map((m) => value(m).split(/[?#]/)[0]));
+  return [
+    ...FONT_SET.filter((r) => !shipped.includes(r)).map((r) => `${r}: missing`),
+    ...shipped.filter((r) => !FONT_SET.includes(r)).map((r) => `${r}: not one of the three families or their licenses`),
+    ...shipped.filter((r) => r.endsWith('.woff2') && !loaded.has(BASE + r)).map((r) => `${r}: no CSS url() loads it`),
+  ];
+}
+
+// AC-036: gzip bytes, except the fonts, which are already compressed.
+export const BUDGET = { homeTextGzip: 48_000, fontsTotal: 135_000, docsPageTextGzip: 14_700 };
 
 // Every built script and stylesheet a page loads, following static and dynamic imports.
 // `read(rel)` returns the file's text, or undefined when there is no such file.
@@ -328,6 +340,22 @@ export function checkBudget(html, read, limit) {
 }
 
 function assetsSelfTest() {
+  const css = FAMILIES.map((f) => `@font-face{src:url('/hyperai/fonts/${f}-var.woff2') format('woff2')}`).join('');
+  assert.deepEqual(checkFonts([...FONT_SET, 'index.html'], css), [], 'self-test: fonts false alarm');
+  const bad = [
+    [[...FONT_SET, 'fonts/extra.woff2'], `${css}a{src:url(/hyperai/fonts/extra.woff2)}`, /extra\.woff2: not one of/],
+    [[...FONT_SET, '_astro/x.ttf'], css, /x\.ttf: not one of/],
+    [FONT_SET.filter((r) => r !== 'fonts/OFL-unbounded.txt'), css, /OFL-unbounded\.txt: missing/],
+    [[...FONT_SET, 'fonts/OFL.txt'], css, /OFL\.txt: not one of/],
+    [FONT_SET.filter((r) => r !== 'fonts/unbounded-var.woff2'), css, /unbounded-var\.woff2: missing/],
+    [FONT_SET, css.replace('fonts/unbounded-var', 'fonts/other'), /unbounded-var\.woff2: no CSS url/],
+  ];
+  for (const [rels, body, reason] of bad) {
+    const errors = checkFonts(rels, body);
+    assert.ok(errors.length === 1 && reason.test(errors[0]), `self-test: expected ${reason}, got ${JSON.stringify(errors)}`);
+  }
+  assert.ok(isLicense('fonts/OFL-unbounded.txt') && !isLicense('fonts/x.txt') && !isLicense('docs/OFL.txt'), 'self-test: license exemption');
+
   // Random text does not compress, so each sample chunk weighs about what its length says.
   const heavy = `/*${Array.from({ length: 4000 }, () => Math.random().toString(36).slice(2)).join('')}*/`;
   const read = (files) => (rel) => files[rel];
@@ -395,30 +423,27 @@ for (const k of ['docs/coop/workflows/index.html', 'es/docs/coop/workflows/index
 
 for (const [rel, html] of Object.entries(htmlPages)) assert.deepEqual(emDashes(html), [], `${rel}: ${emDashes(html).join(', ')}`);
 
-// OFL.txt is the font's license text, not markup; it is exempt from the scan.
-for (const f of text.filter((f) => !f.endsWith('OFL.txt'))) {
+const rels = all.map((f) => f.slice(DIST.length));
+
+// Font license texts are not markup, so they are exempt from the scan.
+for (const f of text.filter((f) => !isLicense(f.slice(DIST.length)))) {
   const errors = scan(readFileSync(f, 'utf8'));
   assert.deepEqual(errors, [], `${f}:\n  ${errors.join('\n  ')}`);
 }
-assert.ok(all.some((f) => f.endsWith('fonts/barlow-condensed-700.woff2')), 'self-hosted font');
-assert.ok(all.some((f) => f.endsWith('fonts/OFL.txt')), 'font license');
 
-const ttf = all.filter((f) => /\.ttf$/i.test(f));
-assert.deepEqual(ttf, [], `fonts must ship as woff2, found TTF: ${ttf.join(', ')}`);
+const styles = all.filter((f) => /\.(html|css)$/.test(f)).map((f) => readFileSync(f, 'utf8')).join('\n');
+assert.deepEqual(checkFonts(rels, styles), [], `fonts:\n  ${checkFonts(rels, styles).join('\n  ')}`);
+const fontBytes = rels.filter((r) => r.endsWith('.woff2')).reduce((n, r) => n + statSync(join(DIST, r)).size, 0);
+assert.ok(fontBytes <= BUDGET.fontsTotal, `font budget: ${fontBytes} > ${BUDGET.fontsTotal} bytes`);
 for (const rel of ['index.html', 'es/index.html']) {
-  const html = readFileSync(join(DIST, rel), 'utf8');
-  const fontHrefs = [...html.matchAll(/<link[^>]*rel="preload"[^>]*as="font"[^>]*>/g)].map((m) => m[0]);
+  const fontHrefs = [...htmlPages[rel].matchAll(/<link[^>]*rel="preload"[^>]*as="font"[^>]*>/g)].map((m) => m[0]);
   assert.ok(fontHrefs.length > 0, `${rel}: font preload present`);
   for (const tag of fontHrefs) assert.ok(/type="font\/woff2"/.test(tag) && /\bcrossorigin\b/.test(tag), `${rel}: preload must be woff2 + crossorigin: ${tag}`);
 }
-const fontFiles = all.filter((f) => /\/fonts\/.*\.woff2$/.test(f));
-assert.ok(fontFiles.length >= 8, `woff2 faces missing (found ${fontFiles.length})`);
-const fontBytes = fontFiles.reduce((n, f) => n + statSync(f).size, 0);
-assert.ok(fontBytes <= BUDGET.fontsTotal, `font budget: ${fontBytes} > ${BUDGET.fontsTotal} bytes`);
-const rels = all.map((f) => f.slice(DIST.length));
+
 const readAsset = (rel) => (rels.includes(rel) ? readFileSync(join(DIST, rel), 'utf8') : undefined);
 for (const rel of ['index.html', 'es/index.html', ...docsKeys]) {
-  const limit = docsKeys.includes(rel) ? BUDGET.docsPageTextGzip : BUDGET.landingTextGzip;
+  const limit = docsKeys.includes(rel) ? BUDGET.docsPageTextGzip : BUDGET.homeTextGzip;
   assert.deepEqual(checkBudget(htmlPages[rel], readAsset, limit), [], `${rel}: ${checkBudget(htmlPages[rel], readAsset, limit).join(', ')}`);
 }
 

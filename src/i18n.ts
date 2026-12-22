@@ -21,11 +21,9 @@ const en = {
   skip: 'Skip to content',
   nav: {
     label: 'Primary',
-    install: 'Install',
     docs: 'Docs',
     compact: 'Hypercompact',
     coop: 'Hypercoop',
-    together: 'Together',
     lang: 'Language',
     github: 'GitHub',
     reposLabel: 'GitHub repositories',
@@ -155,11 +153,9 @@ const es: Widen<Strings> = {
   skip: 'Saltar al contenido',
   nav: {
     label: 'Principal',
-    install: 'Instalar',
     docs: 'Docs',
     compact: 'Hypercompact',
     coop: 'Hypercoop',
-    together: 'Juntas',
     lang: 'Idioma',
     github: 'GitHub',
     reposLabel: 'Repositorios en GitHub',

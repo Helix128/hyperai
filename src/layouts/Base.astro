@@ -2,21 +2,36 @@
 import '../styles/tokens.css';
 import '../styles/global.css';
 import '../styles/motion.css';
+import { strings } from '../i18n';
 
 interface Props {
   lang: 'en' | 'es';
   title: string;
   description: string;
+  /** Defaults to the home page of `lang`. */
+  canonical?: string;
+  /** hreflang pair; defaults to the two home pages, null when the page has no twin. */
+  alternates?: { en: string; es: string } | null;
+  skip?: string;
+  htmlAttrs?: Record<string, string>;
+  bodyAttrs?: Record<string, string>;
 }
 
-const { lang, title, description } = Astro.props;
 const base = import.meta.env.BASE_URL;
-const site = Astro.site!.origin;
-const enUrl = `${site}${base}`;
-const esUrl = `${site}${base}es/`;
+const home = { en: `${Astro.site!.origin}${base}`, es: `${Astro.site!.origin}${base}es/` };
+const {
+  lang,
+  title,
+  description,
+  canonical = home[lang],
+  alternates = home,
+  skip = strings[lang].skip,
+  htmlAttrs,
+  bodyAttrs,
+} = Astro.props;
 ---
 <!doctype html>
-<html lang={lang}>
+<html lang={lang} {...htmlAttrs}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -24,35 +39,24 @@ const esUrl = `${site}${base}es/`;
     <meta name="description" content={description} />
     <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content="#050608" />
-    <link rel="canonical" href={lang === 'en' ? enUrl : esUrl} />
-    <link rel="alternate" hreflang="en" href={enUrl} />
-    <link rel="alternate" hreflang="es" href={esUrl} />
-    <link rel="alternate" hreflang="x-default" href={enUrl} />
+    <link rel="canonical" href={canonical} />
+    {alternates && (
+      <>
+        <link rel="alternate" hreflang="en" href={alternates.en} />
+        <link rel="alternate" hreflang="es" href={alternates.es} />
+        <link rel="alternate" hreflang="x-default" href={alternates.en} />
+      </>
+    )}
     <link rel="icon" href={`${base}favicon.svg`} type="image/svg+xml" />
-    <link
-      rel="preload"
-      as="font"
-      type="font/woff2"
-      href={`${base}fonts/Bricolage_Grotesque_Bold.woff2`}
-      crossorigin
-    />
-    <link
-      rel="preload"
-      as="font"
-      type="font/woff2"
-      href={`${base}fonts/Figtree-Regular.woff2`}
-      crossorigin
-    />
+    <link rel="preload" as="font" type="font/woff2" href={`${base}fonts/unbounded-var.woff2`} crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href={`${base}fonts/hanken-grotesk-var.woff2`} crossorigin />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:type" content="website" />
-    <script is:inline>
-      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        document.documentElement.classList.add('has-motion');
-      }
-    </script>
+    <slot name="head" />
   </head>
-  <body>
+  <body {...bodyAttrs}>
+    <a class="skip-link" href="#main">{skip}</a>
     <slot />
   </body>
 </html>

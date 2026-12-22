@@ -1,86 +1,20 @@
-/* Static-first safe defaults: all content visible and unshifted without JS */
-[data-reveal] {
-  opacity: 1;
-  transform: none;
-}
-
-button:active,
-.header-btn:active {
+/* Shared state transitions */
+button:active {
   transform: scale(0.97);
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .cmd-prompt {
-    transition: transform var(--dur-state) var(--ease-out-expo);
-  }
-
-  html.has-motion {
-    scroll-behavior: smooth;
-  }
-
-  html.has-motion .hero-beat {
-    animation: hero-enter 520ms var(--ease-out-expo) both;
-  }
-
-  html.has-motion .hero-beat-1 {
-    animation-delay: 0ms;
-  }
-
-  html.has-motion .hero-beat-2 {
-    animation-delay: 75ms;
-  }
-
-  html.has-motion .hero-beat-3 {
-    animation-delay: 145ms;
-  }
-
-  html.has-motion [data-reveal='pending'] {
-    opacity: 0;
-    transform: translateY(14px);
-  }
-
-  html.has-motion [data-reveal='visible'] {
-    opacity: 1;
-    transform: none;
-    transition:
-      opacity var(--dur-reveal) var(--ease-out-expo),
-      transform var(--dur-reveal) var(--ease-out-expo);
-  }
-
-  html.has-motion [data-reveal='visible'][data-reveal-delay='1'] {
-    transition-delay: 80ms;
-  }
-}
-
-@keyframes hero-enter {
-  from {
-    opacity: 0;
-    transform: translateY(14px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-/* Reduced motion & manual pause safety */
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
 
-  .hero-beat,
-  [data-reveal],
-  [data-reveal='pending'],
-  [data-reveal='visible'] {
-    animation: none;
-    transition: none;
-    opacity: 1;
-    transform: none;
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
   }
 
-  button:active,
-  .header-btn:active {
+  button:active {
     transform: none;
   }
 }

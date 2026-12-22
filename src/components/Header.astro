@@ -1,0 +1,62 @@
+---
+import { REPO, strings, type Lang } from '../i18n';
+import Mark from './Mark.astro';
+
+interface Props {
+  lang: Lang;
+  /** This page in each language. */
+  urls: Record<Lang, string>;
+  /** On the home page the product links go to its own sections. */
+  home?: boolean;
+  /** `docs` is the docs home; a product is one of its pages. */
+  current?: 'docs' | 'compact' | 'coop';
+  /** Replaces the home strings where the docs have their own. */
+  labels?: { label: string; docs: string; lang: string };
+}
+
+const { lang, urls, home = false, current, labels } = Astro.props;
+const t = strings[lang].nav;
+const l = labels ?? t;
+const base = import.meta.env.BASE_URL;
+const root = lang === 'es' ? `${base}es/` : base;
+const docs = `${root}docs/`;
+const products = [
+  { key: 'compact', name: 'Hypercompact' },
+  { key: 'coop', name: 'Hypercoop' },
+] as const;
+const repos = [
+  { href: REPO.hypercompact, name: 'Hypercompact' },
+  { href: REPO.hypercoop, name: 'Hypercoop' },
+];
+---
+<header class="site-header">
+  <div class="wrap header-bar">
+    <a class="brand" href={root}>
+      <Mark />
+      <span translate="no">HyperAI</span>
+    </a>
+
+    <nav class="site-nav" aria-label={l.label}>
+      {products.map((p) => (
+        <a class="nav-extra" translate="no" href={home ? `#${p.key}` : `${docs}${p.key}/`} aria-current={current === p.key ? 'true' : undefined}>{p.name}</a>
+      ))}
+      <a href={docs} aria-current={current === 'docs' ? 'page' : undefined}>{l.docs}</a>
+      <button type="button" class="nav-extra" popovertarget="repos">{t.github}</button>
+    </nav>
+
+    <div class="header-controls">
+      <div class="lang-switch" aria-label={l.lang} role="group">
+        {(['en', 'es'] as const).map((code) => (
+          <a lang={code} hreflang={code} aria-current={lang === code ? 'page' : undefined} href={urls[code]}>{code.toUpperCase()}</a>
+        ))}
+      </div>
+      <slot name="controls" />
+    </div>
+
+    <div id="repos" popover role="region" aria-label={t.reposLabel}>
+      {repos.map((r) => (
+        <a href={r.href} target="_blank" rel="noopener noreferrer" translate="no">{r.name}</a>
+      ))}
+    </div>
+  </div>
+</header>
