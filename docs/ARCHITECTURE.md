@@ -8,10 +8,10 @@ Astro (static output), pnpm, Node 22+. No UI framework, no CSS framework. Native
 - `astro.config.mjs`: `site: 'https://helix128.github.io'`, `base: '/hyperai'`.
 - `src/i18n.ts`: EN and ES copy dictionaries (single source of strings).
 - `src/layouts/Base.astro`: `<html lang>`, head, hreflang, font preload.
-- `src/components/Landing.astro`: whole page, takes `lang`.
+- `src/components/Home.astro`: the home page, takes `lang` (see Site Redesign).
 - `src/styles/global.css`: tokens and layout.
 - `src/pages/index.astro`, `src/pages/es/index.astro`: thin wrappers.
-- `public/fonts/barlow-condensed-700.woff2`, `public/fonts/OFL.txt`, `public/favicon.svg`. Brand marks (HC monogram, Hypercoop octagon branch) are inline SVG in components; no raster assets.
+- `public/fonts/`: Unbounded, Hanken Grotesk and Spline Sans Mono as woff2 with one OFL file each; `public/favicon.svg`. Brand marks (HC monogram, Hypercoop octagon branch) are inline SVG in components; the only rasters are still pictures of the scenes in `public/home/`.
 - `scripts/check.mjs`: post-build assertions for AC-001..004, AC-007, AC-009, with a built-in self-test on bad samples (AC-014).
 - `.github/workflows/pages.yml`.
 
@@ -29,7 +29,7 @@ Copy dictionary `{ en: Strings, es: Strings }`; install commands live once in `s
 
 - `DESIGN.md`, `.impeccable/design.json`: written after the finish review (T003).
 
-Dark redesign: Landing owns hero, navigation, installation and copy. Details.astro owns examples, benchmark, graph, Together and native disclosure, with scoped styles.
+The home page is built from look D (see Site Redesign).
 
 Brand deliverables live in brand/ outside the Astro build. Local static HTML doubles as print source. Offline render tooling and licensed assets ship with the kit.
 
@@ -74,3 +74,19 @@ A Go module in `installer/`, built apart from the site. Go gives one static file
 - Detection never blocks the first frame: `hypercomp status` runs each client's `--version`, which can take seconds, so it runs in the background with a time limit.
 - `hypercoop setup` registers the bare command `hypercoop`, so a directory missing from `PATH` breaks the clients; the result shows that warning first.
 - `public/install.sh` and `public/install.ps1` are the entry points served by the site. `.github/workflows/installer.yml` tests on Linux and Windows and publishes on `v*` tags; the site deployment does not depend on it.
+
+## Site Redesign
+
+The home page moves look D from `.hypercoop/local/prototypes/site-look/d/` into the site. The prototype is Git-ignored: it is a source to copy from, never imported.
+
+- `src/styles/tokens.css`: colors, type sizes, spacing, radii and the page's left edge. `src/styles/global.css`: base elements, header, footer, buttons and disclosure, used by home and docs. `src/styles/motion.css`: shared state transitions. `src/styles/home.css`: only the home page, with the command box. `src/styles/docs.css`: only the docs shell and prose.
+- `src/layouts/Base.astro`: head, fonts, language links and the skip link for home and docs. `src/components/Header.astro` and `src/components/Footer.astro` serve both; the header takes the language, the current section and the address of the same page in the other language.
+- `src/components/Home.astro`: the home page from `lang`, composed of `Hero.astro`, `Fold.astro` and `Streams.astro` in `src/components/home/`. It replaces `Landing.astro` and `Details.astro`.
+- `src/scripts/home/`: `motion.ts` (springs and eases, pause state, which scene may draw, visibility and resolution), `water.ts`, `fold.ts` and `streams.ts` (one scene each: `init`, `resize`, `draw`, with context loss handled), and `page.ts` (starts the scenes, copy buttons, command choice). Scenes read their text and sizes from the static HTML, so markup stays the single source of words. Plain TypeScript and WebGL2, no dependency.
+- `src/i18n.ts`: all home texts in both languages and the four install commands. The 251 example lines are generated once from a small function and rendered into the static HTML.
+- A scene that cannot start leaves the static page as it is: a finished picture (`webp` or inline SVG) with the texts beside it.
+- Docs load no scene script.
+- `Base.astro` has a `head` slot and accepts attributes for `html` and `body`. `Header.astro` has a `controls` slot: the home page puts the pause button there, the docs their menu button. The home page always has the anchors `#install`, `#compact` and `#coop`, because docs link to them and `pnpm check` tests that.
+- `home.css` holds the page layout; styles of one scene live in its component. `page.ts` and `motion.ts` are fixed by T042, and scene tasks change only their own script and component. Labels that change come from `data-` attributes in the HTML.
+- `scripts/browser-check.mjs` drives an installed Chrome over its debugging port with Node's own WebSocket, so it adds no dependency. It runs by hand, not in `pnpm check`. Scenes expose a function that draws a given moment only when built with a test flag; it does not ship.
+- The word scan rejects `seed:` in built scripts, so no object key may be named `seed`.
