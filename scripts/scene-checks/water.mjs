@@ -1,8 +1,77 @@
 // Checks of the real water scene and its opening; run by scripts/browser-check.mjs.
+
+/**
+ * Runs in the page, on the moment the scene is holding. Reads the canvas itself and
+ * returns every text over it that is under 4.5:1 against the brightest water behind it.
+ */
+export function lowContrast() {
+  const { water } = window.sceneTest;
+  const hero = document.querySelector('.hero');
+  const canvas = hero.querySelector('canvas');
+  const base = hero.getBoundingClientRect();
+  const k = canvas.width / base.width;
+  const copy = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  copy.canvas.width = canvas.width;
+  copy.canvas.height = canvas.height;
+  const read = (letters) => {
+    water.letters(letters);
+    copy.drawImage(canvas, 0, 0);
+    return copy.getImageData(0, 0, canvas.width, canvas.height).data;
+  };
+  const lit = read(true);
+  const bare = read(false);
+  water.letters(true);
+  const linear = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  const light = (d, i) => 0.2126 * linear(d[i] / 255) + 0.7152 * linear(d[i + 1] / 255) + 0.0722 * linear(d[i + 2] / 255);
+  const pixels = (r, fn) => {
+    for (let y = Math.max(0, Math.floor((r.top - base.top) * k)); y < Math.min(canvas.height, (r.bottom - base.top) * k); y++)
+      for (let x = Math.max(0, Math.floor((r.left - base.left) * k)); x < Math.min(canvas.width, (r.right - base.left) * k); x++) fn((y * canvas.width + x) * 4);
+  };
+  const rings = water.state().rings;
+  const low = [];
+  const range = document.createRange();
+  for (const el of hero.querySelectorAll('h1, .lede, .note, .os button[aria-pressed="false"], .result-head span, .summary li, .hint')) {
+    // Not meant to be read yet, or stepped back while the whole original is on show.
+    if ([el, el.closest('li, .result-head, .result-foot, .lede, .cta')].some((e) => e && Number(getComputedStyle(e).opacity) < 0.9)) continue;
+    // Small text inside a recall ring is masked away while the original shows there.
+    const masked = el.closest('.summary, .result-head, .hint');
+    const hidden = (i) => masked && rings.some((r) => Math.hypot((i / 4) % canvas.width / k - r.x, Math.floor(i / 4 / canvas.width) / k - r.y) < r.r);
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let node; (node = walk.nextNode()); ) {
+      if (!node.data.trim()) continue;
+      range.selectNodeContents(node);
+      let back = 0;
+      let text;
+      if (el.tagName === 'H1') {
+        // The letters are in the water: the lit ones against what is behind them.
+        const letters = [];
+        for (const r of range.getClientRects())
+          pixels(r, (i) => {
+            const a = light(lit, i);
+            if (a > 0.45 && a - light(bare, i) > 0.3) {
+              letters.push(a);
+              back = Math.max(back, light(bare, i));
+            }
+          });
+        if (!letters.length) continue;
+        text = letters.sort((a, b) => a - b)[Math.floor(letters.length / 2)];
+      } else {
+        const color = getComputedStyle(node.parentElement).color.match(/[\d.]+/g).map(Number);
+        text = light([...color, 255], 0);
+        for (const r of range.getClientRects()) pixels(r, (i) => hidden(i) || (back = Math.max(back, light(bare, i))));
+      }
+      const ratio = (text + 0.05) / (back + 0.05);
+      if (ratio < 4.5) low.push(`${node.data.trim().slice(0, 24)} ${ratio.toFixed(2)}`);
+    }
+  }
+  return low;
+}
 export default async function ({ test, assert, open, evaluate, run, send, sleep, key, motion, noErrors, shot }) {
   const opening = () => evaluate(`document.documentElement.classList.contains('opening')`);
   const state = () => evaluate('window.sceneTest.water.state()');
   const headline = () => evaluate(`getComputedStyle(document.querySelector('h1')).color`);
+  // A case run alone starts on a blank page, where storage is out of reach.
+  const clear = () => evaluate(`try { localStorage.clear(); } catch {}`);
   /** A visit as if it were the first one of the tab. */
   const fresh = async (lang = 'en', size = [1280, 800]) => {
     await evaluate(`try { localStorage.clear(); sessionStorage.clear(); } catch {}`);
@@ -37,6 +106,9 @@ export default async function ({ test, assert, open, evaluate, run, send, sleep,
         const lines = [...document.querySelectorAll('.summary li')];
         if (!at.lines && lines.every((li) => getComputedStyle(li).opacity > 0.9) && !open) at.lines = t;
         const story = window.sceneTest?.water?.state().story;
+        // The 251 lines are on show from about 1.3 to 2.7 s of the story.
+        if (!at.shown && story >= 1.3) at.shown = t;
+        if (!at.swept && story >= 2.7) at.swept = t;
         if (!at.end && story >= 7) at.end = t;
       }
       if (!at.end) requestAnimationFrame(tick);
@@ -56,6 +128,7 @@ export default async function ({ test, assert, open, evaluate, run, send, sleep,
       assert.ok(await until('window.readable.end', 9000), 'the opening never ended');
       const at = await evaluate('window.readable');
       for (const q of ['.brand', 'h1', '.lede', '.cta .sh .cmd']) assert.ok(at[q] <= 2.5, `${size}: ${q} readable at ${at[q]} s`);
+      assert.ok(at.swept - at.shown >= 1, `${size}: the original lines showed for ${at.swept - at.shown} s`);
       assert.ok(at.lines <= 6, `${size}: four lines at ${at.lines} s`);
       assert.ok(at.end <= 7.2, `${size}: opening ended at ${at.end} s`);
       assert.equal(await opening(), false);
@@ -124,6 +197,16 @@ export default async function ({ test, assert, open, evaluate, run, send, sleep,
     await remove();
   });
 
+  await test('real water: a late start skips the opening instead of rushing it', async () => {
+    const remove = await before(`document.fonts.load = () => new Promise((done) => setTimeout(done, 1100))`);
+    await fresh();
+    assert.ok(await until(`document.querySelector('.hero').hasAttribute('data-running')`, 3000));
+    await sleep(200);
+    assert.equal(await opening(), false);
+    assert.equal((await state()).story, 7);
+    await remove();
+  });
+
   await test('real water: a key speeds the opening to its end without a cut', async () => {
     await fresh('en', [390, 700]);
     await until('window.sceneTest?.water?.state().story > 0.3', 3000);
@@ -154,7 +237,7 @@ export default async function ({ test, assert, open, evaluate, run, send, sleep,
   });
 
   await test('real water: a tap brings lines back for a while, the button until pressed again', async () => {
-    await evaluate(`localStorage.clear()`);
+    await clear();
     await open('en');
     const click = async (x, y) => {
       for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
@@ -177,6 +260,16 @@ export default async function ({ test, assert, open, evaluate, run, send, sleep,
     let { rings } = await state();
     assert.ok(rings.length === 1 && !rings[0].full && rings[0].r > 100, JSON.stringify(rings));
     await shot('water-tap', false);
+    // A ring running under the lede and the command: what it crosses stays readable.
+    const beside = await run(() => {
+      const r = document.querySelector('.cta').getBoundingClientRect();
+      return [r.right + 25, r.top];
+    });
+    await click(...beside);
+    for (let i = 0; i < 4; i++) {
+      await sleep(150);
+      assert.deepEqual(await run(lowContrast), [], `tap ring, ${i}`);
+    }
     assert.ok(await until('window.sceneTest.water.state().rings.length === 0', 9000), 'the tap ring stayed');
 
     const button = () => run(() => {
@@ -197,45 +290,32 @@ export default async function ({ test, assert, open, evaluate, run, send, sleep,
   });
 
   await test('real water: text over the moving water keeps 4.5:1', async () => {
-    for (const size of [[1440, 900], [390, 844]]) {
-      await fresh('en', size);
-      // From the moment the text is meant to be read, through the ink, to rest.
-      for (const story of [2.5, 3.5, 4.5, 7]) {
-        assert.ok(await until(`window.sceneTest.water.state().story >= ${story}`, 9000));
-        const texts = await run(() => {
-          // The installer has its own solid ground, and the headline is drawn by the scene.
-          const hero = document.querySelector('.hero');
-          return [...hero.querySelectorAll('.lede, .note, .summary li, .result-head span')]
-            .filter((e) => Number(getComputedStyle(e.closest('li, .result-head') ?? e).opacity) > 0.9)
-            .map((e) => {
-              const range = document.createRange();
-              range.selectNodeContents(e);
-              return {
-                text: e.textContent.slice(0, 30),
-                color: getComputedStyle(e).color.match(/[\d.]+/g).map(Number),
-                rects: [...range.getClientRects()].map((r) => [r.left, r.top, r.width, r.height]).filter((r) => r[1] + r[3] < innerHeight),
-              };
-            });
-        });
-        await evaluate(`document.head.insertAdjacentHTML('beforeend', '<style id="bare">.hero * { color: transparent !important; text-shadow: none !important; transition: none !important }</style>')`);
-        const { data } = await send('Page.captureScreenshot');
-        await evaluate(`document.querySelector('#bare').remove()`);
-        const low = await evaluate(`(async () => {
-          const image = await createImageBitmap(await (await fetch('data:image/png;base64,${data}')).blob());
-          const canvas = new OffscreenCanvas(image.width, image.height).getContext('2d');
-          canvas.drawImage(image, 0, 0);
-          const light = (c) => [0.2126, 0.7152, 0.0722].reduce((sum, w, i) => sum + w * (c[i] / 255 <= 0.04045 ? c[i] / 255 / 12.92 : ((c[i] / 255 + 0.055) / 1.055) ** 2.4), 0);
-          return ${JSON.stringify(texts)}.flatMap(({ text, color, rects }) => {
-            let worst = 21;
-            for (const [x, y, w, h] of rects) {
-              const pixels = canvas.getImageData(x, y, Math.max(1, w), Math.max(1, h)).data;
-              for (let i = 0; i < pixels.length; i += 4) worst = Math.min(worst, (light(color) + 0.05) / (light(pixels.subarray(i, i + 3)) + 0.05));
-            }
-            return worst < 4.5 ? [text + ' ' + worst.toFixed(2)] : [];
-          });
-        })()`);
-        assert.deepEqual(low, [], `${size} at ${story} s`);
+    const low = [];
+    for (const [lang, size, text] of [['en', [1440, 900]], ['es', [320, 700]], ['en', [390, 844], '200%']]) {
+      await clear();
+      await open(lang, size);
+      if (text) await evaluate(`document.documentElement.style.fontSize = '32px'`);
+      assert.ok(await until(`document.querySelector('.hero').hasAttribute('data-running')`, 3000));
+      await sleep(300);
+      // Opening moments when the text is meant to be read, then the water at rest.
+      for (const [story, clock] of [[2, 13], [2.6, 13.6], [3.4, 14.4], [5.8, 16.8], [7, 11], [7, 23], [7, 41]]) {
+        await evaluate(`window.sceneTest.water.seek(${story}, ${clock})`);
+        const found = await run(lowContrast);
+        low.push(...found.map((f) => `${lang} ${size[0]} ${text ?? ''} at ${story}/${clock} s: ${f}`));
       }
     }
+    assert.deepEqual(low, []);
+  });
+
+  await test('real water: at low resolution the headline is the page\'s own text', async () => {
+    await open('en');
+    assert.ok(await until(`document.querySelector('.hero').hasAttribute('data-running')`, 3000));
+    const color = () => evaluate(`getComputedStyle(document.querySelector('h1')).color`);
+    assert.match(await color(), /0\)$|transparent/, 'headline shown twice at full resolution');
+    await evaluate('window.sceneTest.water.quality(0.5)');
+    assert.ok(await until('window.sceneTest.water.state().head > 0.99', 8000), 'the headline never took over');
+    await sleep(200);
+    assert.doesNotMatch(await color(), /[,/] ?0\)$/, 'the headline is not visible');
+    await shot('water-low-quality', false);
   });
 }

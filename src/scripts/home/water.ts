@@ -19,8 +19,10 @@ uniform vec4 title;         // headline block: centre, half size
 uniform vec4 reveal;        // opening: centre, radius (below 0: all open)
 uniform vec4 box;           // installer: centre, half size
 uniform vec4 calm;          // lede and command block: centre, half size
-uniform vec4 V[4];          // text blocks where the light is held down
-uniform vec4 Vk;            // and how strongly
+uniform vec4 V[5];          // text: headline, lede, command note, four lines, hint
+uniform float Vk[5];        // how much each is meant to be read now
+uniform float aside;        // 1 on wide screens: the reflections move off the text column
+uniform float headInk, headStill; // the headline in the water: its strength, and refraction off
 uniform sampler2D raw, head, ink;
 out vec4 o;
 float sdBox(vec2 p, vec2 b){ vec2 d = abs(p)-b+8.; return length(max(d,0.))+min(max(d.x,d.y),0.)-8.; }
@@ -73,20 +75,38 @@ void main(){
   float caus = 1./max(abs(1. + s.z*26.), .22);            // flux focusing
   // the lamp drifts to its place while it comes up; floor and surface are
   // pushed by different amounts, which reads as depth
-  vec2 lamp = size*vec2(.3-.11*zoom,.12);
+  vec2 lamp = size*vec2(.3+.12*aside-.11*zoom,.12);
   vec2 mid = size*.5;
   float fall = 1./(1.+dot(p-lamp,p-lamp)/(size.x*size.x*.22+9e4));
   vec2 fp = mid + (p-mid)/(1.+.055*zoom) - vec2(0., 16.*zoom);
-  // the floor
-  float light = (.25+1.15*fall)*(.35+.65*caus)*light0;
-  vec3 c = (vec3(.008,.012,.020) + vec3(.014,.030,.046)*light + vec3(.085,.17,.23)*pow(max(caus-.95,0.),1.35)*(.25+fall)*light0)*(1.+swell*(.4+fall));
   float seen = reveal.z < 0. ? 1. : inside(reveal, p, 260.);
   float re = max(inside(back, p, 70.), inside(back2, p, 70.));
+  // The headline steps back only well inside a recall ring; until then what the ring
+  // brings is held off it, so it is never half faded over bright lines.
+  float gone = smoothstep(.5, .95, re);
+  float kept = 1. - (1.-smoothstep(-6.,46., sdBox(p-title.xy, title.zw)))*(1.-gone);
+  // Under text the light is only turned down, never clipped, so every glint keeps its
+  // shape and falloff. mirror: the lamp's reflections; glow: drop light and ink;
+  // focus: the caustics, far the brightest thing a passing ring makes.
+  const float MIRROR[5] = float[](.35, .45, .66, .62, .66);
+  const float GLOW[5] = float[](.5, .84, .895, .8, .86);
+  const float FOCUS[5] = float[](.82, .96, .975, .94, .96);
+  float mirror = 0., glow = 0., focus = 0.;
+  for (int i=0;i<5;i++){
+    float m = Vk[i]*seen*(1.-smoothstep(-8.,110., sdBox(p-V[i].xy, V[i].zw)))*(i == 0 ? 1.-gone : i == 3 ? 1.-re : 1.);
+    mirror = max(mirror, m*MIRROR[i]); glow = max(glow, m*GLOW[i]); focus = max(focus, m*FOCUS[i]);
+  }
+  // reflections are held harder while an impact swells the light
+  mirror = 1.-min(1., mirror*(1.+1.2*swell)); glow = 1.-glow; focus = 1.-focus;
+  // the floor
+  // The floor and the original lines are lit by the focused light too: only its excess is held.
+  float light = (.25+1.15*fall)*(.35+.65*(min(caus,1.)+max(caus-1.,0.)*focus))*light0;
+  vec3 c = (vec3(.008,.012,.020) + vec3(.014,.030,.046)*light + vec3(.085,.17,.23)*pow(max(caus-.95,0.),1.35)*(.25+fall)*light0*focus)*(1.+swell*(.4+fall));
   // how far the dissolve front has passed: 0 untouched, 1 gone
   float fd = length(p-front.xy);
   float dis = front.z <= 0. ? 0. : smoothstep(-30., 230., front.z-fd);
   // the headline keeps a clearing: lines sink away before they reach it
-  float hush = 1. - .97*(1.-smoothstep(-6.,46., sdBox(p-title.xy, title.zw)))*(1.-re);
+  float hush = .03 + .97*kept;
   float quiet = 1. - .84*(1.-smoothstep(-20.,50., sdBox(p-calm.xy, calm.zw)));
   c = mix(c, c*.45, re);
   // inside a recall ring the lines come back exact: the water lies flat there
@@ -94,12 +114,12 @@ void main(){
   float ra = texture(raw, rp/size).a*(1.-re);
   if (re > 0.) ra += texture(raw, p/size).a*re;
   c += ra*seen*hush*quiet*(1.-dis)*(1.-re)*vec3(.23,.34,.45)*(.4+.6*light);
-  c += ra*re*quiet*vec3(.64,.79,.92);
+  c += ra*re*quiet*vec3(.64,.79,.92)*glow*kept;
   if (dis > 0. && dis < 1. && re < 1.) {   // glyphs loosen and run before they are gone
     vec2 flow = vec2(noise(p*.018+t*.3), noise(p*.018+7.-t*.25))-.5;
     vec2 sm = rp + flow*dis*46. + (p-front.xy)/max(fd,1.)*dis*16.;
     float a = 0.; for (int i=0;i<5;i++){ vec2 o2 = vec2(cos(float(i)*1.2566), sin(float(i)*1.2566))*dis*7.; a += texture(raw, (sm+o2)/size).a; }
-    c += vec3(.16,.55,.90)*a*.22*sin(3.14159*dis)*hush*quiet*(1.-re)*seen;
+    c += vec3(.16,.55,.90)*a*.22*sin(3.14159*dis)*hush*quiet*(1.-re)*seen*focus;
   }
   // ink: a density field, read as dye in water (soft body, denser heart, halo)
   if (inkOn > 0.) {   // skipped once the water is clear: most of the page's life
@@ -112,7 +132,7 @@ void main(){
     halo *= .125;
     float d0 = i0.r;
     vec3 dye = vec3(.016,.09,.19)*smoothstep(0.,.45,halo*1.8) + vec3(.07,.29,.50)*smoothstep(.02,.85,d0) + vec3(.34,.62,.82)*pow(d0,2.4)*.65 + vec3(-.02,.16,-.03)*i0.g;
-    c += dye*(1.-re)*mix(1.,quiet*hush,.75*loose)*(1.+swell);
+    c += dye*(1.-re)*mix(1.,quiet*hush,.75*loose)*(1.+swell)*glow;
   }
   // shadow of the floating installer, cast away from the lamp
   vec2 off = (box.xy-lamp)*.07 + bend*.6;
@@ -120,9 +140,10 @@ void main(){
   // surface: Fresnel mirror of a dim softbox and the lamp's glint
   vec3 Vd = normalize(vec3((size*.5-p)/size.x, 1.3));
   vec3 R = reflect(-Vd, n);
-  float softbox = smoothstep(.34,.06, length((R.xy/R.z - vec2(-.25,-.36))*vec2(.55,1.4)));
+  float softbox = smoothstep(.34,.06, length((R.xy/R.z - vec2(-.25+.09*aside,-.36))*vec2(.55,1.4)));
   vec3 H = normalize(normalize(vec3(lamp-p, 560.))+Vd);
-  vec3 shine = vec3(.20,.29,.40)*softbox*.22*clamp(size.x/1400.,.35,1.) + vec3(.75,.88,1.)*pow(max(dot(n,H),0.), 420.)*.55;
+  vec3 lampShine = vec3(.20,.29,.40)*softbox*.22*clamp(size.x/1400.,.35,1.) + vec3(.75,.88,1.)*pow(max(dot(n,H),0.), 420.)*.55;
+  vec3 shine = vec3(0);
   // drops: the falling bead and its shadow; the bright crest of each ring
   float dim = 1.;
   for (int i=0;i<8;i++){
@@ -138,19 +159,13 @@ void main(){
       shine += vec3(.8,.93,1.)*exp(-r*r/(300.+d.z*4000.))*exp(-d.z*7.)*on;
     }
   }
-  shine += vec3(.42,.77,1.)*(ringLine(back,p)+ringLine(back2,p));
-  // Luminous where there is no text. Under each block (headline, lede, command,
-  // lines) the reflections dim and the peaks bend softly toward the level that
-  // keeps that block's text at 4.5:1.
-  vec3 ceiling[4] = vec3[](vec3(.24,.30,.37), vec3(.25,.31,.38), vec3(.17,.22,.28), vec3(.17,.22,.28));
-  float held[4]; float hold = 0.;
-  for (int i=0;i<4;i++){ held[i] = Vk[i]*(1.-smoothstep(-6.,90., sdBox(p-V[i].xy, V[i].zw))); hold = max(hold, held[i]); }
-  c = c*shade*dim + shine*(1.-.7*hold);
-  for (int i=0;i<4;i++) c = mix(c, c/sqrt(sqrt(1.+pow(c/ceiling[i], vec3(4.)))), held[i]);
+  shine += vec3(.42,.77,1.)*(ringLine(back,p)+ringLine(back2,p))*glow*glow*kept;
+  c = c*shade*dim + lampShine*mirror + shine*glow;
   // the headline, lit on the floor (r: glyphs, g: their blurred shadow)
-  vec2 hp = mid + (p-mid)/(1.+.012*zoom) + bend*.28;
-  float ha = texture(head, hp/size).r * seen * (1.-.86*re);
-  float hsh = texture(head, (hp+bend*.22-vec2(10,18))/size).g;
+  vec2 hb = bend*(1.-headStill);
+  vec2 hp = mid + (p-mid)/(1.+.012*zoom) + hb*.28;
+  float ha = texture(head, hp/size).r * seen * (1.-.86*gone) * headInk;
+  float hsh = texture(head, (hp+hb*.22-vec2(10,18))/size).g;
   c *= 1.-.55*hsh*seen*(1.-ha);
   c = mix(c, vec3(.80,.87,.96)*(.80+.12*fall+.16*min(caus,2.)+.3*swell), ha);
   c *= 1.-.55*smoothstep(size.y-160., size.y, p.y)*(1.-re);
@@ -247,7 +262,7 @@ const scene: SceneFactory = (host) => {
   const page = window as unknown as { openingStart?: number; openingBeat?: () => void; sceneTest?: Record<string, unknown> };
   const q = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s)!;
   const h1 = q('h1'), lede = q('.lede'), cta = q('[data-cta]'), summary = q('.summary'), term = q('[data-term]');
-  const resultHead = q('.result-head'), foot = q('.result-foot'), recall = q<HTMLButtonElement>('[data-recall]');
+  const resultHead = q('.result-head'), foot = q('.result-foot'), recall = q<HTMLButtonElement>('[data-recall]'), hint = q('.hint');
   const lines = [...summary.children] as HTMLElement[];
   const masked = [document.querySelector<HTMLElement>('.site-header'), ...root.querySelectorAll<HTMLElement>(':scope > :not(canvas)')].filter(Boolean) as HTMLElement[];
 
@@ -257,13 +272,15 @@ const scene: SceneFactory = (host) => {
   let fbo: WebGLFramebuffer, vao: WebGLVertexArrayObject, buffer: WebGLBuffer;
   let W = 0, H = 0, ratio = 1, scale = 1, maxSize = 4096, count = 0;
   let view: Size = { width: 0, height: 0, dpr: 1, quality: 1 };
-  let box = { term: NONE, title: NONE, lede: NONE, cta: NONE, calm: NONE, result: NONE, sum: NONE, om: NONE };
+  let box = { term: NONE, title: NONE, lede: NONE, cta: NONE, calm: NONE, head: NONE, hint: NONE, sum: NONE, om: NONE, read: [NONE, NONE, NONE, NONE, NONE] };
   let offsets: Point[] = [];
   let first = { x: 0, y: 0 }, second = { x: 0, y: 0 };
 
   let story = END, clock = 11, idle = 0, nextDrop = 0, last = 0, held = 0;
-  let rush = false, opening = false, age = 0, bare = false;
-  const rate: Spring = { x: 1, v: 0 }, pace: Spring = { x: 1, v: 0 };
+  let rush = false, opening = false, age = 0, bare = false, frozen = false, noLetters = false;
+  const rate: Spring = { x: 1, v: 0 }, pace: Spring = { x: 1, v: 0 }, swap: Spring = { x: 0, v: 0 };
+  /** 1 when the page's own headline should stand in for the one in the water. */
+  const low = () => (view.quality < 1 && story >= END && !rings.length ? 1 : 0);
   let drops: (Point & { at: number; w: number })[] = [];
   let rings: Ring[] = [];
   const stir = { x: { x: 0, v: 0 }, y: { x: 0, v: 0 }, a: { x: 0, v: 0 }, to: null as Point | null };
@@ -303,6 +320,23 @@ const scene: SceneFactory = (host) => {
     }
   }
 
+  /** The box around the text of some elements, not around the blocks that hold it. */
+  function bounds(...els: Element[]): Box {
+    const base = root.getBoundingClientRect(), r = document.createRange();
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const el of els) {
+      const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let n: Node | null; (n = walk.nextNode()); ) {
+        r.selectNodeContents(n);
+        for (const b of r.getClientRects()) {
+          if (!b.width) continue;
+          [x0, y0, x1, y1] = [Math.min(x0, b.left), Math.min(y0, b.top), Math.max(x1, b.right), Math.max(y1, b.bottom)];
+        }
+      }
+    }
+    return x1 < x0 ? NONE : [x0 - base.left, y0 - base.top, x1 - x0, y1 - y0];
+  }
+
   /** The visual lines of the summary, as boxes. */
   function textRows(el: Element) {
     const base = root.getBoundingClientRect(), rows: { x: number; y: number; w: number }[] = [];
@@ -335,16 +369,19 @@ const scene: SceneFactory = (host) => {
       lede: l,
       cta: c,
       calm: [Math.min(l[0], c[0]), l[1], Math.max(l[2], c[2]), c[1] + c[3] - l[1]],
-      result: rel(q('.result'), base),
+      head: rel(resultHead, base),
+      hint: rel(hint, base),
       sum: rel(summary, base),
       om: rel(q('.om'), base),
+      read: [bounds(h1), bounds(lede), bounds(q('.note'), q('.os')), bounds(resultHead, summary), bounds(hint)],
     };
     offsets = masked.map((el) => {
       const [x, y] = rel(el, base);
       return { x, y };
     });
     // The first drop lands in the first view, above the four lines; the second among them.
-    first = { x: W * (W > 990 ? 0.42 : 0.62), y: Math.min(box.result[1] - 30, innerHeight * 0.66) };
+    const result = rel(q('.result'), base);
+    first = { x: W * (W > 990 ? 0.42 : 0.62), y: Math.min(result[1] - 30, innerHeight * 0.66) };
     second = { x: box.sum[0] + Math.min(box.sum[2] * 0.34, 420), y: Math.min(box.sum[1] + box.sum[3] / 2, innerHeight * 0.82) };
 
     // All the original lines, in columns across the floor.
@@ -439,13 +476,14 @@ const scene: SceneFactory = (host) => {
   // ---------- time ----------
   function advance(dt: number) {
     if (story < END) {
-      // A late start or slow first frames are made up by running faster, so the text
-      // is readable in time. Any input speeds time up too. Both go through a spring,
-      // so nothing cuts.
-      follow(rate, rush ? 14 : 1 + Math.min(2, Math.max(0, age - story - 0.1) * 2), rush ? 14 : 6, dt);
+      // Slow first frames are made up by running a little faster, never so much that
+      // the original lines cannot be read. Any input speeds time up too. Both go
+      // through a spring, so nothing cuts.
+      follow(rate, rush ? 14 : 1 + Math.min(0.35, Math.max(0, age - story - 0.1)), rush ? 14 : 6, dt);
       story = Math.min(END, story + dt * rate.x);
     }
     if (story >= END) rush = false;
+    follow(swap, low(), 4, dt);
     idle += dt;
     const quiet = story >= END && idle > 6 && !rings.length;
     follow(pace, quiet ? 0.45 : 1, 1.2, dt); // the water slows, it does not stop
@@ -512,9 +550,12 @@ const scene: SceneFactory = (host) => {
     // The copy steps back while the whole original is on show.
     fade(lede, 1 - 0.86 * cover);
     fade(cta, 1 - 0.86 * cover);
-    const holes = B.filter((b) => b[2] > 1).map((b) => `radial-gradient(circle at ${b[0] - box.sum[0]}px ${b[1] - box.sum[1]}px,#0000 ${b[2] - 70}px,#000 ${b[2]}px)`);
-    summary.style.maskImage = holes.join(',');
-    summary.style.maskComposite = holes.length > 1 ? 'intersect' : '';
+    // Where a ring brings the original back, the small text over it steps out of the way.
+    ([[summary, box.sum], [resultHead, box.head], [hint, box.hint]] as const).forEach(([el, [x, y]]) => {
+      const holes = B.filter((b) => b[2] > 1).map((b) => `radial-gradient(circle at ${b[0] - x}px ${b[1] - y}px,#0000 ${b[2] - 70}px,#000 ${b[2]}px)`);
+      el.style.maskImage = holes.join(',');
+      el.style.maskComposite = holes.length > 1 ? 'intersect' : '';
+    });
 
     const inkOn = t > T2 - 0.2 && t < END && v.inkFade > 0.004 && count > 0;
     g.bindFramebuffer(g.FRAMEBUFFER, fbo);
@@ -561,8 +602,15 @@ const scene: SceneFactory = (host) => {
     g.uniform4f(water.u('box'), ...half(bare ? NONE : box.term));
     g.uniform4f(water.u('calm'), ...half(bare ? NONE : box.calm));
     g.uniform4f(water.u('title'), ...half(bare ? NONE : box.title));
-    g.uniform4fv(water.u('V'), (bare ? [NONE, NONE, NONE, NONE] : [box.title, box.lede, box.cta, box.result]).flatMap(half));
-    g.uniform4f(water.u('Vk'), 1, 1 - cover, 1 - cover, v.lines[0]);
+    g.uniform4fv(water.u('V'), (bare ? [NONE, NONE, NONE, NONE, NONE] : box.read).flatMap(half));
+    g.uniform1fv(water.u('Vk'), [1, 1 - cover, 1 - cover, v.lines[0], v.foot]);
+    g.uniform1f(water.u('aside'), W > 990 ? 1 : 0);
+    // At lower resolution the headline would blur, so after the opening the page's own
+    // text takes over: first the refraction settles, then one fades into the other.
+    g.uniform1f(water.u('headStill'), smoother(swap.x * 2));
+    const own = smoother(swap.x * 2 - 1);
+    g.uniform1f(water.u('headInk'), noLetters ? 0 : 1 - own);
+    h1.style.setProperty('--own', `${own * 100}%`);
     g.drawArrays(g.TRIANGLES, 0, 3);
   }
 
@@ -651,7 +699,27 @@ const scene: SceneFactory = (host) => {
   if (import.meta.env.PUBLIC_SCENE_TEST) {
     (page.sceneTest ??= {}).water = {
       score,
-      state: () => ({ story, rate: rate.x, opening, clock, drops: drops.length, rings: rings.map((r) => ({ full: r.full, open: r.open, r: r.r.x })) }),
+      /** Draws one moment of the story and holds it there, at full quality. */
+      seek(t: number, at = 11 + t) {
+        frozen = true;
+        story = t;
+        clock = at;
+        view = { ...view, quality: 1 };
+        opening = t < END && score(t).reveal <= 1.08;
+        html.classList.toggle('opening', opening);
+        render();
+      },
+      quality(value: number) {
+        view = { ...view, quality: value };
+        backing();
+        host.wake();
+      },
+      /** Takes the headline's letters out of the water, to measure what is behind them. */
+      letters(on: boolean) {
+        noLetters = !on;
+        render();
+      },
+      state: () => ({ head: swap.x, story, rate: rate.x, opening, clock, drops: drops.length, rings: rings.map((r) => ({ x: r.x, y: r.y, full: r.full, open: r.open, r: r.r.x })) }),
       /** Only the water, at rest: what public/home/water.webp is taken from. */
       bare() {
         bare = true;
@@ -705,8 +773,17 @@ const scene: SceneFactory = (host) => {
       const step = dt && Math.min(0.6, last ? (now - last) / 1000 : dt);
       last = dt ? now : 0;
       page.openingBeat?.();
-      // Time since first paint, to know how far behind the opening is.
-      if (story < END) age += age ? step : (now - (page.openingStart ?? now)) / 1000;
+      // Time since first paint, to know how far behind the opening is. Too late to
+      // play it with its beats and still show the text in time: skip it.
+      if (story < END && !age) {
+        age = (now - (page.openingStart ?? now)) / 1000;
+        if (age > 0.8) {
+          story = END;
+          endOpening();
+        }
+      } else if (story < END) age += step;
+      if (host.paused) swap.x = low();
+      if (frozen) return render(), true;
       const calm = step ? advance(step) && story >= END : false;
       // 30 fps is plenty for a still pool.
       held += step;
@@ -719,6 +796,7 @@ const scene: SceneFactory = (host) => {
       story = END;
       rush = false;
       endOpening();
+      swap.x = low();
       for (const r of rings) r.r = { x: r.open ? r.max : 0, v: 0 };
     },
     lost() {
@@ -731,7 +809,9 @@ const scene: SceneFactory = (host) => {
       endOpening();
       for (const el of masked) for (const name of ['--x', '--y', '--r']) el.style.removeProperty(name);
       for (const el of [...lines, foot, resultHead, lede, cta]) el.style.opacity = el.style.transform = '';
-      summary.style.maskImage = summary.style.maskComposite = '';
+      for (const el of [summary, resultHead, hint]) el.style.maskImage = el.style.maskComposite = '';
+      h1.style.removeProperty('--own');
+      swap.x = swap.v = 0;
       recall.removeAttribute('aria-pressed');
       recall.textContent = recall.dataset.show!;
     },
