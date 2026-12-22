@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
@@ -31,16 +32,36 @@ Installs Hypercompact, Hypercoop or both, and sets them up for your clients.
   --help                                print this help
 
 Exit codes: 0 all done, 1 a step failed, 2 wrong use or --yes missing,
-130 interrupted.
+130 interrupted or output closed.
 `
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer stop()
+	// Without this, writing to a closed pipe ends the program before it stops
+	// the processes it started. run treats the failed write as an interruption.
+	signal.Notify(make(chan os.Signal, 1), syscall.SIGPIPE)
 	os.Exit(run(ctx, os.Args[1:], os.Stdout, os.Stderr))
 }
 
+// stopOnError cancels the run when the output can no longer be written.
+type stopOnError struct {
+	w      io.Writer
+	cancel context.CancelFunc
+}
+
+func (s stopOnError) Write(p []byte) (int, error) {
+	n, err := s.w.Write(p)
+	if err != nil {
+		s.cancel()
+	}
+	return n, err
+}
+
 func run(ctx context.Context, args []string, out, errOut io.Writer) int {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	out = stopOnError{out, cancel}
 	f := flag.NewFlagSet("hyperai", flag.ContinueOnError)
 	f.SetOutput(io.Discard)
 	tools := f.String("tools", "", "")
@@ -76,6 +97,10 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) int {
 	if err != nil {
 		fmt.Fprintln(errOut, "hyperai:", err)
 		return 1
+	}
+	// A relative home would install under the current directory.
+	if !filepath.IsAbs(home) {
+		return wrong("the home directory %q is not an absolute path.", home)
 	}
 	s := engine.Detect(ctx, engine.Env{
 		Home: home, Path: os.Getenv("PATH"), OS: runtime.GOOS, Arch: runtime.GOARCH,

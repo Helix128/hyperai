@@ -6,12 +6,15 @@ package plain_test
 import (
 	"bufio"
 	"errors"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 )
 
 var program string
@@ -193,5 +196,103 @@ func TestInterruptExits130(t *testing.T) {
 	var exit *exec.ExitError
 	if err := cmd.Wait(); !errors.As(err, &exit) || exit.ExitCode() != 130 {
 		t.Fatalf("got %v, want exit 130", err)
+	}
+}
+
+// hanging starts an install whose hypercoop script hangs, in its own process
+// group, and returns once the script has started its child.
+func hanging(t *testing.T, b box) (*exec.Cmd, io.Closer, int) {
+	t.Helper()
+	cmd := b.command("--yes")
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	var pid int
+	for range 500 {
+		data, _ := os.ReadFile(filepath.Join(b.home, "child.pid"))
+		if pid, err = strconv.Atoi(strings.TrimSpace(string(data))); err == nil {
+			t.Cleanup(func() { _ = syscall.Kill(pid, syscall.SIGKILL) })
+			return cmd, stdout, pid
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("the script did not start")
+	return nil, nil, 0
+}
+
+func exits130AndStops(t *testing.T, cmd *exec.Cmd, child int) {
+	t.Helper()
+	var exit *exec.ExitError
+	if err := cmd.Wait(); !errors.As(err, &exit) || exit.ExitCode() != 130 {
+		t.Errorf("got %v, want exit 130", err)
+	}
+	for range 100 {
+		stat, err := os.ReadFile("/proc/" + strconv.Itoa(child) + "/stat")
+		if syscall.Kill(child, 0) != nil || (err == nil && strings.Contains(string(stat), ") Z ")) {
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Errorf("child %d is still running", child)
+}
+
+// Ctrl+C on `hyperai --yes | tee log` also ends the reader.
+func TestInterruptWithClosedOutput(t *testing.T) {
+	b := newBox(t)
+	touch(t, b, "hang")
+	cmd, stdout, child := hanging(t, b)
+	stdout.Close()
+	if err := syscall.Kill(-cmd.Process.Pid, syscall.SIGINT); err != nil {
+		t.Fatal(err)
+	}
+	exits130AndStops(t, cmd, child)
+}
+
+func TestClosedOutputStops(t *testing.T) {
+	b := newBox(t)
+	// Hypercompact finishes while Hypercoop hangs, so the installer writes again.
+	touch(t, b, "hang", "slow-compact")
+	cmd, stdout, child := hanging(t, b)
+	stdout.Close()
+	exits130AndStops(t, cmd, child)
+}
+
+func TestResultShowsForceCommand(t *testing.T) {
+	b := newBox(t)
+	touch(t, b, "differs", "preserved")
+	code, out := b.run(t, "--yes", "--tools", "coop", "--clients", "claude")
+	_, result, found := strings.Cut(out, "\nResult\n")
+	if code != 1 || !found {
+		t.Fatalf("exit %d\n%s", code, out)
+	}
+	has(t, result, "hypercoop init --global --target claude --force",
+		"hypercoop setup --global --target claude --force")
+}
+
+func TestRelativeHome(t *testing.T) {
+	b := newBox(t)
+	cmd := b.command("--yes")
+	cmd.Dir = t.TempDir()
+	cmd.Env = []string{"HOME=rel", "PATH=" + b.bin}
+	out, _ := cmd.CombinedOutput()
+	if code := cmd.ProcessState.ExitCode(); code != 2 {
+		t.Errorf("exit %d\n%s", code, out)
+	}
+	if entries, _ := os.ReadDir(cmd.Dir); len(entries) != 0 {
+		t.Errorf("wrote under the current directory: %v", entries)
+	}
+}
+
+func touch(t *testing.T, b box, names ...string) {
+	t.Helper()
+	for _, n := range names {
+		if err := os.WriteFile(filepath.Join(b.home, n), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
 }

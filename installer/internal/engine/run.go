@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"os/exec"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -121,6 +122,14 @@ func (e Env) capture(ctx context.Context, cmd Command, line func(string)) (strin
 	run := e.Run
 	if run == nil {
 		run = runProcess
+	}
+	// Windows PowerShell started from PowerShell 7 inherits its module path and
+	// then fails to load commands such as Get-FileHash.
+	if e.OS == "windows" {
+		cmd.Env = slices.DeleteFunc(slices.Clone(cmd.Env), func(v string) bool {
+			name, _, _ := strings.Cut(v, "=")
+			return strings.EqualFold(name, "PSModulePath")
+		})
 	}
 	w := &output{line: line}
 	err := run(ctx, cmd, w)

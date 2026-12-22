@@ -154,6 +154,10 @@ func result(s engine.State, choice engine.Choice, steps []engine.Step, states ma
 				outcome = Failed
 				if got == engine.Failed {
 					byHand = append(byHand, fmt.Sprintf("%s: %s", st.Title, st.Command))
+					// The message can hold the command with --force.
+					if m := messages[st.ID]; m != "" {
+						byHand = append(byHand, "  "+m)
+					}
 				}
 			} else {
 				for _, n := range []string{messages[st.ID], st.Note} {

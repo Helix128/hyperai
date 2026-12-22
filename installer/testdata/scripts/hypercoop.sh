@@ -3,9 +3,11 @@
 set -eu
 printf 'install-script hypercoop skip=%s\n' "${HYPERCOOP_SKIP_SETUP:-}" >>"$HOME/calls.log"
 [ ! -e "$HOME/fail-install-coop" ] || { echo 'Checksum mismatch' >&2; exit 1; }
-# Hang with a child of our own, to check that cancelling stops the whole tree.
+# Hang with a child of our own, both ignoring signals, to check that cancelling
+# stops the whole tree.
 if [ -e "$HOME/hang" ]; then
-    sleep 60 &
+    trap "" TERM INT HUP
+    sh -c 'trap "" TERM INT HUP; sleep 37' &
     echo $! >"$HOME/child.pid"
     echo hanging
     wait

@@ -3,6 +3,7 @@
 set -eu
 printf 'install-script hypercompact skip=%s\n' "${HYPERCOMPACT_SKIP_SETUP:-}" >>"$HOME/calls.log"
 [ ! -e "$HOME/fail-install-compact" ] || { echo 'Error: checksum mismatch' >&2; exit 1; }
+[ ! -e "$HOME/slow-compact" ] || sleep 2
 dir=${HYPERCOMPACT_INSTALL_DIR:-"$HOME/.local/bin"}
 mkdir -p "$dir"
 cat >"$dir/hypercomp" <<'BIN'

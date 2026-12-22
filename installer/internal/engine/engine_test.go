@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -95,5 +96,60 @@ func TestDownload(t *testing.T) {
 	}
 	if err := download(context.Background(), server.URL+"/gone", dest); err == nil {
 		t.Fatal("a 404 did not fail")
+	}
+}
+
+func TestDownloadTooLarge(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write(make([]byte, maxScript+1))
+	}))
+	defer server.Close()
+	dest := filepath.Join(t.TempDir(), "s")
+	if err := download(context.Background(), server.URL, dest); err == nil {
+		t.Fatal("a script over the limit did not fail")
+	}
+	if _, err := os.Stat(dest); err == nil {
+		t.Error("a cut script was written")
+	}
+}
+
+func TestOpenCodeConfigFile(t *testing.T) {
+	env := Env{Home: t.TempDir()}
+	dir := env.in(".config", "opencode")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	write := func(name string) {
+		if err := os.WriteFile(filepath.Join(dir, name), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check := func(want string) {
+		t.Helper()
+		if got := coopSetupWrites(env, OpenCode); got[0] != filepath.Join(dir, want) {
+			t.Errorf("got %s, want %s", got[0], want)
+		}
+	}
+	check("opencode.jsonc")
+	write("opencode.json")
+	check("opencode.json")
+	write("opencode.jsonc")
+	check("opencode.jsonc")
+}
+
+func TestWindowsDropsPSModulePath(t *testing.T) {
+	for goos, want := range map[string]int{"windows": 1, "linux": 3} {
+		var got []string
+		env := Env{OS: goos, Run: func(_ context.Context, c Command, _ io.Writer) error {
+			got = c.Env
+			return nil
+		}}
+		vars := []string{"PSModulePath=a", "A=b", "PSMODULEPATH=c"}
+		if _, err := env.capture(context.Background(), Command{Env: vars}, nil); err != nil {
+			t.Fatal(err)
+		}
+		if len(got) != want {
+			t.Errorf("%s: %v", goos, got)
+		}
 	}
 }

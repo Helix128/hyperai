@@ -194,6 +194,8 @@ func installRun(env Env, t Tool, bin string) func(context.Context, func(string))
 	}
 }
 
+const maxScript = 1 << 20
+
 func download(ctx context.Context, url, dest string) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
@@ -208,9 +210,13 @@ func download(ctx context.Context, url, dest string) error {
 	if res.StatusCode != http.StatusOK {
 		return fmt.Errorf("download of %s failed: %s", url, res.Status)
 	}
-	body, err := io.ReadAll(io.LimitReader(res.Body, 1<<20))
+	body, err := io.ReadAll(io.LimitReader(res.Body, maxScript+1))
 	if err != nil {
 		return err
+	}
+	// A cut script must never run.
+	if len(body) > maxScript {
+		return fmt.Errorf("download of %s failed: the script is larger than %d bytes", url, maxScript)
 	}
 	return os.WriteFile(dest, body, 0o600)
 }
@@ -358,9 +364,21 @@ func coopSetupWrites(e Env, cl Client) []string {
 	case Codex:
 		return []string{e.in(".codex", "config.toml")}
 	case OpenCode:
-		return []string{e.in(".config", "opencode", "opencode.jsonc")}
+		// As hypercoop picks it: opencode.json only when it is there alone.
+		file := e.in(".config", "opencode", "opencode.jsonc")
+		if _, err := os.Lstat(file); err != nil {
+			if json := strings.TrimSuffix(file, "c"); exists(json) {
+				file = json
+			}
+		}
+		return []string{file}
 	}
 	return []string{e.in(".gemini", "config", "mcp_config.json")}
+}
+
+func exists(path string) bool {
+	_, err := os.Lstat(path)
+	return err == nil
 }
 
 // coopInitWrites mirrors `hypercoop init --global --target <client>`.
