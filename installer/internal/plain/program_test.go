@@ -363,7 +363,7 @@ func TestActions(t *testing.T) {
 	check("--action uninstall", 2, "Removes: ")
 	check("--action uninstall --clients codex --yes", 0, "Codex CLI: removed", "Restart Codex CLI.",
 		"Hypercoop: still installed")
-	check("--action uninstall --clients codex --yes", 0, "Codex CLI: removed")
+	check("--action uninstall --clients codex --yes", 0, "Codex CLI: not set up")
 	out = check("--action uninstall --yes", 0, "\nKept\n", "you edited it", "Hypercompact: uninstalled", "Hypercoop: uninstalled")
 	for _, not := range []string{"not in PATH", "Restart", "hypercomp update", "hypercoop update"} {
 		if strings.Contains(out, not) {

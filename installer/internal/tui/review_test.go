@@ -98,6 +98,32 @@ func TestOnlyRemovingAClient(t *testing.T) {
 	}
 }
 
+// Unticking a client takes both tools from it, but only one of them was there.
+func TestRemovalIsClaimedOnlyWhereItWasSetUp(t *testing.T) {
+	h := manage(t, installed(), 120, 40)
+	h.press("right", "down", "right", "enter", "down", "space", "enter")
+	h.on(reviewScreen)
+	h.look()
+	h.press("y")
+	h.finish()
+	h.on(resultScreen)
+	r := h.m.report()
+	if got := r.Tools[0].State; got != "removed from Codex CLI" {
+		t.Errorf("Hypercompact: %q", got)
+	}
+	if got := r.Tools[1].State; !strings.HasPrefix(got, "repaired") {
+		t.Errorf("Hypercoop: %q", got)
+	}
+	for i, want := range []string{"removed", "not set up"} {
+		for _, c := range r.Tools[i].Clients {
+			if c.Client == engine.Codex && c.State() != want {
+				t.Errorf("%s: Codex reads %q", r.Tools[i].Tool.Name(), c.State())
+			}
+		}
+	}
+	h.has("– Codex CLI    not set up")
+}
+
 // A bare exit status says nothing to someone who does not program.
 func TestFailureInPlainWords(t *testing.T) {
 	h := ready(t)

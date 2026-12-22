@@ -190,8 +190,8 @@ func TestRepairPreselectsAndMarksRemovals(t *testing.T) {
 	h.has("Repairing")
 	h.finish()
 	h.on(resultScreen)
-	h.has("Changes made", "removed from Codex CLI")
-	h.lacks("repaired")
+	// Hypercoop was never set up for Codex CLI.
+	h.has("Changes made", "removed from Codex CLI", "repaired, version 1.2.0", "Codex CLI    not set up")
 }
 
 func TestUninstall(t *testing.T) {

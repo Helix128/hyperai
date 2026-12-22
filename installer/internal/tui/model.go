@@ -539,11 +539,11 @@ func (m *Model) report() engine.Report {
 		c.Remove = nil
 	}
 	r := engine.Summarize(*m.found, c, m.steps, states, messages)
-	// A repair that took the tool from a client is not only a repair.
+	// A repair that took the tool from a client that had it is not only a repair.
 	for i, t := range r.Tools {
 		var from []engine.Client
 		for _, c := range t.Clients {
-			if c.Removed && c.Status == engine.Done {
+			if c.Removed && c.Status == engine.Done && c.Before {
 				from = append(from, c.Client)
 			}
 		}

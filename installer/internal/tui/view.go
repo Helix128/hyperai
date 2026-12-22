@@ -783,10 +783,11 @@ func (m *Model) outcome(width int) content {
 		}
 		for _, c := range t.Clients {
 			mark := m.theme.dim("–")
-			switch c.Status {
-			case engine.Done:
+			switch {
+			case c.State() == "not set up":
+			case c.Status == engine.Done:
 				mark = m.theme.fg(mint, "✓")
-			case engine.Failed:
+			case c.Status == engine.Failed:
 				mark = m.theme.fg(coral, "✕")
 			}
 			b = append(b, "  "+mark+" "+pad(c.Client.Name(), 13)+m.theme.dim(c.State()))

@@ -40,8 +40,10 @@ type ClientReport struct {
 // State says what happened to the client, for every way to show a report.
 func (c ClientReport) State() string {
 	switch {
-	case c.Removed && c.Status == Done:
+	case c.Removed && c.Status == Done && c.Before:
 		return "removed"
+	case c.Removed && c.Status == Done:
+		return "not set up" // as far as could be seen, it was not there either
 	case c.Removed && c.Status == Failed:
 		return "removal failed"
 	case c.Removed:
