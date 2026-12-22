@@ -1,7 +1,7 @@
-    ██   ██
-   ██▄▄▄▀█    HyperAI
-   ██▀▀▀▀█    Tools › Clients › Review › Install › Result
-  ██   ██
+    ▄██▀ ▄██▀
+   ▄███▄▄██▀   HyperAI
+   ███▀▀▀██    Tools › Clients › Review › Install › Result
+  ███  ███
 
   Review
   Nothing is downloaded or written until you press enter.

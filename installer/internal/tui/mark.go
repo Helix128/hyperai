@@ -59,14 +59,14 @@ func (c *canvas) set(x, y int, col color.Color) {
 // resting is the mark at the size it rests in the header, set by hand so that
 // its edges stay clean: l is the left bar with the crossbar, r the right one.
 var resting = []string{
-	"..ll...rr",
-	"..ll...rr",
-	".ll...rr.",
-	".llllllr.",
-	".llllllr.",
-	".ll...rr.",
-	"ll...rr..",
-	"ll...rr..",
+	"...lll..rrr",
+	"..lll..rrr.",
+	"..lll..rrr.",
+	".llllllrr..",
+	".llllllrr..",
+	".lll..rrr..",
+	"lll..rrr...",
+	"lll..rrr...",
 }
 
 // drawMark paints the mark in the rectangle x, y, width w, in pixels.

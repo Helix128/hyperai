@@ -17,8 +17,8 @@ const (
 	maxContent = 76
 	maxRows    = 30
 
-	smallMark  = 9 // width in pixels of the mark in the header
-	headerRows = 4 // rows the mark takes
+	smallMark  = 11 // width in pixels of the mark in the header
+	headerRows = 4  // rows the mark takes
 )
 
 func (m *Model) tooSmall() bool {
@@ -75,11 +75,14 @@ func (m *Model) small() string {
 		fmt.Sprintf("Needs %dx%d. Now %dx%d.", minWidth, minHeight, m.width, m.height),
 		m.theme.dim("Make the window larger, or press q."),
 	}
-	if m.confirm {
-		lines[2] = "Stop the installation? y stop, n go on."
+	switch {
+	case m.leaving:
+		lines = []string{"Stopping the running steps…"}
+	case m.confirm:
+		lines = []string{"Stop the installation?", "y stop   n keep going"}
 	}
 	for i := range lines {
-		lines[i] = lipgloss.NewStyle().MaxWidth(m.width).Render(lines[i])
+		lines[i] = fit(lines[i], m.width)
 	}
 	return strings.Join(lines[:min(len(lines), m.height)], "\n")
 }
@@ -88,10 +91,9 @@ func (m *Model) small() string {
 func (m *Model) frame() []string {
 	l := m.layout()
 	out := make([]string, m.height)
-	cut := lipgloss.NewStyle().MaxWidth(m.width)
 	put := func(row, col int, s string) {
 		if row >= 0 && row < m.height && s != "" {
-			out[row] = cut.Render(strings.Repeat(" ", max(col, 0)) + s)
+			out[row] = fit(strings.Repeat(" ", max(col, 0))+s, m.width)
 		}
 	}
 	top := l.markTop()
@@ -107,11 +109,11 @@ func (m *Model) frame() []string {
 		shift = max(shift, -l.left)
 		shown = easeOut(k * 1.3)
 	}
-	body := m.body(l)
+	body, scrollable := m.body(l)
 	for i, s := range body[:min(len(body), int(math.Ceil(shown*float64(len(body)))))] {
 		put(top+headerRows+1+i, l.left+shift, s)
 	}
-	put(top+headerRows+2+l.bodyRows(), l.left, m.footer(l))
+	put(top+headerRows+2+l.bodyRows(), l.left, m.footer(scrollable))
 	return out
 }
 
@@ -123,35 +125,35 @@ func (m *Model) header() []string {
 	}
 	c.drawMark(0, 0, smallMark, m.theme.markColors(glint))
 	rows := c.lines(m.theme.plain())
-	rows[1] += "   " + m.theme.strong("HyperAI")
+	rows[1] += "  " + m.theme.strong("HyperAI")
 
 	names := []string{"Tools", "Clients", "Review", "Install", "Result"}
 	for i, n := range names {
 		switch {
 		case screen(i) == m.screen:
-			names[i] = m.theme.style(bright).Bold(true).Underline(true).Render(n)
+			names[i] = look{fg: m.theme.color(bright), bold: true, underline: true}.render(n)
 		case screen(i) < m.screen:
 			names[i] = m.theme.fg(mint, n)
 		default:
 			names[i] = m.theme.dim(n)
 		}
 	}
-	rows[2] += "   " + strings.Join(names, m.theme.dim(" › "))
+	rows[2] += "  " + strings.Join(names, m.theme.dim(" › "))
 	return rows
 }
 
-func (m *Model) footer(l layout) string {
+func (m *Model) footer(scrollable bool) string {
 	key := func(k, what string) string { return m.theme.fg(bright, k) + " " + m.theme.dim(what) }
 	join := func(s ...string) string { return strings.Join(s, "   ") }
 	switch {
 	case m.leaving:
 		return m.theme.fg(amber, "Stopping the running steps…")
 	case m.confirm:
-		return m.theme.style(amber).Bold(true).Render("Stop the installation?") + "  " +
+		return look{fg: m.theme.color(amber), bold: true}.render("Stop the installation?") + "  " +
 			join(key("y", "stop"), key("n", "keep going"))
 	}
 	hints := func(before []string, after ...string) string {
-		if m.maxScroll() > 0 {
+		if scrollable {
 			before = append(before, key("↑↓", "scroll"))
 		}
 		return join(append(before, after...)...)
@@ -202,7 +204,8 @@ func (m *Model) offset(c content, rows int) int {
 	return max(min(at, most), 0)
 }
 
-func (m *Model) body(l layout) []string {
+// body is the rows between the header and the footer, and whether they scroll.
+func (m *Model) body(l layout) ([]string, bool) {
 	c := m.content(l.width)
 	rows := l.bodyRows() - len(c.head)
 	at := m.offset(c, rows)
@@ -221,11 +224,10 @@ func (m *Model) body(l layout) []string {
 		}
 	}
 	out := append(c.head, list...)
-	cut := lipgloss.NewStyle().MaxWidth(l.width)
 	for i := range out {
-		out[i] = cut.Render(out[i])
+		out[i] = fit(out[i], l.width)
 	}
-	return out
+	return out, len(c.list) > rows
 }
 
 func (m *Model) maxScroll() int {
@@ -263,10 +265,11 @@ func toolPaint(t engine.Tool) (paint, paint) {
 }
 
 func (m *Model) box(on bool, p paint) string {
+	// Brackets and a letter: ASCII, so it looks the same in every terminal.
 	if on {
-		return m.theme.fg(p, "◉")
+		return m.theme.dim("[") + m.theme.fg(p, "x") + m.theme.dim("]")
 	}
-	return m.theme.dim("○")
+	return m.theme.dim("[ ]")
 }
 
 func (m *Model) spinner() string {
@@ -302,12 +305,12 @@ func (m *Model) toolList() content {
 		box := m.box(m.tools[t], p)
 		about := what[t]
 		if why := m.unavailable(t); why != "" {
-			box, status, about = m.theme.dim("–"), "unavailable", why
+			box, status, about = m.theme.dim("[-]"), "unavailable", why
 		}
 		name := m.theme.gradient(t.Name(), p, q)
 		list = append(list,
 			m.cursorCell(rowOf(i), rowOf, 2, a)+" "+box+" "+pad(name, 16)+m.theme.dim(status),
-			m.cursorCell(rowOf(i)+1, rowOf, 2, a)+"   "+m.theme.dim(about),
+			m.cursorCell(rowOf(i)+1, rowOf, 2, a)+"     "+m.theme.dim(about),
 			m.cursorCell(rowOf(i)+2, rowOf, 2, a))
 	}
 	if m.notice != "" {
@@ -400,17 +403,18 @@ func (m *Model) bar(a, b float64, w int, p, q paint, track string) string {
 	var out strings.Builder
 	for i := range w {
 		from, to := clamp01(a-float64(i)), clamp01(b-float64(i))
-		cell := lipgloss.NewStyle().Foreground(m.theme.mix(p, q, float64(i)/float64(w-1)))
+		cell := look{fg: m.theme.mix(p, q, float64(i)/float64(w-1))}
 		start, end := int(math.Round(from*8)), int(math.Round(to*8))
 		switch {
 		case end <= start:
 			out.WriteString(m.theme.dim(track))
 		case start == 0:
-			out.WriteString(cell.Render(eighths[end]))
+			out.WriteString(cell.render(eighths[end]))
 		case end == 8:
-			out.WriteString(cell.Reverse(true).Render(eighths[start]))
+			cell.reverse = true
+			out.WriteString(cell.render(eighths[start]))
 		default:
-			out.WriteString(cell.Render("▌"))
+			out.WriteString(cell.render("▌"))
 		}
 	}
 	return out.String()
@@ -421,14 +425,14 @@ func (m *Model) stepBar(s engine.Step, r *stepRun, w int) string {
 	line := func() string {
 		var out strings.Builder
 		for i := range w {
-			out.WriteString(lipgloss.NewStyle().Foreground(m.theme.mix(p, q, float64(i)/float64(w-1))).Render("━"))
+			out.WriteString(look{fg: m.theme.mix(p, q, float64(i)/float64(w-1))}.render("━"))
 		}
 		return out.String()
 	}
 	switch r.status {
 	case engine.Running:
 		if !m.cfg.Motion {
-			return lipgloss.NewStyle().Foreground(m.theme.color(p)).Render(strings.Repeat("▒", w))
+			return m.theme.fg(p, strings.Repeat("▒", w))
 		}
 		// The engine reports no amount of work, so the bar only says "busy".
 		size := float64(w) * 0.35
@@ -468,7 +472,7 @@ func (m *Model) progress(width int) content {
 	air := len(m.steps)*2+4 <= m.layout().bodyRows()
 	for _, s := range m.steps {
 		r := m.runs[s.ID]
-		title := lipgloss.NewStyle().MaxWidth(titleW).Render(s.Title)
+		title := fit(s.Title, titleW)
 		elapsed := ""
 		switch r.status {
 		case engine.Done:
@@ -502,7 +506,7 @@ func (m *Model) progress(width int) content {
 			}
 		}
 		if text != "" || r.status == engine.Running {
-			list = append(list, "  "+m.theme.dim(lipgloss.NewStyle().MaxWidth(width-2).Render(clean(m.short(text)))))
+			list = append(list, "  "+m.theme.dim(fit(clean(m.short(text)), width-2)))
 			if r.status == engine.Running {
 				focus = len(list) - 1
 			}

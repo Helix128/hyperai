@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -55,10 +56,11 @@ func ioctl(t *testing.T, f *os.File, req, arg uintptr) {
 
 func start(t *testing.T, width, height int, marks ...string) *term {
 	t.Helper()
-	return startWith(t, width, height, "xterm-256color", nil, marks...)
+	return startWith(t, width, height, nil, nil, marks...)
 }
 
-func startWith(t *testing.T, width, height int, termName string, args []string, marks ...string) *term {
+// startWith adds env to the program's environment.
+func startWith(t *testing.T, width, height int, env, args []string, marks ...string) *term {
 	t.Helper()
 	program, err := build()
 	if err != nil {
@@ -105,7 +107,8 @@ func startWith(t *testing.T, width, height int, termName string, args []string, 
 	ioctl(t, master, syscall.TIOCSWINSZ, uintptr(unsafe.Pointer(&size)))
 
 	cmd := exec.Command(program, append([]string{"--scripts", scripts}, args...)...)
-	cmd.Env = []string{"HOME=" + home, "PATH=" + bin, "TERM=" + termName}
+	cmd.Env = []string{"HOME=" + home, "PATH=" + bin, "TERM=xterm-256color"}
+	cmd.Env = append(cmd.Env, env...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = slave, slave, slave
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Setctty: true}
 	if err := cmd.Start(); err != nil {
@@ -382,7 +385,7 @@ func TestPlainOnATerminal(t *testing.T) {
 		"yes":     {"xterm-256color", []string{"--yes"}, 0},
 	} {
 		t.Run(name, func(t *testing.T) {
-			tm := startWith(t, 80, 24, c.term, c.args)
+			tm := startWith(t, 80, 24, []string{"TERM=" + c.term}, c.args)
 			err := make(chan error, 1)
 			go func() { err <- tm.cmd.Wait() }()
 			select {
@@ -399,6 +402,74 @@ func TestPlainOnATerminal(t *testing.T) {
 				t.Errorf("escape sequences in plain output:\n%q", tm.output())
 			}
 		})
+	}
+}
+
+func TestNoisyCheck(t *testing.T) {
+	for _, size := range [][2]int{{80, 24}, {60, 18}} {
+		t.Run(fmt.Sprintf("%dx%d", size[0], size[1]), func(t *testing.T) {
+			tm := start(t, size[0], size[1], "noisy-status")
+			toProgress(tm)
+			tm.wait("Some steps did not finish")
+			tm.wait("r retry")
+			if out := tm.output(); strings.Contains(out, "\x1b]0;evil") {
+				t.Error("an escape from a command reached the terminal")
+			}
+			rows := strings.Split(strings.TrimRight(screenOf(tm.output()), "\n"), "\n")
+			if len(rows) > size[1] {
+				t.Errorf("%d rows:\n%s", len(rows), strings.Join(rows, "\n"))
+			}
+			tm.send("q")
+			tm.exit()
+		})
+	}
+}
+
+// Any value of NO_COLOR turns color off.
+func TestNoColor(t *testing.T) {
+	for _, value := range []string{"1", "yes", "0"} {
+		t.Run(value, func(t *testing.T) {
+			tm := startWith(t, 80, 24, []string{"NO_COLOR=" + value, "COLORTERM=truecolor"}, nil)
+			tm.wait("Choose tools")
+			tm.send("q")
+			tm.exit()
+			if found := colorCode.FindString(tm.output()); found != "" {
+				t.Errorf("color %q with NO_COLOR=%s", found, value)
+			}
+		})
+	}
+}
+
+var colorCode = regexp.MustCompile("\x1b\\[(?:[0-9;]*;)?(?:3[0-7]|4[0-7]|9[0-7]|10[0-7]|[34]8;[0-9;]+)(?:;[0-9;]*)?m")
+
+func TestNoMotionSetting(t *testing.T) {
+	tm := startWith(t, 80, 24, []string{"HYPERAI_NO_MOTION=1"}, nil)
+	tm.wait("Choose tools")
+	// The opening begins with scattered lines; with no motion there are none.
+	if strings.Contains(tm.output(), "──") {
+		t.Error("the opening was drawn")
+	}
+	tm.send("\r")
+	tm.wait("Choose clients")
+	tm.send("q")
+	tm.exit()
+}
+
+// However much a command prints, the screen is redrawn at most 30 times a second.
+func TestRedrawsAtMost30PerSecond(t *testing.T) {
+	const begin = "\x1b[?2026h" // the start of each frame
+	tm := start(t, 80, 24, "flood")
+	// Say that frames can be marked, so that they can be counted.
+	tm.send("\x1b[?2026;2$y")
+	toProgress(tm)
+	tm.wait("line ")
+	before, since := strings.Count(tm.output(), begin), time.Now()
+	time.Sleep(2 * time.Second)
+	n, seconds := strings.Count(tm.output(), begin)-before, time.Since(since).Seconds()
+	tm.send("\x03\x03")
+	tm.exit()
+	if rate := float64(n) / seconds; rate < 10 || rate > 31 {
+		t.Errorf("%.1f frames per second", rate)
 	}
 }
 

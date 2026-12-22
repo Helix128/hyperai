@@ -102,13 +102,40 @@ func (t theme) mix(a, b paint, k float64) color.Color {
 	return rgb{l(x.r, y.r), l(x.g, y.g), l(x.b, y.b)}
 }
 
-func (t theme) style(p paint) lipgloss.Style { return lipgloss.NewStyle().Foreground(t.color(p)) }
+type look struct {
+	fg                       color.Color
+	bold, underline, reverse bool
+}
 
-func (t theme) fg(p paint, s string) string { return t.style(p).Render(s) }
+// wraps keeps the sequences around each look: building a Lip Gloss style for
+// every piece of every frame is most of the work of the progress screen. Only
+// the program's loop draws, so it needs no lock.
+var wraps = map[look][2]string{}
+
+// render draws s, which has no line breaks, with a look.
+func (l look) render(s string) string {
+	w, ok := wraps[l]
+	if !ok {
+		style := lipgloss.NewStyle().Foreground(l.fg).Bold(l.bold).Underline(l.underline).Reverse(l.reverse)
+		w[0], w[1], _ = strings.Cut(style.Render("x"), "x")
+		wraps[l] = w
+	}
+	return w[0] + s + w[1]
+}
+
+func (t theme) fg(p paint, s string) string { return look{fg: t.color(p)}.render(s) }
 
 func (t theme) dim(s string) string { return t.fg(muted, s) }
 
-func (t theme) strong(s string) string { return t.style(bright).Bold(true).Render(s) }
+func (t theme) strong(s string) string { return look{fg: t.color(bright), bold: true}.render(s) }
+
+// fit cuts s to at most width columns.
+func fit(s string, width int) string {
+	if lipgloss.Width(s) <= width {
+		return s
+	}
+	return lipgloss.NewStyle().MaxWidth(width).Render(s)
+}
 
 // gradient colors each rune of s from a to b.
 func (t theme) gradient(s string, a, b paint) string {
@@ -119,7 +146,7 @@ func (t theme) gradient(s string, a, b paint) string {
 		if len(r) > 1 {
 			k = float64(i) / float64(len(r)-1)
 		}
-		out.WriteString(lipgloss.NewStyle().Foreground(t.mix(a, b, k)).Bold(true).Render(string(c)))
+		out.WriteString(look{fg: t.mix(a, b, k), bold: true}.render(string(c)))
 	}
 	return out.String()
 }

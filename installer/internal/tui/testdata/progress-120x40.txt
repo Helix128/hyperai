@@ -4,10 +4,10 @@
 
 
 
-                        ██   ██
-                       ██▄▄▄▀█    HyperAI
-                       ██▀▀▀▀█    Tools › Clients › Review › Install › Result
-                      ██   ██
+                        ▄██▀ ▄██▀
+                       ▄███▄▄██▀   HyperAI
+                       ███▀▀▀██    Tools › Clients › Review › Install › Result
+                      ███  ███
 
                       Installing                                               1 of 12 done   0.0s
 

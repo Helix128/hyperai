@@ -1,8 +1,8 @@
 
-    ██   ██
-   ██▄▄▄▀█    HyperAI
-   ██▀▀▀▀█    Tools › Clients › Review › Install › Result
-  ██   ██
+    ▄██▀ ▄██▀
+   ▄███▄▄██▀   HyperAI
+   ███▀▀▀██    Tools › Clients › Review › Install › Result
+  ███  ███
 
   ✓ Everything is ready
 

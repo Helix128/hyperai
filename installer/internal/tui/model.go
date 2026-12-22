@@ -260,33 +260,26 @@ func (m *Model) go_(s screen, direction int) {
 
 func (m *Model) key(k string) tea.Cmd {
 	quit := k == "q" || k == "ctrl+c"
-	if m.tooSmall() {
-		// Nothing can be accepted that was not on screen.
-		if quit {
-			if m.running {
-				return m.interrupt()
-			}
-			return m.quit()
-		}
+	if m.leaving {
 		return nil
 	}
-	if m.introducing() {
+	// The stop question is asked and answered at any size.
+	if m.confirm {
+		if quit || k == "y" {
+			return m.interrupt()
+		}
+		m.confirm = false
+		return nil
+	}
+	if m.introducing() && !m.tooSmall() {
 		m.intro = time.Time{}
 		if quit {
 			return m.quit()
 		}
 		return nil
 	}
-	if m.leaving {
-		return nil
-	}
-	if m.confirm {
-		switch {
-		case quit || k == "y":
-			return m.interrupt()
-		default:
-			m.confirm = false
-		}
+	if m.tooSmall() && !quit {
+		// Nothing can be accepted that was not on screen.
 		return nil
 	}
 	if quit {

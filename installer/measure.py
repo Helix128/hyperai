@@ -21,6 +21,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 MAX_SIZE = 8_000_000  # bytes
 MAX_START = 0.150  # seconds to the first frame
 MAX_FPS = 30
+# A window of N seconds can hold one frame more than 30 N, since it has a frame
+# at both ends, and frames are told apart by the gaps between reads, so a late
+# read can split one in two. 31 allows for that counting, not for faster drawing.
+FPS_COUNTED = MAX_FPS + 1
+RUNS = 5  # the CPU and redraw figures are medians, so a busy moment does not fail them
 MAX_CPU = 5.0  # percent of one core during the progress animation
 
 
@@ -91,13 +96,37 @@ def frames(chunks):
     return n
 
 
+def run(program, root):
+    """One run to the progress screen: opening redraws per second, bytes and CPU
+    on the still screen, then redraws per second and CPU during progress."""
+    s = Screen(program, root)
+    opening = s.read(1.6)
+    opening_fps = frames(opening) / max(opening[-1][0] - opening[0][0], 0.001)
+    before = s.cpu()
+    idle = s.read(2)
+    idle_cpu = (s.cpu() - before) / 2 * 100
+    for text in (b"Clients", b"Nothing is downloaded", None):
+        os.write(s.fd, b"\r")
+        if text:
+            s.read(3, until=b"space" if text == b"Clients" else text)
+            s.read(0.4)
+    s.read(1.5)
+    before, began = s.cpu(), time.monotonic()
+    running = s.read(5)
+    took = time.monotonic() - began
+    cpu = (s.cpu() - before) / took * 100
+    fps = frames(running) / took
+    s.close()
+    return opening_fps, sum(len(d) for _, d in idle), idle_cpu, fps, cpu
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix="hyperai-measure-") as tmp:
         if len(sys.argv) > 1:
             program = os.path.abspath(sys.argv[1])
         else:
             program = os.path.join(tmp, "hyperai")
-            subprocess.run(["go", "build", "-trimpath", "-ldflags", "-s -w", "-o", program, "."],
+            subprocess.run(["go", "build", "-tags", "nethttpomithttp2", "-trimpath", "-ldflags", "-s -w", "-o", program, "."],
                            cwd=HERE, env={**os.environ, "CGO_ENABLED": "0"}, check=True)
 
         starts = []
@@ -107,32 +136,16 @@ def main():
             starts.append(time.monotonic() - s.started)
             s.close()
 
-        s = Screen(program, os.path.join(tmp, "run"))
-        opening = s.read(1.6)
-        opening_fps = frames(opening) / max(opening[-1][0] - opening[0][0], 0.001)
-        before = s.cpu()
-        idle = s.read(2)
-        idle_cpu = (s.cpu() - before) / 2 * 100
-        for text in (b"Clients", b"Nothing is downloaded", None):
-            os.write(s.fd, b"\r")
-            if text:
-                s.read(3, until=b"space" if text == b"Clients" else text)
-                s.read(0.4)
-        s.read(1.5)
-        before, began = s.cpu(), time.monotonic()
-        running = s.read(8)
-        took = time.monotonic() - began
-        cpu = (s.cpu() - before) / took * 100
-        fps = frames(running) / took
-        s.close()
+        runs = [run(program, os.path.join(tmp, f"run{i}")) for i in range(RUNS)]
+        opening_fps, idle_bytes, idle_cpu, fps, cpu = (statistics.median(v) for v in zip(*runs))
 
         results = [
             ("size", os.path.getsize(program), MAX_SIZE, "bytes"),
             ("first frame", statistics.median(starts) * 1000, MAX_START * 1000, "ms (median of 7)"),
-            ("opening redraws", opening_fps, MAX_FPS + 1, "per second"),
-            ("progress redraws", fps, MAX_FPS + 1, "per second"),
+            ("opening redraws", opening_fps, FPS_COUNTED, "per second"),
+            ("progress redraws", fps, FPS_COUNTED, "per second"),
             ("progress CPU", cpu, MAX_CPU, "% of one core"),
-            ("still screen output", sum(len(d) for _, d in idle), 0, "bytes in 2 s"),
+            ("still screen output", idle_bytes, 0, "bytes in 2 s"),
             ("still screen CPU", idle_cpu, 1.0, "% of one core"),
         ]
         failed = False

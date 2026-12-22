@@ -43,7 +43,12 @@ func Run(ctx context.Context, o Options, in *os.File, out *os.File, errOut io.Wr
 	})
 	// Signals arrive through ctx, so the running steps are stopped before the
 	// program ends.
-	p := tea.NewProgram(m, tea.WithInput(in), tea.WithOutput(out), tea.WithFPS(30), tea.WithoutSignalHandler())
+	options := []tea.ProgramOption{tea.WithInput(in), tea.WithOutput(out), tea.WithFPS(30), tea.WithoutSignalHandler()}
+	if os.Getenv("NO_COLOR") != "" {
+		// Bubble Tea reads only values such as 1 and true; any value counts.
+		options = append(options, tea.WithEnvironment(append(os.Environ(), "NO_COLOR=1")))
+	}
+	p := tea.NewProgram(m, options...)
 	ended := make(chan struct{})
 	go func() {
 		select {
@@ -57,14 +62,7 @@ func Run(ctx context.Context, o Options, in *os.File, out *os.File, errOut io.Wr
 
 	// The screen can end before the steps do, after a panic or a lost terminal:
 	// stop them and take in what they report.
-	cut := stop != nil && m.running
-	if cut {
-		stop()
-		for e := range events {
-			m.event(e)
-		}
-		m.running, m.interrupted = false, true
-	}
+	m.cutOff(stop, events)
 	m.interrupted = m.interrupted || !m.ran && ctx.Err() != nil
 	m.summary(out)
 	switch {
@@ -77,6 +75,18 @@ func Run(ctx context.Context, o Options, in *os.File, out *os.File, errOut io.Wr
 		return 1
 	}
 	return 0
+}
+
+// cutOff stops the steps that are still running and takes in their last events.
+func (m *Model) cutOff(stop context.CancelFunc, events <-chan engine.Event) {
+	if stop == nil || !m.running {
+		return
+	}
+	stop()
+	for e := range events {
+		m.event(e)
+	}
+	m.running, m.interrupted = false, true
 }
 
 // summary leaves the outcome in the terminal's scrollback.

@@ -294,7 +294,7 @@ func TestUnavailable(t *testing.T) {
 	s := state()
 	s.Tools[engine.Coop] = engine.ToolState{Unavailable: "Hypercoop has no Windows ARM64 build."}
 	h.send(foundMsg(s))
-	h.has("– Hypercoop", "unavailable", "no Windows ARM64 build")
+	h.has("[-] Hypercoop", "unavailable", "no Windows ARM64 build")
 	h.press("down", "space")
 	if h.m.tools[engine.Coop] {
 		t.Error("an unavailable tool was selected")
@@ -383,9 +383,9 @@ func TestNoMotion(t *testing.T) {
 func TestStatesWithoutColor(t *testing.T) {
 	h := ready(t)
 	h.m.theme.depth = noColor
-	h.has("◉ Hypercompact")
+	h.has("[x] Hypercompact")
 	h.press("space")
-	h.has("○ Hypercompact")
+	h.has("[ ] Hypercompact")
 	h.press("space")
 	h.toProgress()
 	h.report(
@@ -485,6 +485,60 @@ func TestMotionStaysInside(t *testing.T) {
 	}
 }
 
+// A screen that ends while steps run, after a panic or a lost terminal, stops
+// them before the program does.
+func TestCutOff(t *testing.T) {
+	h := ready(t)
+	h.toProgress()
+	events := make(chan engine.Event)
+	ctx, stop := context.WithCancel(context.Background())
+	go func() {
+		<-ctx.Done()
+		events <- engine.Event{Step: "install:coop", State: engine.Failed}
+		close(events)
+	}()
+	done := make(chan struct{})
+	go func() { h.m.cutOff(stop, events); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		stop()
+		t.Fatal("the steps were not stopped")
+	}
+	if h.m.running || !h.m.interrupted || h.m.runs["install:coop"].status != engine.Failed {
+		t.Errorf("running=%v interrupted=%v", h.m.running, h.m.interrupted)
+	}
+}
+
+// Below the minimum size the stop question is still asked and answered.
+func TestStopWhenSmall(t *testing.T) {
+	for answer, stops := range map[string]bool{"y": true, "n": false} {
+		h := ready(t)
+		h.toProgress()
+		h.send(tea.WindowSizeMsg{Width: 40, Height: 10})
+		h.press("q")
+		h.has("Stop the installation?", "y stop")
+		if h.ctx.Err() != nil {
+			t.Fatal("stopped without asking")
+		}
+		h.press(answer)
+		if h.m.confirm || (h.ctx.Err() != nil) != stops {
+			t.Errorf("%s: confirm=%v stopped=%v", answer, h.m.confirm, h.ctx.Err() != nil)
+		}
+	}
+}
+
+func TestTickRate(t *testing.T) {
+	for motion, least := range map[bool]time.Duration{true: time.Second / 31, false: time.Second / 5} {
+		h := newHarness(t, motion, 80, 24)
+		since := time.Now()
+		h.m.tick()()
+		if d := time.Since(since); d < least {
+			t.Errorf("motion=%v: ticks every %v", motion, d)
+		}
+	}
+}
+
 // Golden frames. Rewrite them with: go test ./internal/tui -update
 func TestGolden(t *testing.T) {
 	for _, size := range [][2]int{{60, 18}, {80, 24}, {120, 40}} {
@@ -532,5 +586,26 @@ func TestGolden(t *testing.T) {
 		h.press("r")
 		h.finish()
 		golden("result")
+	}
+}
+
+// The mark in the header is one letter: every row of each bar touches the next.
+func TestRestingMarkIsConnected(t *testing.T) {
+	if len(resting) != headerRows*2 {
+		t.Fatalf("%d pixel rows", len(resting))
+	}
+	for _, bar := range "lr" {
+		for i, row := range resting[1:] {
+			shared := 0
+			for x := range row {
+				if rune(row[x]) == bar && rune(resting[i][x]) == bar {
+					shared++
+				}
+			}
+			// Two shared pixels read as a stroke; one reads as a loose block.
+			if shared < 2 {
+				t.Errorf("rows %d and %d of %c share %d pixels", i, i+1, bar, shared)
+			}
+		}
 	}
 }
