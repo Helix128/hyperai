@@ -219,6 +219,38 @@ export default async function ({ test, assert, open, evaluate, run, send, sleep,
     assert.ok(new Set(seen.map((s) => s[1])).size >= 4, `jumped: ${seen.map((s) => s[1].toFixed(1))}`);
   });
 
+  await test('real water: a key pressed before the scene runs shows the page at once', async () => {
+    const remove = await before(`document.fonts.load = () => new Promise((done) => setTimeout(done, 700))`);
+    await fresh();
+    assert.deepEqual([await opening(), await evaluate(`document.querySelector('.hero').hasAttribute('data-running')`)], [true, false], 'the scene was already running');
+    await key('Shift', 'ShiftLeft', 16);
+    assert.equal(await opening(), false, 'still hidden');
+    assert.ok(await until(`document.querySelector('.hero').hasAttribute('data-running')`, 3000));
+    await sleep(100);
+    assert.equal(await opening(), false, 'hidden again');
+    assert.equal((await state()).story, 7);
+    await remove();
+  });
+
+  await test('real water: a font that arrives late is drawn even when no box changes size', async () => {
+    const remove = await before(`WebGL2RenderingContext.prototype.texImage2D = ((f) => function (...a) { if (a.length === 6) window.uploads = (window.uploads ?? 0) + 1; return f.apply(this, a); })(WebGL2RenderingContext.prototype.texImage2D)`);
+    await open('en');
+    assert.ok(await until(`document.querySelector('.hero').hasAttribute('data-running') && window.uploads > 0`, 3000));
+    await sleep(300);
+    const [was, now] = await evaluate(`(async () => {
+      const was = window.uploads;
+      const url = performance.getEntriesByType('resource').find((r) => r.name.endsWith('.woff2')).name;
+      const style = document.createElement('style');
+      style.textContent = '@font-face { font-family: Late; src: url("' + url + '?late") }';
+      document.head.append(style);
+      await document.fonts.load('16px Late');
+      await new Promise((done) => setTimeout(done, 200));
+      return [was, window.uploads];
+    })()`);
+    assert.ok(now > was, `text not redrawn: ${was}, ${now}`);
+    await remove();
+  });
+
   await test('real water: pause finishes the opening, a lost context undoes the scene', async () => {
     await fresh();
     await evaluate(`document.querySelector('[data-pause]').click()`);
@@ -291,12 +323,12 @@ export default async function ({ test, assert, open, evaluate, run, send, sleep,
 
   await test('real water: text over the moving water keeps 4.5:1', async () => {
     const low = [];
-    for (const [lang, size, text] of [['en', [1440, 900]], ['es', [320, 700]], ['en', [390, 844], '200%']]) {
+    for (const [lang, size, text] of [['en', [1440, 900]], ['es', [320, 700]], ['en', [390, 844], '200%'], ['es', [1024, 768], '200%']]) {
       await clear();
       await open(lang, size);
       if (text) await evaluate(`document.documentElement.style.fontSize = '32px'`);
       assert.ok(await until(`document.querySelector('.hero').hasAttribute('data-running')`, 3000));
-      await sleep(300);
+      await sleep(900);
       // Opening moments when the text is meant to be read, then the water at rest.
       for (const [story, clock] of [[2, 13], [2.6, 13.6], [3.4, 14.4], [5.8, 16.8], [7, 11], [7, 23], [7, 41]]) {
         await evaluate(`window.sceneTest.water.seek(${story}, ${clock})`);

@@ -88,9 +88,9 @@ void main(){
   // Under text the light is only turned down, never clipped, so every glint keeps its
   // shape and falloff. mirror: the lamp's reflections; glow: drop light and ink;
   // focus: the caustics, far the brightest thing a passing ring makes.
-  const float MIRROR[5] = float[](.35, .45, .66, .62, .66);
-  const float GLOW[5] = float[](.5, .84, .895, .8, .86);
-  const float FOCUS[5] = float[](.82, .96, .975, .94, .96);
+  const float MIRROR[5] = float[](.35, .56, .66, .62, .66);
+  const float GLOW[5] = float[](.5, .88, .895, .8, .86);
+  const float FOCUS[5] = float[](.82, .975, .975, .94, .96);
   float mirror = 0., glow = 0., focus = 0.;
   for (int i=0;i<5;i++){
     float m = Vk[i]*seen*(1.-smoothstep(-8.,110., sdBox(p-V[i].xy, V[i].zw)))*(i == 0 ? 1.-gone : i == 3 ? 1.-re : 1.);
@@ -654,6 +654,7 @@ const scene: SceneFactory = (host) => {
       }
       if (host.paused) rings = [];
       label(false);
+      document.querySelector('[data-status]')!.textContent = '';
       return wakeUp();
     }
     skip();
@@ -688,12 +689,15 @@ const scene: SceneFactory = (host) => {
   });
   for (const type of ['keydown', 'wheel', 'touchstart', 'pointerdown']) addEventListener(type, skip, { passive: true });
 
-  // Text can move without the canvas changing size: fonts, the system switch, large text.
-  const watch = new ResizeObserver(() => {
+  // Text can change without the canvas changing size: the system switch, large text, and a
+  // font that arrives late, which can leave every box as it was.
+  const redraw = () => {
     if (!running() || !W) return;
     layout();
     host.wake();
-  });
+  };
+  document.fonts.addEventListener('loadingdone', redraw);
+  const watch = new ResizeObserver(redraw);
   for (const el of [q('.intro-text'), cta, q('.result'), term]) watch.observe(el);
 
   if (import.meta.env.PUBLIC_SCENE_TEST) {
@@ -774,10 +778,11 @@ const scene: SceneFactory = (host) => {
       last = dt ? now : 0;
       page.openingBeat?.();
       // Time since first paint, to know how far behind the opening is. Too late to
-      // play it with its beats and still show the text in time: skip it.
+      // play it with its beats and still show the text in time: skip it. The same when the
+      // page is already uncovered, by a key or a tap that came before this frame.
       if (story < END && !age) {
         age = (now - (page.openingStart ?? now)) / 1000;
-        if (age > 0.8) {
+        if (age > 0.8 || !html.classList.contains('opening')) {
           story = END;
           endOpening();
         }

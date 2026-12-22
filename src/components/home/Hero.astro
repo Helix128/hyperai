@@ -42,6 +42,9 @@ const clients = ['Claude Code', 'Codex CLI', 'OpenCode', 'Antigravity'];
     root.classList.add('opening');
     window.openingStart = performance.now();
     window.openingBeat = () => (quiet = 0);
+    // Someone who acts before the scene runs gets the page at once; from then on water.ts answers.
+    for (const type of ['keydown', 'wheel', 'touchstart', 'pointerdown'])
+      addEventListener(type, () => document.querySelector('.hero[data-running]') || root.classList.remove('opening'), { passive: true, once: true });
     const timer = setInterval(() => {
       if (document.hidden) return;
       quiet += 100;
