@@ -190,6 +190,6 @@ jobs:
         with:
           name: hyperai
           path: dist
-      - run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes dist/*
+      - run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes ${{ contains(github.ref_name, '-') && '--prerelease' || '' }} dist/*
         env:
           GH_TOKEN: ${{ github.token }}
