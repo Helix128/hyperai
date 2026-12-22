@@ -22,17 +22,25 @@ import (
 
 const usage = `Usage: hyperai [flags]
 
-Installs Hypercompact, Hypercoop or both, and sets them up for your clients.
+Installs, updates, repairs or uninstalls Hypercompact, Hypercoop or both, and
+sets them up for your clients.
 
-  --tools compact,coop                  tools to install (default: both)
+  --tools compact,coop                  tools to work on (default: both)
   --clients claude,codex,agy,opencode   clients to set up (default: the ones found)
+  --action install|update|repair|uninstall
+                                        what to do (default: install a missing
+                                        tool, set an installed one up again).
+                                        With uninstall, --clients removes the
+                                        tools from those clients only and keeps
+                                        the programs. Update takes no --clients:
+                                        it refreshes the ones already set up
   --dry-run                             print the plan and change nothing
   --yes                                 run the plan
   --scripts DIR                         read the tool install scripts from DIR
                                         instead of downloading them
   --help                                print this help
 
-In a terminal, without --yes and --dry-run, a screen asks what to install.
+In a terminal, without --action, --yes and --dry-run, a screen asks what to do.
 HYPERAI_NO_MOTION=1 turns its animation off and NO_COLOR its colors.
 
 Exit codes: 0 all done, 1 a step failed, 2 wrong use or --yes missing,
@@ -70,6 +78,7 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) int {
 	f.SetOutput(io.Discard)
 	tools := f.String("tools", "", "")
 	clients := f.String("clients", "", "")
+	action := f.String("action", "", "")
 	dryRun := f.Bool("dry-run", false, "")
 	yes := f.Bool("yes", false, "")
 	scripts := f.String("scripts", "", "")
@@ -97,6 +106,15 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) int {
 		return wrong("%v", err)
 	}
 
+	actions := []engine.Action{engine.Install, engine.Update, engine.Repair, engine.Uninstall}
+	if set["action"] && !slices.Contains(actions, engine.Action(*action)) {
+		return wrong("unknown value %q for --action; use install,update,repair,uninstall", *action)
+	}
+
+	if engine.Action(*action) == engine.Update && set["clients"] {
+		return wrong("--clients does not apply to --action update, which refreshes the clients that are already set up.")
+	}
+
 	home, err := os.UserHomeDir()
 	if err != nil {
 		fmt.Fprintln(errOut, "hyperai:", err)
@@ -112,7 +130,7 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) int {
 	}
 	// The screen needs a person at a terminal; the flags that answer for them
 	// keep the plain lines.
-	if !*yes && !*dryRun && os.Getenv("TERM") != "dumb" && isTerminal(os.Stdin) && isTerminal(os.Stdout) {
+	if !set["action"] && !*yes && !*dryRun && os.Getenv("TERM") != "dumb" && isTerminal(os.Stdin) && isTerminal(os.Stdout) {
 		return tui.Run(ctx, tui.Options{
 			Env: env, Tools: chosenTools, Clients: chosenClients,
 			Motion: os.Getenv("HYPERAI_NO_MOTION") != "1",
@@ -137,8 +155,19 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) int {
 			}
 		}
 	}
+	choice := engine.Choice{Tools: chosenTools, Clients: chosenClients}
+	if set["action"] {
+		choice.Actions = map[engine.Tool]engine.Action{}
+		for _, t := range chosenTools {
+			choice.Actions[t] = engine.Action(*action)
+		}
+		// Only clients that were named are removed; the found ones never are.
+		if engine.Action(*action) == engine.Uninstall && set["clients"] {
+			choice.Remove = chosenClients
+		}
+	}
 	outcome := plain.Run(ctx, s, plain.Options{
-		Choice: engine.Choice{Tools: chosenTools, Clients: chosenClients},
+		Choice: choice,
 		DryRun: *dryRun, Yes: *yes,
 	}, out)
 	switch {

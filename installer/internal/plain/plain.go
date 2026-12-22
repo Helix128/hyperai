@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 
 	"github.com/Helix128/hyperai/installer/internal/engine"
@@ -36,6 +37,8 @@ func Run(ctx context.Context, s engine.State, o Options, out io.Writer) Outcome 
 	say("Found")
 	for _, t := range engine.Tools {
 		switch ts := s.Tools[t]; {
+		case ts.Installed && o.Choice.Action(s, t) == engine.Uninstall:
+			say("  %s: %s installed.", t.Name(), ts.Version)
 		case ts.Installed:
 			say("  %s: %s installed. Update it with: %s", t.Name(), ts.Version, t.Update())
 		case ts.Unavailable != "":
@@ -51,17 +54,47 @@ func Run(ctx context.Context, s engine.State, o Options, out io.Writer) Outcome 
 		}
 	}
 	say("  Clients: %s", cmp.Or(names(found), "none"))
-	if len(o.Choice.Clients) == 0 {
+	setsUp := slices.ContainsFunc(o.Choice.Tools, func(t engine.Tool) bool {
+		a := o.Choice.Action(s, t)
+		return a == engine.Install || a == engine.Repair
+	})
+	if setsUp && len(o.Choice.Clients) == 0 && len(o.Choice.Remove) == 0 {
 		say("  No client is chosen, so no client is set up. Choose with --clients.")
 	}
 
 	steps := engine.Plan(s, o.Choice)
+	if len(steps) == 0 {
+		for _, t := range engine.Summarize(s, o.Choice, nil, nil, nil).Tools {
+			say("  %s: %s", t.Tool.Name(), cmp.Or(t.Unavailable, t.State))
+		}
+		say("\nNothing was changed.")
+		return OK
+	}
 	say("\nPlan")
+	for _, t := range engine.Tools {
+		ts := s.Tools[t]
+		if !slices.Contains(o.Choice.Tools, t) || ts.Unavailable != "" || o.Choice.Action(s, t) == engine.Install {
+			continue
+		}
+		if !ts.Installed {
+			say("  Skipped: %s is not installed.", t.Name())
+		} else if ts.ClientsUnknown {
+			say("  %s: could not check which clients are set up.", t.Name())
+		}
+	}
 	for i, st := range steps {
 		say("  %d. %s", i+1, st.Title)
-		say("     Command: %s", st.Command)
+		if st.Command != "" {
+			say("     Command: %s", st.Command)
+		}
 		if len(st.Writes) > 0 {
 			say("     Writes: %s", strings.Join(st.Writes, ", "))
+		}
+		if len(st.Removes) > 0 {
+			say("     Removes: %s", strings.Join(st.Removes, ", "))
+		}
+		if st.Note != "" && (strings.HasPrefix(st.ID, "remove:") || strings.HasPrefix(st.ID, "uninstall:")) {
+			say("     Note: %s", st.Note)
 		}
 	}
 	if o.DryRun {
@@ -69,7 +102,7 @@ func Run(ctx context.Context, s engine.State, o Options, out io.Writer) Outcome 
 		return OK
 	}
 	if !o.Yes {
-		say("\nNothing was changed. To install, run the same command with --yes.")
+		say("\nNothing was changed. To run this plan, run the same command with --yes.")
 		return Unconfirmed
 	}
 
@@ -135,14 +168,7 @@ func Result(out io.Writer, r engine.Report) {
 		}
 		say("  %s: %s", t.Tool.Name(), t.State)
 		for _, c := range t.Clients {
-			state := "not set up"
-			switch c.Status {
-			case engine.Done:
-				state = "ready"
-			case engine.Failed:
-				state = "failed"
-			}
-			say("    %s: %s", c.Client.Name(), state)
+			say("    %s: %s", c.Client.Name(), c.State())
 		}
 	}
 	section := func(title string, items []string) {
@@ -154,9 +180,20 @@ func Result(out io.Writer, r engine.Report) {
 		}
 	}
 	section("Notes", r.Notes)
+	var kept []string
+	for _, t := range r.Tools {
+		for _, line := range t.Kept {
+			kept = append(kept, t.Tool.Name()+": "+line)
+		}
+	}
+	section("Kept", kept)
 	var byHand, next []string
 	for _, f := range r.Failures {
-		byHand = append(byHand, f.Title+": "+f.Command)
+		line := f.Title
+		if f.Command != "" {
+			line += ": " + f.Command
+		}
+		byHand = append(byHand, line)
 		// The message can hold the command with --force.
 		if f.Message != "" {
 			byHand = append(byHand, "  "+f.Message)
@@ -167,7 +204,7 @@ func Result(out io.Writer, r engine.Report) {
 		next = append(next, "Restart "+names(r.Restart)+".")
 	}
 	for _, t := range r.Tools {
-		if t.Unavailable == "" {
+		if t.Unavailable == "" && !t.Gone && !t.Updated {
 			next = append(next, fmt.Sprintf("Update %s with: %s", t.Tool.Name(), t.Tool.Update()))
 		}
 	}

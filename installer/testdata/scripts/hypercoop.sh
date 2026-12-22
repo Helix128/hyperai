@@ -18,7 +18,30 @@ cat >"$dir/hypercoop" <<'BIN'
 #!/bin/sh
 printf 'hypercoop %s\n' "$*" >>"$HOME/calls.log"
 case $1 in
---version) echo 'hypercoop 2.0.0' ;;
+--version) cat "$HOME/version-coop" 2>/dev/null || echo 'hypercoop 2.0.0' ;;
+--help)
+    [ ! -e "$HOME/fail-help" ] || exit 1
+    echo 'usage: hypercoop <command>'
+    [ -e "$HOME/old-coop" ] || echo '  hypercoop uninstall [--target <client>] [--yes]'
+    ;;
+update)
+    [ ! -e "$HOME/fail-update-coop" ] || { echo 'hypercoop: update failed' >&2; exit 1; }
+    [ -e "$HOME/stays-old" ] || rm -f "$HOME/old-coop"
+    [ -e "$HOME/latest" ] || echo 'hypercoop 2.0.1' >"$HOME/version-coop"
+    echo 'Updated hypercoop'
+    ;;
+uninstall)
+    [ ! -e "$HOME/old-coop" ] || { echo 'unknown command: uninstall' >&2; exit 2; }
+    if [ "$2" = --target ]; then
+        rm -f "$HOME/coop-$3"
+    else
+        rm -f "$HOME"/coop-*
+        [ -e "$HOME/stays" ] || rm -f "$0"
+    fi
+    printf 'Removed:\n  %s\n' "$HOME/.claude/CLAUDE.md: the Hypercoop section"
+    printf 'Kept:\n  %s\n' "$HOME/.claude/rules/workflow.md: you edited it"
+    echo "The session database stays: $HOME/sessions.db (it is never deleted)."
+    ;;
 setup | init)
     mkdir "$HOME/lock" 2>/dev/null || echo overlap >>"$HOME/calls.log"
     sleep 0.05
@@ -36,6 +59,7 @@ setup | init)
     fi
     ;;
 doctor)
+    [ ! -e "$HOME/slow-doctor" ] || sleep 30
     state='not registered or disabled'
     [ ! -e "$HOME/coop-$3" ] || state=registered
     echo "$3 --version: not found"
