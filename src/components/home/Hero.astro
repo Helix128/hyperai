@@ -5,6 +5,8 @@
 //   installer [data-term], command block [data-cta],
 //   button [data-recall] (data-show, data-hide) with status text data-restored on root.
 // The 251 lines are in [data-raw] in the Hypercompact section.
+// An opening that hides the page sets class `opening` on <html> before paint, so the
+// installer picture waits for it (page.ts).
 // With data-running on the root the canvas covers the still picture (public/home/water.webp).
 import { EXAMPLE_LINES, strings, type Lang } from '../../i18n';
 import Command from './Command.astro';

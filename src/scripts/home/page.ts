@@ -98,7 +98,8 @@ new IntersectionObserver(
     // The first view starts it, a moment after the page has settled.
     if (!seen && entry.intersectionRatio >= 0.4 && !isPaused() && !reducedMotion.matches) {
       seen = true;
-      time = -0.2;
+      // Behind a water opening it waits to be uncovered.
+      time = document.documentElement.classList.contains('opening') ? -1.3 : -0.2;
       show();
     }
     run();
