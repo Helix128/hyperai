@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"os/exec"
 	"slices"
@@ -71,7 +72,16 @@ func Run(ctx context.Context, steps []Step, emit func(Event)) {
 			return
 		}
 		send(Event{s.ID, Running, ""})
-		note, err := s.run(ctx, func(line string) { send(Event{s.ID, Running, line}) })
+		// A panic would end the program with the terminal still in the state the
+		// screen needs, so it fails the step instead.
+		note, err := func() (note string, err error) {
+			defer func() {
+				if r := recover(); r != nil {
+					err = fmt.Errorf("internal error: %v", r)
+				}
+			}()
+			return s.run(ctx, func(line string) { send(Event{s.ID, Running, line}) })
+		}()
 		switch {
 		case ctx.Err() != nil:
 			send(Event{s.ID, Failed, "Interrupted."})
