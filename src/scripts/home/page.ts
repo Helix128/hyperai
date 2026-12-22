@@ -84,6 +84,8 @@ function step(now: number) {
 }
 let seen = false;
 let onScreen = false;
+/** The first play is part of the page's opening: pausing then ends it instead of holding it. */
+let inOpening = false;
 function run() {
   if (frame) cancelAnimationFrame(frame);
   frame = 0;
@@ -101,7 +103,8 @@ new IntersectionObserver(
     if (!seen && entry.intersectionRatio >= 0.4 && !isPaused() && !reducedMotion.matches) {
       seen = true;
       // Behind a water opening it waits to be uncovered.
-      time = document.documentElement.classList.contains('opening') ? -1.3 : -0.2;
+      inOpening = document.documentElement.classList.contains('opening');
+      time = inOpening ? -1.3 : -0.2;
       show();
     }
     run();
@@ -109,6 +112,10 @@ new IntersectionObserver(
   { threshold: [0, 0.4] },
 ).observe(term);
 onPause(() => {
+  if (inOpening && isPaused()) {
+    time = END;
+    show();
+  }
   replay.hidden = reducedMotion.matches || isPaused();
   run();
 });
@@ -122,6 +129,7 @@ reducedMotion.addEventListener('change', () => {
 });
 document.addEventListener('visibilitychange', run);
 replay.addEventListener('click', () => {
+  inOpening = false;
   time = 0;
   show();
   run();

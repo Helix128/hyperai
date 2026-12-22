@@ -236,7 +236,8 @@ function draw(g, { TD, routes, labels, P, x0, y0, pad, W, H }, lang) {
   }
   svg += '</svg>';
   const byId = new Map(g.nodes.map((n) => [n.id, n]));
-  const items = g.edges.map((e) => `<li>${esc(byId.get(e.from).text)} → ${esc(byId.get(e.to).text)}${e.label ? ` (${esc(e.label)})` : ''}</li>`).join('');
+  const leads = lang === 'es' ? 'lleva a' : 'leads to';
+  const items = g.edges.map((e) => `<li>${esc(byId.get(e.from).text)} ${leads} ${esc(byId.get(e.to).text)}${e.label ? ` (${esc(e.label)})` : ''}</li>`).join('');
   return `<figure class="flow" tabindex="0">${svg}<ul class="flow-edges">${items}</ul></figure>`;
 }
 
