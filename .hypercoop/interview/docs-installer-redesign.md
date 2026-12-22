@@ -12,3 +12,5 @@ Request: in parallel, make the Hypercompact and Hypercoop docs consistent and we
 Evidence: the site still documents `ab-eval` in four files (`src/content/docs/{en,es}/coop/workflows.md` and `reference/cli-mcp.md`).
 
 Second round (2026-12-21): after seeing the first three looks, the owner asked for three new, more ambitious ones that take the aesthetic of https://helix128.github.io/. The installer and the documentation do not depend on that choice and continue meanwhile.
+
+Third round (2026-12-21): the owner likes looks D (ink under water) and F (one light per byte); A, B, C and E are out. Corrections: D's motion feels linear and not cinematic or fluid enough; F has too many tiny particles. Both are being revised, then the owner picks one or a mix. For the final site: eased, sequenced motion with weight, and few large elements instead of fine particles.
