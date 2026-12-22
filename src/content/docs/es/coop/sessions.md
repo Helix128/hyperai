@@ -1,152 +1,109 @@
 ---
-title: Sesiones compartidas
-description: "Coordina reservas de tareas entre clones con hypercoop serve, sesiones, el dashboard y los comandos de administración."
-order: 4
+title: Sesiones de equipo
+description: Únete a una sesión de equipo, reserva tareas, informa del avance y sigue al equipo.
+order: 12
 group: Guías
 ---
-El uso local no necesita servidor. Una sesión compartida permite que compañeros en clones distintos reserven tareas y sigan el progreso en un dashboard. El servidor guarda solo metadatos de coordinación. El código, los comandos de pruebas y las credenciales de los proveedores permanecen en cada máquina, y cada clon ejecuta sus propios agentes y operaciones de Git.
-
-Cada participante necesita un clon independiente, contratos validados que coincidan y un remoto `origin` que identifique el mismo repositorio. Mantén una sesión por repositorio y equipo; revisa el plan cuando cambie lo que se quiere construir en lugar de crear una sesión nueva.
-
-## Ejecutar el servidor
-
-Crea un archivo de token de administrador con un secreto de alta entropía y luego inicia el servidor:
-
-```sh
-openssl rand -hex 32 > /path/to/admin-token
-hypercoop serve --listen 127.0.0.1:8787 --db sessions.sqlite --admin-token-file /path/to/admin-token
-curl --fail http://127.0.0.1:8787/api/health
-```
-
-`--listen` es `127.0.0.1:8787` por defecto y `--db` es `sessions.sqlite`. El servidor escucha solo en loopback. Se acepta HTTP plano desde clientes en loopback; para un equipo, publica HTTPS hacia el origen en loopback con un túnel como Cloudflare Tunnel y nunca expongas el origen directamente.
-
-## Crear y unirse
-
-En el host, en una terminal:
-
-```sh
-hypercoop session create --server https://<your-server> --name <session-name> --owner Host
-```
-
-En el clon de cada participante, con un owner distinto:
+En una sesión de equipo, personas con clones separados reservan tareas y ven el avance de las demás. Es opcional. Para ejecutar el servidor o crear una sesión, mira [Alojar una sesión de equipo](/hyperai/es/docs/coop/hosting/).
 
 ```sh
 hypercoop session join --server https://<your-server> --name <session-name> --owner Alice
 ```
 
-El secreto (token de administrador para crear, clave de invitación para unirse) se escribe en un prompt oculto, o se lee de un archivo privado con `--secret-file <path>`. Comparte el servidor, el nombre y la clave de invitación de forma privada; las invitaciones expiran. Tras el éxito, la CLI abre el dashboard con la sesión iniciada, salvo que pases `--no-browser`.
+## Qué necesitas
 
-Una vez vinculados, estos comandos y las herramientas MCP equivalentes usan la sesión:
+- Tu propio clon, con un remoto `origin` del mismo repositorio.
+- Contratos válidos que coincidan con la sesión, en modo `auto`.
+- La dirección del servidor, el nombre de la sesión y la clave de invitación que te da el anfitrión. Las invitaciones caducan a las 24 horas.
+
+El servidor guarda el plan (descripciones, dependencias, archivos y texto de los criterios), las reclamaciones y el avance. El código, los tests y las credenciales de tu proveedor se quedan en tu máquina.
+
+## Unirte
+
+Pídeselo a tu agente:
+
+> Join a session on https://coop.example.org for this project.
+
+El agente abre un formulario local en tu navegador. Comprueba el proyecto y la dirección del servidor y escribe el nombre de la sesión, tu nombre y la clave de invitación. Nunca pegues la clave en el chat. El formulario dura tres minutos. Mantén el agente en marcha en la máquina del navegador.
+
+O ejecuta el comando de arriba en una terminal y escribe la clave en el campo oculto. Al unirte se abre el panel en el navegador; `--no-browser` lo evita. Si no arranca ningún navegador, se imprime el enlace. En Windows no hay campo oculto, así que pasa `--secret-file <path>`.
+
+Comprueba el enlace:
 
 ```sh
-hypercoop ready --json
-hypercoop claim T001 --json
+hypercoop ready
+```
+
+## Trabajar en una tarea
+
+```sh
+hypercoop claim T001
 hypercoop release T001
 ```
 
-Una reserva compartida asegura la titularidad, pero no crea worktree ni rama. Trabaja en una rama local y compártela con Git de la forma habitual.
+Estos comandos y sus herramientas MCP usan ahora la sesión. Una reclamación de equipo reserva la tarea pero no crea worktree ni rama: crea tu rama y compártela con Git como siempre. Si el servidor no responde, el comando falla y no se reclama nada en local.
 
-## Servidores de confianza
-
-Los servidores en loopback (`127.0.0.1`, `[::1]`, `localhost`) son siempre de confianza. Cualquier otro servidor debe usar HTTPS y estar incluido en `<config>/hypercoop/trusted-servers`, un origen por línea, donde `<config>` es `$XDG_CONFIG_HOME` o `~/.config`.
+## Informar del avance
 
 ```sh
-hypercoop session trust https://<your-server>
+hypercoop session progress T001 --subtasks 0,1 --note "validation in review"
+hypercoop session progress T002 --percent 40
 ```
 
-Los archivos de secretos deben ser archivos regulares, no enlaces simbólicos, de tu propiedad, privados (modo 600) y de 4096 bytes como máximo. Hypercoop rechaza cualquier otro caso y nunca imprime el contenido del archivo. Un agente que pueda escribir archivos aún puede editar estos archivos, así que da acceso de escritura solo a agentes en los que confíes con esos secretos.
+Solo quien tiene la tarea puede informar. `--subtasks` recibe las subtareas terminadas contando desde 0 y sustituye la lista anterior. `--percent` solo sirve en tareas sin subtareas. Las notas tienen como máximo 140 caracteres. El panel marca estas cifras como declaradas por la persona.
 
-## Pídeselo a tu agente
-
-Los agentes usan herramientas MCP para que los secretos no pasen por el chat: `session_connect` (preferida: abre un formulario local en el navegador donde ingresas el nombre de la sesión, el owner y el secreto), `session_create` y `session_join` (usan un archivo de secreto privado; de lo contrario devuelven el comando para la terminal), `session_plan`, `session_progress` y `open_dashboard`. Nunca pegues tokens ni claves de invitación en el chat.
-
-## Dashboard
+## Seguir el trabajo
 
 ```sh
 hypercoop session open
 hypercoop session dashboard
 ```
 
-`session open` abre el navegador con un ticket de inicio de sesión de un solo uso y no imprime ninguna credencial. `session dashboard` imprime la dirección, el nombre de la sesión y tu credencial, así que ejecútalo tú mismo en una terminal. El dashboard es de solo lectura para los miembros comunes y muestra lo que requiere atención, el equipo, el grafo de tareas con la ruta crítica, un tablero y un inspector de tareas. Los cambios aparecen al instante; las reservas, liberaciones y finalizaciones siguen pasando por la CLI o MCP.
+`session open` te identifica con un enlace de un solo uso. `session dashboard` imprime tu credencial, así que ejecútalo tú y no la compartas. La sesión iniciada dura 12 horas.
 
-Cuando `hypercoop mcp` inicia en un proyecto vinculado, abre el dashboard como máximo una vez por sesión cada 12 horas. Se omite si `[dashboard] auto_open = false` está definido en `.hypercoop/config.toml`, si `HYPERCOOP_NO_BROWSER` o `CI` están definidas, o, en Linux, si no hay `DISPLAY` ni `WAYLAND_DISPLAY`. `HYPERCOOP_BROWSER` selecciona el único lanzador de navegador que se intentará.
+El panel de equipo añade a las [vistas locales](/hyperai/es/docs/coop/dashboard/) la lista de miembros, el historial de revisiones del plan y los cambios en directo. Como miembro solo lo lees. Las reclamaciones y cierres van por la CLI o MCP.
 
-## Controles del host
+Si no se abre, `session open` imprime `reason: not_linked` (únete primero) o `server_unreachable` (avisa a quien lleva el servidor).
 
-```sh
-hypercoop session rotate
-hypercoop session revoke MEMBER_ID
-hypercoop session leave
-```
+## Cambiar el plan
 
-`rotate` invalida la invitación anterior y muestra una nueva. `revoke` invalida la credencial de un miembro y libera sus reservas. `leave` elimina solo el vínculo local; no libera una reserva en el servidor. Las sesiones nuevas tienen cinco lugares, incluido el host, que este puede aumentar hasta 64 desde el dashboard.
-
-## Revisar el plan
-
-El plan permanece en Git; la sesión guarda una instantánea validada. Cuando cambien los requisitos, actualiza los contratos y luego:
+Cualquier miembro puede revisar el plan compartido. Edita `docs/TASKS.md` y los demás contratos y ejecuta:
 
 ```sh
 hypercoop session plan check
 hypercoop session plan push
 ```
 
-`check` muestra una vista previa del cambio y `push` lo aplica. Las tareas integradas no pueden modificarse. `--release-claims` también libera las tareas reservadas y requiere ser el host. Las mismas operaciones existen como la herramienta MCP `session_plan`.
+`check` lista lo que cambiaría y no escribe nada. `push` aplica la revisión entera o la rechaza. Rechaza un plan con un ciclo de dependencias, un cambio en una tarea integrada, un cambio de alcance o dependencias en una tarea reclamada, archivos que se solapan con otra reclamación activa una marca `[x]` en una tarea que el servidor no ha integrado o más de 200 tareas. Solo el anfitrión puede añadir `--release-claims` para liberar las reclamaciones afectadas.
 
-## Progreso y finalización
+Desde el chat, la herramienta `session_plan` te pide aprobar el envío en el diálogo de tu cliente. Cuando el plan vigente va por delante de tu copia, trae los contratos nuevos antes de reclamar, liberar o informar.
+
+## Cerrar una tarea
+
+Tras la revisión, el anfitrión integra tu rama en `main` y lo registra:
 
 ```sh
-hypercoop session progress T001 --percent 60 --note "limiter done"
 hypercoop session complete T001 --commit <integrated-sha> --integration-ref refs/heads/main --qa-passed
 ```
 
-`session progress` también acepta `--subtasks 1,2`. Tras la revisión y el QA, el host hace el merge en local y luego registra el commit integrado con `session complete`. `--qa-passed` es la declaración del host de que el QA pasó; la CLI comprueba que el commit sea alcanzable desde la referencia de integración. Solo una finalización registrada desbloquea las tareas dependientes.
+El comando comprueba que el commit es alcanzable desde esa referencia. `--qa-passed` declara que la revisión pasó. Las tareas dependientes solo se desbloquean tras este registro.
 
-## Dashboard de administración
+## Archivos privados y servidores de confianza
 
-El dueño del servidor puede listar y eliminar sesiones:
+Para automatizar, guarda la clave de invitación en `<config>/hypercoop/invitation` y no pases nada más; `<config>` es `$XDG_CONFIG_HOME` o `~/.config`, y `%USERPROFILE%\.config` en Windows. Debe ser un archivo normal, tuyo, legible solo por ti (modo 600) y de 4096 bytes como máximo. Hypercoop rechaza lo demás y nunca imprime su contenido. En Windows solo pueden acceder tú, SYSTEM y Administrators, y cada comprobación tarda unos segundos.
+
+Antes de que Hypercoop envíe un archivo secreto a un servidor de otra máquina, confía en ese servidor una vez:
 
 ```sh
-hypercoop admin list
-hypercoop admin delete <name>
-hypercoop admin dashboard
+hypercoop session trust https://<your-server>
 ```
 
-Los tres aceptan `--server <origin>` y `--secret-file <path>`; el archivo de secreto es `<config>/hypercoop/admin-token` por defecto. `admin delete` te pide escribir el nombre de la sesión en la terminal y es permanente. Mantén privado el token de administrador, también frente a agentes que puedan leer tus archivos.
+Las direcciones de loopback siempre son de confianza. La lista es `<config>/hypercoop/trusted-servers`, un origen por línea y comentarios con `#`; una línea mal formada hace que se rechace el archivo entero. Mira en [Seguridad](/hyperai/es/docs/coop/security/) qué protege.
 
-## systemd
+## Salir
 
-Una unidad que mantiene la base de datos persistente y limita los privilegios:
-
-```ini
-[Unit]
-Description=Hypercoop shared sessions
-After=network.target
-
-[Service]
-DynamicUser=yes
-StateDirectory=hypercoop
-LoadCredential=admin-token:/etc/hypercoop/admin-token
-WorkingDirectory=/var/lib/hypercoop
-ExecStart=/usr/local/bin/hypercoop serve --listen 127.0.0.1:8787 --db sessions.sqlite --admin-token-file %d/admin-token
-Restart=on-failure
-
-[Install]
-WantedBy=multi-user.target
+```sh
+hypercoop session leave
 ```
 
-Respalda la base de datos con `sqlite3 sessions.sqlite ".backup backup.sqlite"` y mantén los respaldos en privado. Una restauración reactiva credenciales que se revocaron o rotaron después del respaldo, así que vuelve a aplicar esas revocaciones antes de reabrir el acceso.
-
-## Actualizaciones
-
-La API HTTP vive bajo `/api/v1` y la comprobación de salud es `/api/health`. Un cliente más nuevo no puede comunicarse con un servidor más antiguo, ni al revés: actualiza juntos el servidor y el binario de cada participante. Los comandos de administración requieren el servidor actualizado.
-
-## Compatibilidad de plataformas
-
-| Capacidad | Linux | Windows 11 (amd64) |
-| --- | --- | --- |
-| Flujo local de contratos, `setup`, `doctor`, `update` | Sí | Sí |
-| `session join`, `leave`, `dashboard`, `trust`, `plan`, `progress`, `complete` | Sí | Sí |
-| `serve`, `admin`, `session create` | Sí | No, falla con un mensaje |
-| `session rotate`, `session revoke` | Rol de host | Rol de host |
-
-macOS no es compatible. En Windows, instala con `scripts/install.ps1` (léelo antes) o con `hypercoop update`, instala Git for Windows y pasa la clave de invitación con `--secret-file`, porque no hay un prompt de terminal privado. Las credenciales viven en `%USERPROFILE%\.config\hypercoop`. Los archivos de secretos deben ser accesibles solo para ti, SYSTEM y Administrators. Cada comprobación de ACL inicia PowerShell y puede tardar unos segundos, y los comandos de compuerta allí usan la sintaxis de `cmd`.
+Esto solo borra el enlace local. Libera antes tus reclamaciones o pide al anfitrión que las libere.

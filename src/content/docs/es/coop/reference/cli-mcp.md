@@ -1,120 +1,106 @@
 ---
 title: Referencia de CLI y MCP
-description: "Comandos, flags, herramientas MCP, variables de entorno y claves de .hypercoop/config.toml."
+description: Comandos, opciones, herramientas MCP, claves de configuración, variables de entorno y archivos.
 order: 20
 group: Referencia
 ---
-Ejecuta `hypercoop <command> --help` para ver la línea de uso de un comando. `hypercoop --version` imprime la versión.
+Consulta aquí cualquier comando, herramienta, clave o archivo. `hypercoop --help` imprime las líneas de uso y `hypercoop --version`, la versión.
+
+```sh
+hypercoop --help
+hypercoop session --help
+```
 
 ## Comandos de configuración
 
-| Comando | Propósito |
+| Comando | Para qué |
 | --- | --- |
-| `hypercoop init --target <codex\|claude\|agy\|opencode\|all> [--mode <auto\|strict>] [--force] [--with-git-hook]` | Escribe reglas, skills, perfiles de agente y `.hypercoop/config.toml` en el proyecto. |
-| `hypercoop init --global [--target <codex\|claude\|opencode\|all>] [--force]` | Instala reglas, skills y perfiles para todos los proyectos. |
-| `hypercoop setup [--target <codex\|claude\|agy\|opencode\|all>] [--local\|--global] [--optimize] [--dry-run] [--force]` | Registra el servidor MCP en un cliente. |
-| `hypercoop doctor [--target <codex\|claude\|agy\|opencode\|all>]` | Comprueba el registro y los perfiles. |
-| `hypercoop status [--json]` | Informa el estado de contratos y perfiles, incluidos los perfiles modificados. |
-| `hypercoop update [--version <TAG>]` | Reemplaza el binario con un release. |
-| `hypercoop mcp` | Ejecuta el servidor MCP por stdio. Los clientes lo inician por ti. |
+| `init --target <codex\|claude\|agy\|opencode\|all> [--mode <auto\|strict>] [--force] [--with-git-hook]` | Escribe reglas, habilidades, perfiles, contratos iniciales y configuración en el proyecto. `--with-git-hook` añade un hook pre-commit que ejecuta `validate`. |
+| `init --global [--target <codex\|claude\|opencode\|all>] [--force]` | Los instala para todos los proyectos. |
+| `setup [--target <codex\|claude\|agy\|opencode\|all>] [--local\|--global] [--optimize] [--dry-run] [--force]` | Registra el servidor MCP. `--optimize` además limpia worktrees obsoletos y configura las cachés de compilación que encuentre. |
+| `doctor [--target <codex\|claude\|agy\|opencode\|all>]` | Comprueba el registro y los perfiles. |
+| `status [--json]` | Muestra contratos, perfiles y tareas. |
+| `update [--version <TAG>]` | Sustituye el binario por una versión publicada. |
+| `mcp` | Ejecuta el servidor MCP por stdio. Lo arranca tu cliente. |
 
-El destino `all` es Codex, Claude y Antigravity. OpenCode es opcional.
+Todos los comandos empiezan por `hypercoop`. El destino `all` no incluye OpenCode.
 
-## Despacho y tareas
+## Comandos de tareas
 
-| Comando | Propósito |
+| Comando | Para qué |
 | --- | --- |
-| `hypercoop validate [--strict]` | Valida el PRD, la arquitectura y el grafo de tareas. El código de salida 0 significa que el trabajo puede continuar. |
-| `hypercoop approve [--by <name>]` | Aprobación humana de los contratos en modo strict. |
-| `hypercoop mode [<auto\|strict>]` | Muestra o define el modo de trabajo. |
-| `hypercoop dispatch [--client <codex\|claude\|opencode\|agy>] [--client-limit <N>] [--priority <balanced\|time\|quota>] [--impl-max <N>] [--research-max <N>] [--json]` | Recomienda una estrategia y olas. |
-| `hypercoop graph [--format mermaid] [--edges depends,files,ac,state]` | Imprime el grafo de tareas. Aristas por defecto: `depends`. |
-| `hypercoop ready [--max <N>] [--json]` | Lista las tareas cuyas dependencias están terminadas. |
-| `hypercoop claim <TASK_ID> [--owner <name>] [--no-worktree] [--allow-overlap] [--json]` | Reserva una tarea y crea su worktree en `hc/tXXX`. |
-| `hypercoop release <TASK_ID> [--force] [--json]` | Libera una reserva. |
-| `hypercoop qa-packet <TASK_ID> [--json]` | Arma el paquete de revisión. |
-| `hypercoop record-qa <TASK_ID> --result <pass\|fail> --summary <text> [--tests <cmd>] [--findings <text>] [--hc-ref <SPEC>]... [--json]` | Registra un veredicto de revisión. |
-| `hypercoop record-usage <TASK_ID> [--role] [--model] [--model-tier] [--effort] [--input-tokens N] [--output-tokens N] [--cache-read-tokens N] [--cache-creation-tokens N] [--usd F] [--quota F] [--json]` | Registra el uso medido. |
-| `hypercoop usage [--task <TASK_ID>] [--json]` | Muestra el uso registrado. |
-| `hypercoop complete <TASK_ID> [--no-merge] [--skip-qa] [--test-cmd <CMD>] [--json]` | Ejecuta la compuerta de merge e integra. |
-| `hypercoop ab-eval [--save] [--json]` | Registra una comparación ciega en dos órdenes. |
-| `hypercoop ab-eval show <DECISION_ID> [--json]` | Muestra una decisión guardada. |
+| `validate [--strict]` | Comprueba los contratos. El código de salida 0 indica que se puede avanzar. |
+| `approve [--by <name>]` | Una persona aprueba los contratos en modo strict. |
+| `mode [<auto\|strict>]` | Muestra o cambia el modo. |
+| `dispatch [--client <codex\|claude\|opencode\|agy>] [--client-limit <N>] [--priority <balanced\|time\|quota>] [--impl-max <N>] [--research-max <N>] [--json]` | Recomienda estrategia y oleadas. |
+| `graph [--format <mermaid\|tree>] [--edges depends,files,ac,state]` | Imprime el grafo. `--edges` vale para Mermaid; por defecto `depends`. |
+| `ready [--max <N>] [--json]` | Lista las tareas con dependencias hechas. |
+| `claim <TASK_ID> [--owner <name>] [--no-worktree] [--allow-overlap] [--json]` | Reclama una tarea y crea su worktree. |
+| `release <TASK_ID> [--force] [--json]` | Libera una reclamación. `--force` descarta el trabajo sin commit o sin integrar. |
+| `qa-packet <TASK_ID> [--json]` | Prepara la entrada de la revisión. |
+| `record-qa <TASK_ID> --result <pass\|fail> --summary <text> [--tests <cmd>] [--findings <text>] [--hc-ref <SPEC>]... [--json]` | Registra un veredicto. `SPEC` es un ID de recuperación de Hypercompact, `<id>:<first>:<last>` o JSON. |
+| `record-usage <TASK_ID> [--role <name>] [--model <name>] [--model-tier <tier>] [--effort <level>] [--reason <text>] [--input-tokens N] [--output-tokens N] [--cache-read-tokens N] [--cache-creation-tokens N] [--usd F] [--quota F] [--json]` | Registra el consumo medido. |
+| `usage [--task <TASK_ID>] [--json]` | Muestra el consumo registrado. |
+| `complete <TASK_ID> [--no-merge] [--skip-qa] [--test-cmd <CMD>] [--json]` | Comprueba e integra. `--no-merge` solo marca la tarea; `--skip-qa` omite la revisión obligatoria. |
+| `dashboard [--no-browser]` | Sirve el panel local. |
 
 ## Comandos de sesión y servidor
 
-| Comando | Propósito |
+| Comando | Para qué |
 | --- | --- |
-| `hypercoop serve [--listen <address>] [--db <path>] --admin-token-file <path>` | Ejecuta el servidor de sesiones compartidas (Linux). |
-| `hypercoop session create\|join --server <origin> --name <name> --owner <owner> [--secret-file <path>] [--no-browser]` | Crea (Linux) o se une a una sesión. |
-| `hypercoop session trust <origin>` | Agrega un origen HTTPS a la lista de confianza. |
-| `hypercoop session leave\|rotate\|dashboard\|open` | Desvincula, rota la invitación, imprime las credenciales del dashboard o abre el dashboard. |
-| `hypercoop session revoke <MEMBER_ID>` | Revoca a un miembro. |
-| `hypercoop session plan check\|push [--release-claims] [--json]` | Previsualiza o envía una revisión del plan. |
-| `hypercoop session progress <TASK_ID> [--subtasks 1,2] [--percent N] [--note TEXT] [--json]` | Informa el progreso de una tarea reservada. |
-| `hypercoop session complete <TASK_ID> --commit <SHA> --integration-ref <ref> --qa-passed` | Registra un commit integrado. |
-| `hypercoop admin list [--json]`, `admin delete <name>`, `admin dashboard`, cada uno con `[--server <origin>] [--secret-file <path>]` | Comandos del dueño del servidor (Linux). |
-
-Consulta [Sesiones compartidas](/hyperai/es/docs/coop/sessions/) para ver el comportamiento.
+| `serve [--listen <address>] [--db <path>] --admin-token-file <path>` | Ejecuta el servidor. |
+| `session create\|join --server <origin> --name <name> --owner <owner> [--secret-file <path>] [--no-browser]` | Crea o se une a una sesión. |
+| `session trust <origin>` | Confía en un servidor HTTPS. |
+| `session leave\|rotate\|dashboard\|open` | Desenlaza, rota la invitación, imprime credenciales o abre el panel. |
+| `session revoke <MEMBER_ID>` | Revoca a un miembro. |
+| `session plan check\|push [--release-claims] [--json]` | Previsualiza o aplica una revisión del plan. |
+| `session progress <TASK_ID> [--subtasks 1,2] [--percent N] [--note TEXT] [--json]` | Informa del avance. |
+| `session complete <TASK_ID> --commit <SHA> --integration-ref <ref> --qa-passed` | Registra una tarea integrada. |
+| `admin list [--json]`, `admin delete <name>`, `admin dashboard`, con `[--server <origin>] [--secret-file <path>]` | Administra sesiones. |
 
 ## Herramientas MCP
 
-Registra el servidor con `hypercoop setup`. `hypercoop mcp` lista estas herramientas:
-
-| Herramienta | Equivalente en la CLI |
+| Herramienta | Equivalente en CLI |
 | --- | --- |
 | `validate_specs` | `validate` |
-| `get_next_task` | siguiente tarea disponible |
+| `get_next_task` | avance y primera tarea pendiente que puede empezar |
 | `get_ready_tasks` | `ready` |
 | `dispatch_plan` | `dispatch` |
-| `evaluate_ab` | `ab-eval` |
 | `claim_task` | `claim` |
 | `get_qa_packet` | `qa-packet` |
 | `record_qa` | `record-qa` |
 | `record_usage` | `record-usage` |
 | `complete_task` | `complete` |
 | `release_task` | `release` |
+| `open_dashboard` | abre el panel local |
+| `session_connect` | formulario en el navegador para crear o unirse (`action`: `create`, `join`, `status`) |
 | `session_create`, `session_join` | `session create`, `session join` |
-| `session_connect` | formulario local en el navegador para crear o unirse (`action` es `create`, `join` o `status`) |
 | `session_plan` | `session plan` |
 | `session_progress` | `session progress` |
-| `open_dashboard` | `session open` |
 
-Con una sesión vinculada, `get_ready_tasks`, `claim_task` y `release_task` usan el estado compartido.
+Las tres últimas filas aparecen cuando el servidor ha visto un proyecto enlazado. Funcionan si se llaman por su nombre.
 
 ## Configuración
 
 `init` crea `.hypercoop/config.toml`. Las claves desconocidas se rechazan.
 
-```toml
-schema_version = 1
-mode = "auto"
-max_parallel = 6
-max_qa_retries = 3
-worktree_dir = ".hypercoop/worktrees"
-impl_max_parallel = 4
-research_max_parallel = 12
-dispatch_priority = "balanced"
-# client_concurrency_limit = 8
-# integration_test_cmd = "cargo test"
-```
-
-| Clave | Valor por defecto | Significado |
+| Clave | Por defecto | Significado |
 | --- | --- | --- |
 | `schema_version` | `1` | Debe ser `1`. |
 | `mode` | `auto` | `auto` o `strict`. |
-| `max_parallel` | `6` | Tope heredado; debe ser mayor que 0. |
-| `max_qa_retries` | `3` | Revisiones fallidas antes de escalar; debe ser mayor que 0. |
-| `worktree_dir` | `.hypercoop/worktrees` | Ruta relativa para los worktrees de tareas; sin `..`. |
-| `impl_max_parallel` | `4` | Tope de workers de implementación en paralelo, de 1 a 4. |
-| `research_max_parallel` | `12` | Tope de workers de investigación, de 1 a 16. |
+| `max_parallel` | `6` | Límite heredado, mayor que 0. |
+| `max_qa_retries` | `3` | Revisiones fallidas antes de escalar, mayor que 0. |
+| `worktree_dir` | `.hypercoop/worktrees` | Ruta relativa de los worktrees, sin `..`. |
+| `impl_max_parallel` | `4` | Agentes de implementación en paralelo, de 1 a 4. |
+| `research_max_parallel` | `12` | Agentes de investigación, de 1 a 16. |
 | `dispatch_priority` | `balanced` | `balanced`, `time` o `quota`. |
-| `client_concurrency_limit` | sin definir | Límite de clientes activos, al menos 1. |
-| `integration_test_cmd` | sin definir | Comando que ejecuta la compuerta de merge; no debe estar vacío. |
-| `[dashboard] auto_open` | `true` | Abre el dashboard cuando `hypercoop mcp` inicia en un proyecto vinculado. |
+| `client_concurrency_limit` | sin definir | Límite de agentes de tu cliente, mínimo 1. |
+| `integration_test_cmd` | sin definir | Comando de tests de la comprobación de integración. En Windows usa sintaxis `cmd`. |
+| `[dashboard] auto_open` | `true` | Se acepta, sin efecto en 2.0.0. |
 
-### Ajustes por rol
+### Configuración por rol
 
-Sobrescribe el modelo y el esfuerzo por rol y cliente. Los roles son `architect`, `qa-auditor`, `worker`, `product-analyst` y `researcher`; los clientes son `claude`, `codex` y `opencode`. Ambos campos son opcionales. `effort` es `low`, `medium`, `high`, `xhigh` o `max`.
+Los roles son `architect`, `qa-auditor`, `worker`, `product-analyst` y `researcher`. Los clientes son `claude`, `codex` y `opencode`.
 
 ```toml
 [roles.worker.claude]
@@ -122,17 +108,33 @@ model = "sonnet"
 effort = "medium"
 
 [roles.worker.opencode]
-model = "anthropic/claude-sonnet-5-5"
+model = "anthropic/claude-sonnet-5-6"
 effort = "medium"
 ```
 
-Los nombres de modelo de Claude y Codex usan de 1 a 64 letras ASCII, dígitos, `.`, `-` o `_`. Los modelos de OpenCode usan `provider/model` con un máximo de 96 caracteres. Los valores no válidos hacen que `init` y `status` fallen sin escribir archivos. Ejecuta `init` del proyecto para aplicar los cambios. El `init` global ignora las elecciones del proyecto.
+Los dos campos son opcionales. `effort` es `low`, `medium`, `high`, `xhigh` o `max`. Los nombres de modelo de Claude Code y Codex CLI tienen de 1 a 64 letras, dígitos, `.`, `-` o `_`; OpenCode usa `provider/model`, hasta 96 caracteres. Un valor no válido detiene `init` y `status`. Ejecuta `init` en el proyecto para aplicar cambios; el `init` global los ignora.
+
+Sin configuración, los perfiles de Claude Code y OpenCode parten de Opus para `architect`, Haiku para `researcher` y Sonnet para el resto, todos en `medium`, y el agente principal puede cambiarlos por tarea. Los perfiles de Codex CLI no fijan modelo ni esfuerzo, porque Codex aplica el perfil por encima de la petición: una entrada `[roles.<id>.codex]` lo deja fijo. Codex usa entonces `agents.default_subagent_model` de su propia configuración, que muestra `hypercoop doctor --target codex`, o el modelo de la sesión. Los perfiles de versiones antiguas pueden seguir fijando el esfuerzo; `hypercoop init --target codex --force` los reemplaza, junto con tus otras ediciones en archivos de Hypercoop. En OpenCode, `effort` pasa a ser la variante del modelo (`model#effort`) y se ignora sin `model`.
 
 ## Variables de entorno
 
-| Variable | Usada por |
+| Variable | Efecto |
 | --- | --- |
-| `HYPERCOOP_VERSION`, `HYPERCOOP_INSTALL_DIR`, `HYPERCOOP_SKIP_SETUP` | `scripts/install.sh` |
-| `HYPERCOOP_NO_BROWSER` | Omite la apertura automática del dashboard. |
-| `HYPERCOOP_BROWSER` | Único lanzador de navegador que se intentará. |
-| `XDG_CONFIG_HOME` | Ubicación de `<config>/hypercoop/`; si no está definida, se usa `~/.config`. |
+| `HYPERCOOP_VERSION` | Instalador: una etiqueta `v*`. Por defecto, la última. |
+| `HYPERCOOP_INSTALL_DIR` | Instalador y `update` en Linux: directorio de destino. |
+| `HYPERCOOP_SKIP_SETUP` | Instalador: instala solo el binario. |
+| `HYPERCOOP_REPO` | Instalador: `owner/repo` del que descargar. |
+| `HYPERCOOP_HOME` | Directorio personal usado en la configuración global. |
+| `HYPERCOOP_BROWSER` | El único navegador que se intenta abrir. |
+| `XDG_CONFIG_HOME` | Base de `<config>/hypercoop/`. Por defecto `~/.config`. |
+
+## Archivos
+
+| Cliente | Archivos del proyecto | Configuración MCP |
+| --- | --- | --- |
+| Codex CLI | `AGENTS.md`, `.agents/rules/`, `.agents/skills/`, `.codex/agents/` | `.codex/config.toml`; global: `~/.codex/config.toml` |
+| Claude Code | `CLAUDE.md`, `.claude/rules/`, `.claude/skills/`, `.claude/agents/`, `.claude/settings.json` | `.mcp.json`; global: `~/.claude.json` |
+| Antigravity | `AGENTS.md`, `.agents/rules/`, `.agents/skills/`, `.agents/agents/` | `~/.gemini/config/mcp_config.json` |
+| OpenCode | `AGENTS.md`, `.agents/rules/`, `.agents/skills/`, `.opencode/agents/` | `opencode.jsonc` u `opencode.json` |
+
+Dentro de `.hypercoop/`, `interview/` guarda las notas de entrevista, `artifacts/` los resultados de investigación, `worktrees/` los worktrees de tareas, `handoff/` las notas de oleada y `local/` los archivos personales.

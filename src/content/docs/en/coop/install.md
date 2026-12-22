@@ -1,38 +1,38 @@
 ---
 title: Install and set up
-description: Install the hypercoop binary, register it with your coding client and verify the setup.
+description: Install the hypercoop binary, set up your client and check that it works.
 order: 2
 group: Start
 ---
-## Requirements
-
-Linux on amd64 or arm64 with glibc 2.35 or newer, such as Debian 12 or Ubuntu 22.04. Windows 11 on amd64 supports the client side only; hosting and administration need Linux. macOS is unsupported. You also need Git.
-
-## Install
+This page gets `hypercoop` running with your client, for all your projects or for one.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/Helix128/hypercoop/main/scripts/install.sh | sh
 ```
 
-The installer downloads the latest [release](https://github.com/Helix128/hypercoop/releases), verifies the archive SHA-256 checksum, writes `hypercoop` to `~/.local/bin` and configures your clients for all projects. It also sets up OpenCode when `opencode` is on your `PATH` or `~/.config/opencode` exists. Add `$HOME/.local/bin` to your `PATH` if needed, then restart your client.
+## What you need
 
-| Variable | Effect |
+Git, and one of these platforms:
+
+| Platform | Support |
 | --- | --- |
-| `HYPERCOOP_VERSION` | Pin a release tag (a `v*` tag). Default: latest. |
-| `HYPERCOOP_INSTALL_DIR` | Destination directory. Default: `~/.local/bin`. |
-| `HYPERCOOP_SKIP_SETUP` | When set, install the binary only and skip client configuration. |
+| Linux (amd64, arm64) with glibc 2.35 or newer, such as Debian 12 or Ubuntu 22.04 | Everything |
+| Windows 11 (amd64) | Local workflow and joining team sessions. It cannot run a server, create a session or administer one. |
+| macOS | Not supported |
 
-Verify the result in your project:
+## Install on Linux
 
-```sh
-hypercoop doctor --target all
-```
+The command above downloads the latest [release](https://github.com/Helix128/hypercoop/releases), checks the archive against its SHA-256 checksum, writes `hypercoop` to `~/.local/bin` and sets up Claude Code, Codex CLI and Antigravity for all projects. It also sets up OpenCode when `opencode` is on your `PATH` or `~/.config/opencode` exists. Add `$HOME/.local/bin` to your `PATH` if needed, then restart your client.
 
-`--target all` covers Codex, Claude and Antigravity. It does not include OpenCode.
+The [environment variables](/hyperai/docs/coop/reference/cli-mcp/#environment-variables) pin a version, change the directory or skip the client setup.
 
-## One project only
+## Install on Windows
 
-Install without touching user configuration, then initialize the repository. This example uses Codex; use `claude` for Claude Code.
+Download [`scripts/install.ps1`](https://github.com/Helix128/hypercoop/blob/main/scripts/install.ps1), read it and run it in PowerShell. It checks the checksum, installs to `%LOCALAPPDATA%\Programs\hypercoop` and sets up your clients. Install Git for Windows too.
+
+## Set up one project only
+
+Install the binary without touching your user configuration, then set up the repository. This example uses Codex CLI; use `claude` for Claude Code.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/Helix128/hypercoop/main/scripts/install.sh | HYPERCOOP_SKIP_SETUP=1 sh
@@ -42,9 +42,11 @@ hypercoop setup --target codex --local
 hypercoop doctor --target codex
 ```
 
-Antigravity reads project rules and skills but needs user-level MCP registration: run `hypercoop init --target agy` in the repository and `hypercoop setup --target agy --global` once.
+Antigravity reads rules and skills from the project but registers MCP only for your user. Run `hypercoop init --target agy` in the repository and `hypercoop setup --target agy --global` once.
 
-## All projects, or repeat setup
+## Set up all projects again
+
+Use this after a build from source, or to repeat the setup.
 
 ```sh
 hypercoop setup --global --target all
@@ -52,11 +54,11 @@ hypercoop init --global --target all
 hypercoop doctor --target all
 ```
 
-Global setup registers MCP in `~/.claude.json`, `~/.codex/config.toml` and `~/.gemini/config/mcp_config.json`. Global init installs rules, skills and agent profiles for Claude Code and Codex. `setup` also accepts `--dry-run`, `--force` and `--optimize`.
+`setup` registers the MCP server. `init` installs rules, skills and agent profiles; globally it does so for Claude Code and Codex CLI. Restart your client and accept its trust prompts.
 
 ## OpenCode
 
-OpenCode is opt-in.
+The `all` target covers Claude Code, Codex CLI and Antigravity. Ask for OpenCode by name:
 
 ```sh
 hypercoop init --target opencode
@@ -64,28 +66,28 @@ hypercoop setup --target opencode
 hypercoop doctor --target opencode
 ```
 
-`setup --target opencode` registers the server in `opencode.jsonc` (or an existing `opencode.json`); with `--global` it edits `~/.config/opencode/`. An existing different `hypercoop` entry is kept unless you pass `--force`.
+`setup` writes to the project `opencode.jsonc`, or to an existing `opencode.json`. With `--global` it writes under `~/.config/opencode/`. It keeps a different `hypercoop` entry unless you pass `--force`.
 
-## Client files
+## Check that it worked
 
-`init` manages the block between `<!-- BEGIN hypercoop -->` and `<!-- END hypercoop -->` in the client instructions. Text outside the block is left alone.
+```sh
+hypercoop doctor --target all
+hypercoop status
+```
 
-| Client | Project files | MCP configuration |
-| --- | --- | --- |
-| Codex CLI | `AGENTS.md`, `.agents/rules/`, `.agents/skills/`, `.codex/agents/` | `.codex/config.toml` |
-| Claude Code | `CLAUDE.md`, `.claude/rules/`, `.claude/skills/`, `.claude/agents/`, `.claude/settings.json` | `.mcp.json` |
-| Antigravity | `AGENTS.md`, `.agents/rules/`, `.agents/skills/`, `.agents/agents/` | `~/.gemini/config/mcp_config.json` |
-| OpenCode | `AGENTS.md`, `.agents/rules/`, `.agents/skills/`, `.opencode/agents/` | `opencode.jsonc` or `opencode.json` |
+For each client, `doctor` reports the agent profiles and whether MCP is registered. `status` reports the project files and lists profiles that differ from the shipped ones.
 
-`hypercoop status` reports profiles that differ from the shipped ones. Review conflicts before replacing customized files with `init --force`.
+`init` manages only the block between `<!-- BEGIN hypercoop -->` and `<!-- END hypercoop -->` in your instruction files. It keeps files you edited and reports them. `init --force` replaces them, so review them first. The [reference](/hyperai/docs/coop/reference/cli-mcp/#files) lists the files per client.
 
-## From source
+## Build from source
+
+In a checkout of the [repository](https://github.com/Helix128/hypercoop), with a Rust toolchain that supports the 2024 edition:
 
 ```sh
 cargo install --path . --locked
 ```
 
-Run this in a checkout of the [repository](https://github.com/Helix128/hypercoop). Check `command -v hypercoop` if you already have a release installed, so your shell resolves the binary you expect.
+If you also have a release installed, check `command -v hypercoop` to see which one your shell runs.
 
 ## Update
 
@@ -94,8 +96,8 @@ hypercoop update
 hypercoop update --version <TAG>
 ```
 
-For shared sessions the client and server must be upgraded together; see [Shared sessions](/hyperai/docs/coop/sessions/#upgrades).
+`update` replaces the binary and leaves your client setup alone. Run `hypercoop init` again afterwards to get new rules and skills. With team sessions, upgrade the server and every member together.
 
-## Model and effort per role
+## Next step
 
-Each role has defaults, which you can override in `.hypercoop/config.toml` and apply by running `hypercoop init`. See [Configuration](/hyperai/docs/coop/reference/cli-mcp/#role-settings).
+[Build your first feature](/hyperai/docs/coop/usage/).

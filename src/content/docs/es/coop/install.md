@@ -1,38 +1,38 @@
 ---
 title: Instalación y configuración
-description: Instala el binario hypercoop, regístralo en tu cliente de código y verifica la configuración.
+description: Instala el binario hypercoop, configura tu cliente y comprueba que funciona.
 order: 2
 group: Inicio
 ---
-## Requisitos
-
-Linux en amd64 o arm64 con glibc 2.35 o superior, como Debian 12 o Ubuntu 22.04. Windows 11 en amd64 admite solo el lado cliente; el alojamiento y la administración requieren Linux. macOS no es compatible. También necesitas Git.
-
-## Instalación
+Con esta página dejas `hypercoop` funcionando en tu cliente, para todos tus proyectos o para uno.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/Helix128/hypercoop/main/scripts/install.sh | sh
 ```
 
-El instalador descarga el último [release](https://github.com/Helix128/hypercoop/releases), verifica la suma SHA-256 del archivo, escribe `hypercoop` en `~/.local/bin` y configura tus clientes para todos los proyectos. También configura OpenCode cuando `opencode` está en tu `PATH` o existe `~/.config/opencode`. Agrega `$HOME/.local/bin` a tu `PATH` si hace falta y reinicia tu cliente.
+## Qué necesitas
 
-| Variable | Efecto |
+Git y una de estas plataformas:
+
+| Plataforma | Soporte |
 | --- | --- |
-| `HYPERCOOP_VERSION` | Fija una etiqueta de release (una etiqueta `v*`). Predeterminado: la más reciente. |
-| `HYPERCOOP_INSTALL_DIR` | Directorio de destino. Predeterminado: `~/.local/bin`. |
-| `HYPERCOOP_SKIP_SETUP` | Si está definida, instala solo el binario y omite la configuración de clientes. |
+| Linux (amd64, arm64) con glibc 2.35 o posterior, como Debian 12 o Ubuntu 22.04 | Completo |
+| Windows 11 (amd64) | Flujo local y unirse a sesiones de equipo. No puede ejecutar un servidor, crear una sesión ni administrarla. |
+| macOS | Sin soporte |
 
-Verifica el resultado en tu proyecto:
+## Instalar en Linux
 
-```sh
-hypercoop doctor --target all
-```
+El comando anterior descarga la última [versión](https://github.com/Helix128/hypercoop/releases), comprueba el archivo con su suma SHA-256, escribe `hypercoop` en `~/.local/bin` y configura Claude Code, Codex CLI y Antigravity para todos los proyectos. También configura OpenCode si `opencode` está en tu `PATH` o existe `~/.config/opencode`. Añade `$HOME/.local/bin` al `PATH` si hace falta y reinicia tu cliente.
 
-`--target all` cubre Codex, Claude y Antigravity. No incluye OpenCode.
+Las [variables de entorno](/hyperai/es/docs/coop/reference/cli-mcp/#variables-de-entorno) fijan una versión, cambian el directorio u omiten la configuración del cliente.
 
-## Solo un proyecto
+## Instalar en Windows
 
-Instala sin tocar la configuración de usuario y luego inicializa el repositorio. Este ejemplo usa Codex; usa `claude` para Claude Code.
+Descarga [`scripts/install.ps1`](https://github.com/Helix128/hypercoop/blob/main/scripts/install.ps1), léelo y ejecútalo en PowerShell. Comprueba la suma, instala en `%LOCALAPPDATA%\Programs\hypercoop` y configura tus clientes. Instala también Git para Windows.
+
+## Configurar un solo proyecto
+
+Instala el binario sin tocar tu configuración de usuario y prepara el repositorio. El ejemplo usa Codex CLI; para Claude Code usa `claude`.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/Helix128/hypercoop/main/scripts/install.sh | HYPERCOOP_SKIP_SETUP=1 sh
@@ -42,9 +42,11 @@ hypercoop setup --target codex --local
 hypercoop doctor --target codex
 ```
 
-Antigravity lee las reglas y skills del proyecto, pero necesita el registro MCP a nivel de usuario: ejecuta `hypercoop init --target agy` en el repositorio y `hypercoop setup --target agy --global` una sola vez.
+Antigravity lee las reglas y habilidades del proyecto, pero solo registra MCP para tu usuario. Ejecuta `hypercoop init --target agy` en el repositorio y `hypercoop setup --target agy --global` una vez.
 
-## Todos los proyectos, o repetir la configuración
+## Repetir la configuración global
+
+Úsalo después de compilar desde el código o para repetir la configuración.
 
 ```sh
 hypercoop setup --global --target all
@@ -52,11 +54,11 @@ hypercoop init --global --target all
 hypercoop doctor --target all
 ```
 
-La configuración global registra MCP en `~/.claude.json`, `~/.codex/config.toml` y `~/.gemini/config/mcp_config.json`. El init global instala reglas, skills y perfiles de agente para Claude Code y Codex. `setup` también acepta `--dry-run`, `--force` y `--optimize`.
+`setup` registra el servidor MCP. `init` instala reglas, habilidades y perfiles de agente; en modo global lo hace para Claude Code y Codex CLI. Reinicia el cliente y acepta sus avisos de confianza.
 
 ## OpenCode
 
-OpenCode es opcional.
+El destino `all` cubre Claude Code, Codex CLI y Antigravity. OpenCode se pide por su nombre:
 
 ```sh
 hypercoop init --target opencode
@@ -64,38 +66,38 @@ hypercoop setup --target opencode
 hypercoop doctor --target opencode
 ```
 
-`setup --target opencode` registra el servidor en `opencode.jsonc` (o en un `opencode.json` existente); con `--global` edita `~/.config/opencode/`. Una entrada `hypercoop` distinta que ya exista se conserva, salvo que pases `--force`.
+`setup` escribe en el `opencode.jsonc` del proyecto, o en un `opencode.json` que ya exista. Con `--global` escribe en `~/.config/opencode/`. Si ya hay una entrada `hypercoop` distinta, la conserva salvo que pases `--force`.
 
-## Archivos de cliente
+## Comprobar que funciona
 
-`init` administra el bloque entre `<!-- BEGIN hypercoop -->` y `<!-- END hypercoop -->` en las instrucciones del cliente. El texto fuera del bloque no se toca.
+```sh
+hypercoop doctor --target all
+hypercoop status
+```
 
-| Cliente | Archivos del proyecto | Configuración MCP |
-| --- | --- | --- |
-| Codex CLI | `AGENTS.md`, `.agents/rules/`, `.agents/skills/`, `.codex/agents/` | `.codex/config.toml` |
-| Claude Code | `CLAUDE.md`, `.claude/rules/`, `.claude/skills/`, `.claude/agents/`, `.claude/settings.json` | `.mcp.json` |
-| Antigravity | `AGENTS.md`, `.agents/rules/`, `.agents/skills/`, `.agents/agents/` | `~/.gemini/config/mcp_config.json` |
-| OpenCode | `AGENTS.md`, `.agents/rules/`, `.agents/skills/`, `.opencode/agents/` | `opencode.jsonc` o `opencode.json` |
+Para cada cliente, `doctor` informa de los perfiles de agente y de si MCP está registrado. `status` informa de los archivos del proyecto y lista los perfiles que difieren de los incluidos.
 
-`hypercoop status` informa los perfiles que difieren de los incluidos. Revisa los conflictos antes de reemplazar archivos personalizados con `init --force`.
+`init` gestiona solo el bloque entre `<!-- BEGIN hypercoop -->` y `<!-- END hypercoop -->` de tus archivos de instrucciones. Conserva los archivos que editaste y te avisa. `init --force` los reemplaza, así que revísalos antes. La [referencia](/hyperai/es/docs/coop/reference/cli-mcp/#archivos) lista los archivos de cada cliente.
 
-## Desde el código fuente
+## Compilar desde el código
+
+En una copia del [repositorio](https://github.com/Helix128/hypercoop), con un toolchain de Rust que admita la edición 2024:
 
 ```sh
 cargo install --path . --locked
 ```
 
-Ejecútalo en una copia del [repositorio](https://github.com/Helix128/hypercoop). Si ya tienes un release instalado, comprueba `command -v hypercoop` para que tu shell resuelva el binario que esperas.
+Si además tienes una versión publicada instalada, mira con `command -v hypercoop` cuál ejecuta tu shell.
 
-## Actualización
+## Actualizar
 
 ```sh
 hypercoop update
 hypercoop update --version <TAG>
 ```
 
-Para sesiones compartidas, el cliente y el servidor deben actualizarse juntos; consulta [Sesiones compartidas](/hyperai/es/docs/coop/sessions/#actualizaciones).
+`update` sustituye el binario y no toca la configuración del cliente. Ejecuta después `hypercoop init` para recibir las reglas y habilidades nuevas. Con sesiones de equipo, actualiza a la vez el servidor y todos los miembros.
 
-## Modelo y esfuerzo por rol
+## Siguiente paso
 
-Cada rol tiene valores predeterminados que puedes sobrescribir en `.hypercoop/config.toml` y aplicar ejecutando `hypercoop init`. Consulta [Configuración](/hyperai/es/docs/coop/reference/cli-mcp/#ajustes-por-rol).
+[Construye tu primera función](/hyperai/es/docs/coop/usage/).
