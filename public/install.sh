@@ -23,10 +23,12 @@ is_loopback() {
   authority=${authority%%/*}
   case $authority in
     127.0.0.1 | localhost | '[::1]') return 0 ;;
-    127.0.0.1:* | localhost:* | '[::1]:'*) ;;
+    127.0.0.1:* | localhost:*) port=${authority#*:} ;;
+    '[::1]:'*) port=${authority#'[::1]:'} ;;
     *) return 1 ;;
   esac
-  case ${authority##*:} in
+  # Everything after the host must be digits, so "127.0.0.1:x@other:80" is refused.
+  case $port in
     '' | *[!0-9]*) return 1 ;;
   esac
 }

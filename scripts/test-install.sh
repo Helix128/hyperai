@@ -97,7 +97,7 @@ refused() {
   [ ! -e "$FAKE_LOG" ] || fail "$1: the program ran"
 }
 
-shells=sh
+shells='sh'
 if command -v dash >/dev/null 2>&1; then shells="sh dash"; else echo "dash not found, skipped"; fi
 
 for shell in $shells; do
@@ -161,7 +161,9 @@ sys.exit(os.waitstatus_to_exitcode(status))
 
   for bad in https://example.com "http://127.0.0.1.example.com:$port" \
     "http://127.0.0.1@example.com" "http://127.0.0.1:$port@example.com" \
-    "http://localhost.example.com" "ftp://127.0.0.1" "http://127.0.0.1:x"; do
+    "http://localhost.example.com" "ftp://127.0.0.1" "http://127.0.0.1:x" \
+    "http://127.0.0.1:x@127.0.0.2:$port" "http://localhost:@127.0.0.2:$port" \
+    "http://[::1]:a@127.0.0.2:$port" "http://127.0.0.1:$port#@127.0.0.2:$port"; do
     install HYPERAI_BASE_URL="$bad" --
     refused "base address $bad" "loopback"
   done
