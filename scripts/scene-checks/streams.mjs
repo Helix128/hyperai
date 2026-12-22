@@ -45,6 +45,8 @@ export default async function ({ test, assert, open, evaluate, run, send, sleep,
       reached: [...document.querySelectorAll('.graph p')].filter((p) => !p.classList.contains('wait')).map((p) => p.className.split(' ')[1]),
     }));
 
+  // The ink's brightness moves with its clock, so it is measured at one moment of it.
+  const HOLD = 'window.sceneTest.streams.hold(14)';
   const INKED = 110;
   const BARE = 60;
 
@@ -53,7 +55,10 @@ export default async function ({ test, assert, open, evaluate, run, send, sleep,
       await start('en', size);
       const seen = [];
       for (const t of [0.05, 0.22, 0.36, 0.56, 0.66, 0.8, 1]) {
-        await go(t);
+        await go(t, false);
+        await evaluate(HOLD);
+        await sleep(700); // the eased color changes
+        await evaluate(HOLD);
         const now = { t, ...(await ink()), ...(await lit()), front: (await state()).front };
         seen.push(now);
         await shot(`streams-${size[0]}-${Math.round(t * 100)}`, false);
@@ -71,7 +76,9 @@ export default async function ({ test, assert, open, evaluate, run, send, sleep,
       assert.equal(end.reached.length, 7, log);
       assert.ok(!seen[3].reached.includes('g3') && !seen[3].reached.includes('l3'), log);
 
-      await go(0.22);
+      await go(0.22, false);
+      await evaluate(HOLD);
+      await sleep(700);
       const back = { ...(await ink()), ...(await lit()) };
       assert.ok(back.middleware < BARE && back.main < BARE && back.step === 1 && !back.reached.includes('g1'), `scrolling up does not reverse: ${JSON.stringify(back)}`);
       noErrors('streams');
