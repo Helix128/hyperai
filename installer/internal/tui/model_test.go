@@ -31,12 +31,12 @@ type harness struct {
 
 func state() engine.State {
 	s := engine.State{
-		Env:     engine.Env{Home: "/home/dev", OS: "linux", Arch: "amd64", Path: "/usr/bin"},
+		Env:     engine.Env{Home: filepath.FromSlash("/home/dev"), OS: "linux", Arch: "amd64", Path: "/usr/bin"},
 		Tools:   map[engine.Tool]engine.ToolState{},
 		Clients: map[engine.Client]bool{engine.Claude: true, engine.Codex: true},
 	}
 	for _, t := range engine.Tools {
-		s.Tools[t] = engine.ToolState{Bin: "/home/dev/.local/bin/" + t.Command()}
+		s.Tools[t] = engine.ToolState{Bin: filepath.FromSlash("/home/dev/.local/bin/" + t.Command())}
 	}
 	return s
 }
@@ -162,7 +162,7 @@ func TestForwardAndBack(t *testing.T) {
 	h.on(toolsScreen)
 	h.press("enter", "enter")
 	h.on(reviewScreen)
-	h.has("Nothing is downloaded or written until you press enter", "Install Hypercompact", "curl -fsSL", "~/.local/bin/hypercomp")
+	h.has("Nothing is downloaded or written until you press enter", "Install Hypercompact", "curl -fsSL", filepath.FromSlash("~/.local/bin/hypercomp"))
 	h.press("esc")
 	h.on(clientsScreen)
 	if len(h.ran) != 0 {
