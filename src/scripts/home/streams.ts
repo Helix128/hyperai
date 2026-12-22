@@ -132,6 +132,14 @@ const scene: SceneFactory = (host) => {
   if (import.meta.env.PUBLIC_SCENE_TEST) {
     ((window as any).sceneTest ??= {}).streams = {
       state: () => ({ progress: progress.x, target, front: front(), time, speed: speed.x, lane, gate: [...gate] }),
+      /** Arrives where the scroll asks at a given clock time, so what is measured does not depend on frame rate. */
+      hold(at: number) {
+        aim();
+        progress.x = target;
+        progress.v = 0;
+        time = at;
+        show();
+      },
       /** Brightness (0 to 255) of the drawn canvas at points given as fractions of the graph. */
       sample(points: [number, number][]) {
         paint();
