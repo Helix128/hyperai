@@ -1,6 +1,9 @@
 package engine
 
-import "slices"
+import (
+	"slices"
+	"strings"
+)
 
 // Report is the outcome of a run, for the screen and the plain output to show.
 type Report struct {
@@ -14,16 +17,21 @@ type Report struct {
 
 // ToolReport is the state of one chosen tool.
 type ToolReport struct {
-	Tool        Tool
-	State       string // "installed", "not installed" or "already installed, version X"
+	Tool Tool
+	// State says what happened, such as "installed", "updated from version X"
+	// or "uninstalled".
+	State       string
+	Gone        bool // uninstalled, or skipped as not installed: no more advice about it
 	Unavailable string
 	Clients     []ClientReport
 }
 
-// ClientReport is Done, Failed or, for a client that was not set up, Skipped.
+// ClientReport is Done, Failed or, for a client whose steps did not run,
+// Skipped. Removed means the steps took the tool away from the client.
 type ClientReport struct {
-	Client Client
-	Status Status
+	Client  Client
+	Status  Status
+	Removed bool
 }
 
 // Failure is a step that failed, with the command to run by hand.
@@ -33,7 +41,8 @@ type Failure struct {
 
 // Summarize reports a run from the last state and message of each step.
 func Summarize(s State, choice Choice, steps []Step, states map[string]Status, messages map[string]string) Report {
-	r := Report{MissingPath: s.MissingPath(choice.Tools), OK: true}
+	r := Report{OK: true}
+	var present []Tool // the tools whose programs clients still need
 	for _, t := range Tools {
 		if !slices.Contains(choice.Tools, t) {
 			continue
@@ -44,19 +53,16 @@ func Summarize(s State, choice Choice, steps []Step, states map[string]Status, m
 			r.Tools = append(r.Tools, tr)
 			continue
 		}
-		if ts.Installed {
-			tr.State = "already installed, version " + ts.Version
-		} else if states["install:"+string(t)] != Done {
-			tr.State = "not installed"
-		}
 		clients := map[Client]Status{}
+		removed := map[Client]bool{}
+		done := true
 		for _, st := range steps {
 			if st.Tool != t {
 				continue
 			}
 			got := states[st.ID]
 			if got != Done {
-				r.OK = false
+				r.OK, done = false, false
 				if got == Failed {
 					r.Failures = append(r.Failures, Failure{st.ID, st.Title, st.Command, messages[st.ID]})
 				}
@@ -73,17 +79,48 @@ func Summarize(s State, choice Choice, steps []Step, states map[string]Status, m
 					got = Skipped
 				}
 				clients[st.Client] = got
+				removed[st.Client] = strings.HasPrefix(st.ID, "remove:")
 			}
 		}
 		for _, c := range Clients {
 			if got := clients[c]; got != "" {
-				tr.Clients = append(tr.Clients, ClientReport{c, got})
+				tr.Clients = append(tr.Clients, ClientReport{c, got, removed[c]})
 				if got == Done && !slices.Contains(r.Restart, c) {
 					r.Restart = append(r.Restart, c)
 				}
 			}
 		}
+		action := choice.Action(s, t)
+		updated := states["update:"+string(t)] == Done
+		switch {
+		case !ts.Installed && action != Install:
+			tr.State, tr.Gone = "not installed, skipped", true
+		case !ts.Installed:
+			if states["install:"+string(t)] != Done {
+				tr.State = "not installed"
+			}
+		case action == Uninstall && len(choice.Remove) == 0:
+			if done {
+				tr.State, tr.Gone = "uninstalled", true
+			} else {
+				tr.State = "not uninstalled, version " + ts.Version
+			}
+		case updated:
+			tr.State = "updated from version " + ts.Version
+		case action == Update:
+			tr.State = "not updated, still version " + ts.Version
+		case action == Uninstall:
+			tr.State = "still installed, version " + ts.Version
+		case choice.Actions[t] == Repair && done:
+			tr.State = "repaired, version " + ts.Version
+		default:
+			tr.State = "already installed, version " + ts.Version
+		}
+		if !tr.Gone {
+			present = append(present, t)
+		}
 		r.Tools = append(r.Tools, tr)
 	}
+	r.MissingPath = s.MissingPath(present)
 	return r
 }

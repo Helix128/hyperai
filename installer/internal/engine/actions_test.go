@@ -1,0 +1,221 @@
+//go:build !windows
+
+package engine
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+)
+
+// installed is a sandbox with both tools installed and set up for the clients.
+func installed(t *testing.T, clients ...Client) Env {
+	t.Helper()
+	env := sandbox(t)
+	for id, e := range finish(t, Detect(context.Background(), env), Choice{Tools: Tools, Clients: clients}) {
+		if e.State != Done {
+			t.Fatalf("%s: %s %s", id, e.State, e.Line)
+		}
+	}
+	forget(t, env)
+	return env
+}
+
+func forget(t *testing.T, env Env) {
+	t.Helper()
+	if err := os.Remove(filepath.Join(env.Home, "calls.log")); err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+}
+
+func on(a Action) map[Tool]Action { return map[Tool]Action{Compact: a, Coop: a} }
+
+func report(t *testing.T, s State, c Choice) (Report, []Step) {
+	t.Helper()
+	steps := Plan(s, c)
+	states, messages := map[string]Status{}, map[string]string{}
+	Run(context.Background(), steps, func(e Event) { states[e.Step], messages[e.Step] = e.State, e.Line })
+	for _, st := range steps {
+		if strings.Contains(st.Command, "--force") || strings.Contains(st.Command, "--purge") {
+			t.Errorf("%s: %s", st.ID, st.Command)
+		}
+	}
+	return Summarize(s, c, steps, states, messages), steps
+}
+
+func wantIDs(t *testing.T, steps []Step, want ...string) {
+	t.Helper()
+	if got := ids(steps); !slices.Equal(got, want) {
+		t.Errorf("plan:\n%v\nwant:\n%v", got, want)
+	}
+}
+
+func wantStates(t *testing.T, r Report, want ...string) {
+	t.Helper()
+	var got []string
+	for _, tr := range r.Tools {
+		got = append(got, tr.State)
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("states: %q, want %q (failures %+v)", got, want, r.Failures)
+	}
+}
+
+func TestDetectSetUpClients(t *testing.T) {
+	env := installed(t, Claude, Agy)
+	s := Detect(context.Background(), env)
+	for _, tool := range Tools {
+		got := s.Tools[tool].Clients
+		if !got[Claude] || !got[Agy] || got[Codex] || got[OpenCode] {
+			t.Errorf("%s: %v", tool, got)
+		}
+	}
+	if s.Tools[Coop].UpdateFirst || s.Tools[Compact].UpdateFirst {
+		t.Error("UpdateFirst set")
+	}
+	touch(t, env, "old-coop", "slow-doctor", "noisy-status")
+	start := time.Now()
+	s = Detect(context.Background(), env)
+	if took := time.Since(start); took > 6*time.Second {
+		t.Errorf("took %v", took)
+	}
+	if !s.Tools[Coop].UpdateFirst || len(s.Tools[Coop].Clients) != 0 || len(s.Tools[Compact].Clients) != 0 {
+		t.Errorf("%+v", s.Tools)
+	}
+}
+
+func TestUpdate(t *testing.T) {
+	env := installed(t, Codex)
+	r, steps := report(t, Detect(context.Background(), env), Choice{Tools: Tools, Clients: Clients, Actions: on(Update)})
+	wantIDs(t, steps,
+		"update:compact", "setup:compact:codex", "verify:compact:codex",
+		"update:coop", "setup:coop:codex", "init:coop:codex", "verify:coop:codex")
+	wantStates(t, r, "updated from version v1.1.0", "updated from version 2.0.0")
+	if !r.OK || !slices.Equal(r.Restart, []Client{Codex}) {
+		t.Errorf("%+v", r)
+	}
+
+	env = installed(t)
+	touch(t, env, "fail-update-compact")
+	r, steps = report(t, Detect(context.Background(), env), Choice{Tools: Tools, Actions: on(Update)})
+	wantIDs(t, steps, "update:compact", "verify:compact", "update:coop", "verify:coop")
+	wantStates(t, r, "not updated, still version v1.1.0", "updated from version 2.0.0")
+}
+
+func TestRepairAndModify(t *testing.T) {
+	env := installed(t, Claude, Codex)
+	s := Detect(context.Background(), env)
+	r, steps := report(t, s, Choice{Tools: Tools, Clients: []Client{Claude}, Actions: on(Repair),
+		Remove: []Client{Codex, OpenCode}})
+	wantIDs(t, steps,
+		"remove:compact:codex", "setup:compact:claude", "verify:compact:claude",
+		"remove:coop:codex", "setup:coop:claude", "init:coop:claude", "verify:coop:claude")
+	wantStates(t, r, "repaired, version v1.1.0", "repaired, version 2.0.0")
+	for _, tr := range r.Tools {
+		want := []ClientReport{{Claude, Done, false}, {Codex, Done, true}}
+		if !slices.Equal(tr.Clients, want) {
+			t.Errorf("%s: %+v", tr.Tool, tr.Clients)
+		}
+	}
+	if !slices.Equal(r.Restart, []Client{Claude, Codex}) {
+		t.Errorf("restart: %v", r.Restart)
+	}
+	log := calls(env)
+	for _, want := range []string{"hypercomp uninstall codex\n", "hypercoop uninstall --target codex --yes\n"} {
+		if !strings.Contains(log, want) {
+			t.Errorf("missing %q in\n%s", want, log)
+		}
+	}
+	if strings.Contains(log, "install-script") {
+		t.Errorf("installed again:\n%s", log)
+	}
+}
+
+func TestUninstallFromClients(t *testing.T) {
+	env := installed(t, Codex, OpenCode)
+	s := Detect(context.Background(), env)
+	r, steps := report(t, s, Choice{Tools: Tools, Actions: on(Uninstall), Remove: []Client{Codex}})
+	wantIDs(t, steps, "remove:compact:codex", "remove:coop:codex")
+	wantStates(t, r, "still installed, version v1.1.0", "still installed, version 2.0.0")
+	if !slices.Equal(r.Restart, []Client{Codex}) || r.Tools[0].Gone {
+		t.Errorf("%+v", r)
+	}
+	// OpenCode still uses the shared files, so they are not deleted.
+	coop := steps[1]
+	if got := strings.Join(coop.Removes, "\n"); strings.Contains(got, ".agents") || got == "" {
+		t.Errorf("removes: %v", coop.Removes)
+	}
+	if !strings.Contains(strings.Join(coop.Writes, "\n"), filepath.Join(".codex", "AGENTS.md")) || coop.Note == "" {
+		t.Errorf("%+v", coop)
+	}
+}
+
+func TestUninstall(t *testing.T) {
+	env := installed(t, Claude)
+	s := Detect(context.Background(), env)
+	r, steps := report(t, s, Choice{Tools: Tools, Clients: Clients, Actions: on(Uninstall)})
+	wantIDs(t, steps, "uninstall:compact", "verify:compact", "uninstall:coop", "verify:coop")
+	wantStates(t, r, "uninstalled", "uninstalled")
+	if !r.OK || len(r.Restart) != 0 || len(r.MissingPath) != 0 || !r.Tools[0].Gone || len(r.Notes) != 2 {
+		t.Errorf("%+v", r)
+	}
+	for _, i := range []int{0, 2} {
+		st := steps[i]
+		if !slices.Contains(st.Removes, s.Tools[st.Tool].Bin) || st.Note == "" || !strings.HasSuffix(st.Command, " uninstall --yes") {
+			t.Errorf("%+v", st)
+		}
+	}
+	after := Detect(context.Background(), env)
+	for _, tool := range Tools {
+		if after.Tools[tool].Installed {
+			t.Errorf("%s is still installed", tool)
+		}
+	}
+	// Nothing to do on tools that are not there.
+	for _, a := range []Action{Update, Repair, Uninstall} {
+		r, steps := report(t, after, Choice{Tools: Tools, Clients: Clients, Remove: Clients, Actions: on(a)})
+		if len(steps) != 0 || !r.OK || !r.Tools[0].Gone || r.Tools[0].State != "not installed, skipped" || len(r.MissingPath) != 0 {
+			t.Errorf("%s: %v %+v", a, ids(steps), r)
+		}
+	}
+}
+
+func TestUninstallThatLeavesTheProgramFails(t *testing.T) {
+	env := installed(t)
+	touch(t, env, "stays")
+	r, _ := report(t, Detect(context.Background(), env), Choice{Tools: []Tool{Coop}, Actions: on(Uninstall)})
+	wantStates(t, r, "not uninstalled, version 2.0.0")
+	if r.OK || len(r.Failures) != 1 || r.Tools[0].Gone {
+		t.Errorf("%+v", r)
+	}
+}
+
+func TestUpdateFirst(t *testing.T) {
+	env := installed(t, Claude)
+	touch(t, env, "old-coop")
+	s := Detect(context.Background(), env)
+	c := Choice{Tools: []Tool{Coop}, Actions: on(Uninstall)}
+	r, steps := report(t, s, c)
+	wantIDs(t, steps, "update:coop", "uninstall:coop", "verify:coop")
+	if !strings.Contains(steps[0].Title, "uninstall") {
+		t.Errorf("title: %s", steps[0].Title)
+	}
+	wantStates(t, r, "uninstalled")
+
+	// A removal by Repair needs it too.
+	env = installed(t, Claude)
+	touch(t, env, "old-coop", "stays-old")
+	r, steps = report(t, Detect(context.Background(), env),
+		Choice{Tools: []Tool{Coop}, Actions: on(Repair), Remove: []Client{Claude}})
+	wantIDs(t, steps, "update:coop", "remove:coop:claude", "verify:coop")
+	if len(r.Failures) != 1 || !strings.Contains(r.Failures[0].Message, "no uninstall command") {
+		t.Errorf("%+v", r.Failures)
+	}
+	if strings.Contains(calls(env), "hypercoop uninstall") {
+		t.Errorf("called uninstall:\n%s", calls(env))
+	}
+}

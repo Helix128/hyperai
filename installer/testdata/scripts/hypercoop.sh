@@ -19,6 +19,25 @@ cat >"$dir/hypercoop" <<'BIN'
 printf 'hypercoop %s\n' "$*" >>"$HOME/calls.log"
 case $1 in
 --version) echo 'hypercoop 2.0.0' ;;
+--help)
+    echo 'usage: hypercoop <command>'
+    [ -e "$HOME/old-coop" ] || echo '  hypercoop uninstall [--target <client>] [--yes]'
+    ;;
+update)
+    [ ! -e "$HOME/fail-update-coop" ] || { echo 'hypercoop: update failed' >&2; exit 1; }
+    [ -e "$HOME/stays-old" ] || rm -f "$HOME/old-coop"
+    echo 'Updated hypercoop'
+    ;;
+uninstall)
+    [ ! -e "$HOME/old-coop" ] || { echo 'unknown command: uninstall' >&2; exit 2; }
+    if [ "$2" = --target ]; then
+        rm -f "$HOME/coop-$3"
+    else
+        rm -f "$HOME"/coop-*
+        [ -e "$HOME/stays" ] || rm -f "$0"
+    fi
+    echo uninstalled
+    ;;
 setup | init)
     mkdir "$HOME/lock" 2>/dev/null || echo overlap >>"$HOME/calls.log"
     sleep 0.05
@@ -36,6 +55,7 @@ setup | init)
     fi
     ;;
 doctor)
+    [ ! -e "$HOME/slow-doctor" ] || sleep 30
     state='not registered or disabled'
     [ ! -e "$HOME/coop-$3" ] || state=registered
     echo "$3 --version: not found"

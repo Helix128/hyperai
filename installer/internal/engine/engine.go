@@ -175,9 +175,15 @@ type State struct {
 	Clients map[Client]bool // found in PATH
 }
 
-// Detect finds the installed tools with their version, and the clients. It runs
-// only the tools' --version, with a time limit.
+// detectLimit bounds Detect as a whole.
+const detectLimit = 4500 * time.Millisecond
+
+// Detect finds the installed tools with their version and the clients they are
+// set up for, and the clients. It only asks the tools, within detectLimit; what
+// it cannot learn in time counts as not set up.
 func Detect(ctx context.Context, env Env) State {
+	ctx, cancel := context.WithTimeout(ctx, detectLimit)
+	defer cancel()
 	s := State{Env: env, Tools: map[Tool]ToolState{}, Clients: map[Client]bool{}}
 	for _, c := range Clients {
 		s.Clients[c] = env.find(string(c), env.pathDirs()...) != ""
@@ -216,17 +222,63 @@ func detectTool(ctx context.Context, env Env, t Tool) ToolState {
 	} else {
 		ts.Installed = true
 		ts.Version = "unknown"
-		ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-		defer cancel()
 		out, err := env.capture(ctx, Command{Path: ts.Bin, Args: []string{"--version"}, Env: env.Vars}, nil)
 		first, _, _ := strings.Cut(out, "\n")
 		if f := strings.Fields(first); err == nil && len(f) > 0 {
 			v := clean(f[len(f)-1])
 			ts.Version = strings.ToValidUTF8(v[:min(len(v), 40)], "")
 		}
+		detectSetup(ctx, env, t, &ts)
 	}
 	ts.OnPath = env.onPath(filepath.Dir(ts.Bin))
 	return ts
+}
+
+// detectSetup asks an installed tool what it is set up for.
+func detectSetup(ctx context.Context, env Env, t Tool, ts *ToolState) {
+	vars := env.varsWith(filepath.Dir(ts.Bin))
+	own := func(args ...string) Command { return Command{Path: ts.Bin, Args: args, Env: vars} }
+	ts.Clients = map[Client]bool{}
+	if t == Compact {
+		set, _, _ := compactStatus(ctx, env, own)
+		for _, c := range Clients {
+			if set[c] {
+				ts.Clients[c] = true
+			}
+		}
+		return
+	}
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		out, err := env.capture(ctx, own("--help"), nil)
+		ts.UpdateFirst = err == nil && !strings.Contains(out, "uninstall")
+	}()
+	for _, c := range Clients {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if ok, err := coopRegistered(ctx, env, own, c, nil); ok && err == nil {
+				mu.Lock()
+				ts.Clients[c] = true
+				mu.Unlock()
+			}
+		}()
+	}
+	wg.Wait()
+}
+
+// varsWith is Vars with the directories that are not in PATH added to it.
+func (e Env) varsWith(dirs ...string) []string {
+	path := e.Path
+	for _, dir := range dirs {
+		if !e.onPath(dir) {
+			path += string(os.PathListSeparator) + dir
+		}
+	}
+	return append(slices.Clone(e.Vars), "PATH="+path)
 }
 
 // MissingPath lists the directories of the chosen tools that are not in PATH.

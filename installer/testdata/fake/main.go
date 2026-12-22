@@ -25,6 +25,18 @@ func main() {
 	switch verb := args[0]; {
 	case verb == "--version":
 		fmt.Println(tool, "0.0.0")
+	case verb == "--help":
+		fmt.Println(tool, "uninstall")
+	case verb == "update":
+	case verb == "uninstall": // [<client> | --target <client>] [--yes]
+		// A running program cannot delete itself here, so only clients go.
+		for _, a := range args[1:] {
+			name := "compact-" + a
+			if tool == "hypercoop" {
+				name = "coop-" + a
+			}
+			_ = os.Remove(file(name))
+		}
 	case verb == "status":
 		fmt.Printf(`[{"agent":"claude","installed":%t}]`+"\n", has("compact-claude"))
 	case verb == "doctor":

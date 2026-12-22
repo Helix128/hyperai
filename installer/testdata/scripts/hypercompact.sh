@@ -26,6 +26,19 @@ install)
     : >"$HOME/compact-$2"
     echo "installed $2"
     ;;
+update)
+    [ ! -e "$HOME/fail-update-compact" ] || { echo 'hypercomp: update failed' >&2; exit 1; }
+    echo 'Updated hypercomp'
+    ;;
+uninstall)
+    if [ "$2" = --yes ]; then
+        rm -f "$HOME"/compact-*
+        [ -e "$HOME/stays" ] || rm -f "$0"
+    else
+        rm -f "$HOME/compact-$2"
+    fi
+    echo uninstalled
+    ;;
 status)
     # A check that fails with several lines and terminal escapes.
     if [ -e "$HOME/noisy-status" ]; then

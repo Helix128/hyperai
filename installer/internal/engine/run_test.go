@@ -26,7 +26,7 @@ func sandbox(t *testing.T) Env {
 			t.Fatal(err)
 		}
 	}
-	for _, name := range []string{"sh", "mkdir", "rmdir", "chmod", "cat", "sleep"} {
+	for _, name := range []string{"sh", "mkdir", "rmdir", "chmod", "cat", "sleep", "rm"} {
 		real, err := exec.LookPath(name)
 		if err != nil {
 			t.Fatal(err)
