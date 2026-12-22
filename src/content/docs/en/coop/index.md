@@ -1,38 +1,31 @@
 ---
 title: Hypercoop
-description: Contract-driven task planning, isolated worktrees and reviewed merges for coding agents, over MCP or the CLI.
+description: Plan a feature with your coding agent, build it in isolated worktrees and merge it after review.
 order: 1
 group: Start
 ---
-Hypercoop turns a feature request into acceptance criteria, a task graph, isolated Git worktrees and a review packet, and it checks the proposed merge before updating `main`. You use it from Claude Code, Codex CLI, Antigravity or OpenCode through MCP, or run the `hypercoop` CLI directly. It is licensed GPL-3.0 and the source is on [GitHub](https://github.com/Helix128/hypercoop).
+With Hypercoop you turn a feature request into tasks your coding agents can work on and a reviewer can check. You use it from Claude Code, Codex CLI, Antigravity or OpenCode through MCP, or you run the `hypercoop` CLI yourself.
 
-Your client launches the workers and controls their permissions. Hypercoop supplies the plan, the claims, the review input and the merge gate.
+```sh
+hypercoop dispatch
+hypercoop ready
+```
+
+These two commands show which tasks can start now and how many can run at once.
 
 ## How it works
 
-1. Discovery writes three files in the project: `docs/PRD.md` with numbered acceptance criteria (`AC-001`, `AC-002`, ...), `docs/ARCHITECTURE.md` with interfaces and boundaries, and `docs/TASKS.md` with a task graph.
-2. `hypercoop dispatch` and `hypercoop ready` read the graph and recommend what can run in parallel and in which order.
-3. Each claimed implementation task gets its own Git worktree on a branch named `hc/tXXX` (for example `hc/t001`).
-4. `hypercoop qa-packet` builds a packet with the criteria, the diff and test hints. A reviewer in a clean context records a verdict.
-5. `hypercoop complete` checks the proposed merge with `git merge-tree`, optionally runs your test command, and then updates `main`.
+1. Your agent asks what it cannot work out from your code, then writes three project files, the contracts: `docs/PRD.md` with numbered acceptance criteria, `docs/ARCHITECTURE.md` with interfaces, and `docs/TASKS.md` with a task graph.
+2. Each implementation task is claimed in its own Git worktree.
+3. A reviewer that has not seen the worker's conversation checks the diff against the acceptance criteria.
+4. `hypercoop complete` checks the proposed merge, runs your test command if you give one, and updates `main`.
 
-See [Workflows](/hyperai/docs/coop/workflows/) for each step in detail.
+Your client starts the agents and controls their permissions. Hypercoop keeps the plan, the claims, the review input and the merge check. It never starts a client.
 
-## Modes
+Everything works on one machine without a server. A [team session](/hyperai/docs/coop/sessions/) is optional.
 
-| Mode | Behaviour |
-| --- | --- |
-| `auto` | Default. Valid contracts proceed without a human approval step. |
-| `strict` | A human must run `hypercoop approve` after contracts change. |
+Hypercoop is licensed GPL-3.0 and its source is on [GitHub](https://github.com/Helix128/hypercoop). It works on its own. If you also use [Hypercompact](/hyperai/docs/compact/), a review can carry the recovery ID of a saved original.
 
-Check or change the mode with `hypercoop mode [auto|strict]`. The mode is stored as `mode` in `.hypercoop/config.toml`; see the [reference](/hyperai/docs/coop/reference/cli-mcp/#configuration).
+## Next step
 
-## Where to go next
-
-- [Install](/hyperai/docs/coop/install/): installer, per-project setup, client files.
-- [Workflows](/hyperai/docs/coop/workflows/): discovery, dispatch, review and integration.
-- [Shared sessions](/hyperai/docs/coop/sessions/): team claims and a dashboard.
-- [CLI and MCP reference](/hyperai/docs/coop/reference/cli-mcp/).
-- [Architecture](/hyperai/docs/coop/architecture/).
-
-Hypercoop works on its own. If you also use [Hypercompact](/hyperai/docs/compact/), a reviewer can attach a Hypercompact recovery reference to a review with `--hc-ref`.
+[Install Hypercoop](/hyperai/docs/coop/install/).

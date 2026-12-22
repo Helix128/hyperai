@@ -1,37 +1,61 @@
 ---
 title: Workflows
-description: Discovery, task graph, dispatch, worktrees, isolated review and the merge gate.
-order: 3
+description: The interview, confirmation, task graph, dispatch, worktrees, review and merge check.
+order: 10
 group: Guides
 ---
-This page follows one feature from request to merge. The agent skills below are instructions your client loads; they add no CLI subcommands. After upgrading, run `hypercoop init` again so your client gets them.
+Use this page to steer how your agent plans, builds and reviews work. You mostly talk to the agent; these commands show what it decided.
 
-## Contracts
-
-Discovery interviews you in short rounds and writes three files:
-
-| File | Content |
-| --- | --- |
-| `docs/PRD.md` | Numbered acceptance criteria, `AC-001`, `AC-002`, and so on. |
-| `docs/ARCHITECTURE.md` | Interfaces and boundaries. |
-| `docs/TASKS.md` | One task per line, with dependencies and file scopes. |
-
-A task line looks like this:
-
-```text
-- [ ] T001: Add token-bucket limiter | depends: - | accepts: AC-001 | files: src/limiter.rs
-- [ ] T002: Wire limiter into middleware | depends: T001 | accepts: AC-002 | files: src/middleware.rs
-- [ ] T003: Document limits in the API guide | depends: - | accepts: AC-003 | files: docs/api.md
-- [ ] T004: Survey existing limiter crates | depends: - | accepts: AC-001 | class: research
+```sh
+hypercoop validate
+hypercoop dispatch
 ```
 
-Optional fields: `class: research` (read-only task), `milestone: <name>`, `boost: N` (1 to 3, not allowed on research tasks) and `subtasks:` (up to 20 texts separated by `;`).
+The behavior under "Before it builds" and the skills are instructions your client loads. `validate` does not check them. After an upgrade, run `hypercoop init` again.
 
-Run `hypercoop validate` to check the graph and the criteria references. Use `hypercoop validate --strict` to apply strict-mode rules.
+## Before it builds
 
-## Auto and strict mode
+### Interview
 
-In `auto` mode (the default) valid contracts proceed immediately. In `strict` mode a human must run `hypercoop approve [--by <name>]` when contracts are missing approval or have changed. Agents must not approve on your behalf. Switch with `hypercoop mode strict` or `hypercoop mode auto`.
+When your request could give two different results, the agent asks first. It reads the code, asks up to four questions at a time with a recommended option, and continues until nothing is unclear. A request with one reasonable reading gets no questions. Names and other internal details are its own decision.
+
+Say "you decide the rest" to stop. The agent takes its recommended options and records them as assumptions in `.hypercoop/interview/<slug>.md`. Claude Code and OpenCode show the questions in a dialog; Codex CLI shows one in Plan mode and otherwise asks in chat.
+
+The first discovery in a project also asks about budget, preferred models, project type and what would make the result excellent. The answers go to `.hypercoop/interview/project.md`. Edit or delete that file to change them.
+
+### Confirmation
+
+Before it edits, deletes, installs, sends or publishes anything, the agent restates what it will build, what it leaves alone and how it will check the result, then waits for your OK. One OK covers that request; a change of scope needs a new one. Questions and research run directly. Tell the agent to turn the confirmation off and it saves that in `.hypercoop/local/me.md`, a folder ignored by Git.
+
+When a choice depends on look or feel, the agent can offer three throwaway versions. They live in `.hypercoop/local/prototypes/` and are never merged.
+
+### Explanations by area
+
+The first time a request touches an area of your project, the agent asks whether it is new, familiar or well known to you. New areas get short explanations of terms and decisions, familiar ones only of unusual terms, and well-known ones none. No answer counts as familiar.
+
+### Lessons
+
+When you correct something likely to come up again, the lead agent (the one in your main conversation) adds a line to `docs/LESSONS.md`. Commit it so your team gets it. An uncommitted change to it does not block a merge or a research task.
+
+## Plan the work
+
+A task line in `docs/TASKS.md` has an ID, `depends:`, `accepts:` and usually `files:`:
+
+```text
+- [ ] T004: Check which limiter supports a test clock | depends: - | accepts: AC-001 | class: research
+```
+
+| Optional field | Meaning |
+| --- | --- |
+| `files:` | Paths the task may change. |
+| `class: research` | Read-only investigation. |
+| `milestone: app/auth` | Branch of the project's area tree. |
+| `boost: 2` | Up to that many challenge rounds, 1 to 3. Implementation only. |
+| `subtasks: a; b` | Up to 20 steps, used for progress in team sessions. |
+
+Each task should deliver an outcome you can try, with the smallest set of files and its own check. Add a research task when an unknown can change a decision, and make other tasks depend on it only if they must wait.
+
+`hypercoop validate` checks the dependencies, the criteria references and that every criterion has a task. In `auto` mode, the default, valid contracts proceed once you have confirmed the request. In `strict` mode a person must also run `hypercoop approve` after contracts change. Agents must not approve for you. Switch with `hypercoop mode strict` or `hypercoop mode auto`.
 
 ## Dispatch
 
@@ -40,86 +64,65 @@ hypercoop dispatch
 hypercoop ready
 ```
 
-`dispatch` classifies the pending tasks and recommends a strategy. Typical output:
+`dispatch` recommends one worker plus a reviewer for small, dependent or unscoped work, and parallel waves when tasks touch separate files and that shortens the plan. It also lists research caps and model starting points. Your client may allow fewer agents than the plan. In a client that runs subagents in the background, such as OpenCode, the lead starts a whole wave at once and waits for the completion notice.
 
-```text
-priority: balanced | tasks: 4/4 | critical_path: 2 | waves: 2
-impl: strategy=parallel_waves, order=producer_to_consumer, cap=4, tasks=3, max_width=2, gain=1
-impl_tiers: worker=standard, qa=standard, escalation=strong, worker_effort=medium, qa_effort=medium
-research: cap=12, tasks=1, model_tier=cheapest_viable, effort=low, context=fresh_clean, no_heavy_fork=true
-```
+## Worktrees and research
 
-- Small, coupled or sequential implementation tasks, or tasks with empty `files:`, get one worker plus an isolated reviewer (`s_plus_v`).
-- Disjoint-file waves with a real critical-path gain run in parallel (`parallel_waves`), in producer-to-consumer order, capped by `impl_max_parallel` (1 to 4).
-- Research tasks run in fresh, clean contexts, capped by `research_max_parallel` (1 to 16).
-- `--client`, `--client-limit`, `--priority`, `--impl-max` and `--research-max` adjust the plan; see the [CLI reference](/hyperai/docs/coop/reference/cli-mcp/#dispatch-and-tasks).
+`hypercoop claim T001` creates a worktree on a branch `hc/t001`. A claim is refused when its files overlap an active claim, or when either task declares none.
 
-Your client may impose tighter limits than the plan recommends.
+A research task gets no worktree. Its worker writes findings to `.hypercoop/artifacts/<TASK_ID>.md`, and `complete` rejects the task if other files changed outside `.hypercoop/`. Time-box it and record the conclusion, sources, limits and next check.
 
-## Worktrees
-
-```sh
-hypercoop claim T001
-```
-
-Claiming an implementation task creates a Git worktree under `worktree_dir` (default `.hypercoop/worktrees`) on a branch named `hc/t001`. The worker edits only that worktree and commits there. `--no-worktree` claims without creating one, and `--allow-overlap` permits overlapping file scopes. `hypercoop release T001` gives a task back.
-
-Research tasks use no worktree. Their worker writes findings to `.hypercoop/artifacts/<TASK_ID>.md`. At claim time Hypercoop snapshots the working tree outside `.hypercoop/`, and `complete` rejects the task if other files changed.
-
-## Review
+## Review and merge
 
 ```mermaid
 flowchart LR
     Spec["PRD + TASKS (validated)"] --> Disp["dispatch"]
     Disp --> Work["workers (one worktree each)"]
-    Work --> QA["QA packet: criteria + diff only"]
+    Work --> QA["review: criteria + diff only"]
     QA -- "fail, up to max_qa_retries" --> Work
-    QA -- "pass" --> Gate{"git merge-tree + optional test cmd"}
+    QA -- "pass" --> Gate{"merge-tree + optional tests"}
     Gate -- "clean" --> Main["merge to main, check off task"]
     Gate -- "conflict or red" --> Work
 ```
 
+`hypercoop qa-packet T001` gives the reviewer the criteria and test hints. Add the real diff or research file, the test command and its output, and use a clean context without the worker's conversation. Skipped or mocked checks need a reason in the PRD.
+
+`record-qa` records the verdict. A failure sends the findings back to the worker. After `max_qa_retries` failures (default 3) the task is escalated to you, and independent tasks continue.
+
+`hypercoop complete T001 --test-cmd 'cargo test'` checks the merge with `git merge-tree`, runs the command in a temporary worktree and only then updates `main`. Without `--test-cmd` or `integration_test_cmd`, no tests run.
+
+At each wave boundary the lead writes `.hypercoop/handoff/wave-N.md` with what was done, decisions and risks. The next wave starts from it.
+
+## Model and effort
+
+The lead chooses a model and effort for each task and starts low: a small model for search and mechanical edits, a standard one for implementation and review, a strong one for contract review. It goes one step up only on evidence: `record-qa` returns `step_up: true` (on the second failed review, or earlier when one attempt is left), a verdict is disputed, or the task has a named risk such as a data migration. The next task starts low again. A saved `save` budget starts fully specified work on a small model; `best quality` starts implementation on a strong one.
+
 ```sh
-hypercoop qa-packet T001
-hypercoop record-qa T001 --result pass --summary "criteria met" --tests "cargo test"
+hypercoop record-usage T001 --model sonnet --effort high --reason "second failed review"
+hypercoop usage --task T001
 ```
 
-The packet contains the acceptance criteria and test hints for the task. Give the reviewer the actual diff (or the research artifact) next to it, in a clean context that does not include the worker's conversation. The reviewer should have the exact test command and its real output; skipped, ignored or mocked checks need justification in the PRD.
+To fix a model for a role, see [role settings](/hyperai/docs/coop/reference/cli-mcp/#role-settings).
 
-`record-qa` takes `--result <pass|fail>`, `--summary`, and optional `--tests`, `--findings` and repeated `--hc-ref`. A failed review returns the task to the worker with the findings. After `max_qa_retries` failures (default 3) the task is escalated to you, while independent tasks continue.
+## Challenge a change
 
-## Merge gate
+With `boost: 2`, a second agent in a clean context tries to break the change and returns a test that reproduces the failure. It stops when a round finds nothing new or after two rounds.
 
-```sh
-hypercoop complete T001 --test-cmd 'cargo test'
-```
+## See the graph
 
-For worktree tasks, `complete` checks the proposed merge with `git merge-tree`. With `--test-cmd` (or `integration_test_cmd` in the config) it runs the command in a temporary worktree before updating `main`. Without a command the test step is skipped. On success it merges, removes the worktree and branch, and checks the task off in `docs/TASKS.md`. A merge conflict or failing test leaves `main` unchanged. `--no-merge` and `--skip-qa` are available for exceptional cases; see the [reference](/hyperai/docs/coop/reference/cli-mcp/#dispatch-and-tasks).
-
-At each wave boundary the lead writes `.hypercoop/handoff/wave-N.md` (done, decisions, open risks, next wave). The next wave starts from that file.
+`hypercoop graph --format tree` shows progress by area. `hypercoop graph --edges depends,files,ac,state` prints a Mermaid graph with dependencies, shared files, shared criteria and states. Only `depends:` decides the order. The [dashboard](/hyperai/docs/coop/dashboard/) shows the same graph.
 
 ## Skills
 
-| Skill | Use |
+Ask for a skill by its full name.
+
+| Skill | Use it to |
 | --- | --- |
-| `discovery` | Interview and draft the contracts. Supports a grill mode that logs to `.hypercoop/interview/<slug>.md`. |
-| `hypercoop-grill-me` | Settle one design decision at a time. |
-| `hypercoop-teamwork` | Take a feature end to end with an independent reviewer. |
-| `hypercoop-swarm` | Distribute an existing validated plan across workers. |
+| `hypercoop-discovery` | Run the interview and write the contracts. |
+| `hypercoop-grill-me` | Settle a design one question at a time. |
+| `hypercoop-teamwork` | Take a feature from requirements through review. |
+| `hypercoop-swarm` | Run a validated plan in parallel. |
 
-Ask for a skill by its full name:
+> Use hypercoop-grill-me to challenge the design of our rate limit.
 
-> Use hypercoop-teamwork to implement account-level rate limits, test HTTP 429 responses and update the guide. Have a separate reviewer check the result.
-
-Agent roles shipped with the skills: `architect`, `worker`, `qa-auditor`, `researcher` and `product-analyst`.
-
-## Boost, graph and decisions
-
-- Boost: add `| boost: 2` to an implementation task for up to two challenge rounds. A challenger in a clean context returns an executable reproduction; stop when a round finds no new failing evidence. `boost_tasks` appears in `hypercoop dispatch --json`.
-- `hypercoop graph --edges depends,files,ac,state` prints a Mermaid graph. The default is dependencies only.
-- `hypercoop ab-eval --save` records a comparison of two positions judged in both presentation orders. A verdict that flips becomes a tie.
-- `hypercoop record-usage` stores measured tokens and cost; `hypercoop usage` and `hypercoop status` report totals.
-
-## Background subagents
-
-Some clients, such as OpenCode, run subagents in the background. The lead starts every worker of a wave in one batch, waits for the completion notice instead of polling, and resumes a failed task by continuing the same child session with the review findings. Worker roles deny starting further subagents.
+> Use hypercoop-swarm on the validated plan. Report what must wait.

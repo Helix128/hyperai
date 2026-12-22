@@ -1,152 +1,118 @@
 ---
-title: Shared sessions
-description: Coordinate task claims across clones with hypercoop serve, sessions, the dashboard and admin commands.
-order: 4
+title: Team sessions
+description: Join a team session, reserve tasks, report progress and follow the team.
+order: 12
 group: Guides
 ---
-Local use needs no server. A shared session lets teammates in separate clones reserve tasks and follow progress on a dashboard. The server holds coordination metadata only. Code, test commands and provider credentials stay on each machine, and each clone runs its own agents and Git operations.
-
-Each participant needs a separate clone, matching validated contracts and an `origin` remote that identifies the same repository. Keep one session per repository and team; revise the plan when scope changes instead of creating a new session.
-
-## Run the server
-
-Create an admin token file with a high-entropy secret, then start the server:
-
-```sh
-openssl rand -hex 32 > /path/to/admin-token
-hypercoop serve --listen 127.0.0.1:8787 --db sessions.sqlite --admin-token-file /path/to/admin-token
-curl --fail http://127.0.0.1:8787/api/health
-```
-
-`--listen` defaults to `127.0.0.1:8787` and `--db` to `sessions.sqlite`. The server listens on loopback only. Plain HTTP is accepted from loopback clients; for a team, publish HTTPS to the loopback origin with a tunnel such as Cloudflare Tunnel and never expose the origin directly.
-
-## Create and join
-
-On the host, in a terminal:
-
-```sh
-hypercoop session create --server https://<your-server> --name <session-name> --owner Host
-```
-
-On each participant clone, with a distinct owner:
+In a team session, people in separate clones reserve tasks and see each other's progress. It is optional. To run the server or create a session, see [Host a team session](/hyperai/docs/coop/hosting/).
 
 ```sh
 hypercoop session join --server https://<your-server> --name <session-name> --owner Alice
 ```
 
-The secret (admin token for create, invitation key for join) is typed at a hidden prompt, or read from a private file with `--secret-file <path>`. Share the server, name and invitation key privately; invitations expire. After success the CLI opens the signed-in dashboard unless you pass `--no-browser`.
+## What you need
 
-Once linked, these commands and the matching MCP tools use the session:
+- Your own clone with an `origin` remote for the same repository.
+- Valid contracts that match the session, in `auto` mode.
+- The server address, session name and invitation key from the host. Invitations expire after 24 hours.
+
+The server stores the plan (task descriptions, dependencies, files and criteria text), claims and progress. Code, tests and provider credentials stay on your machine.
+
+## Join
+
+Ask your agent:
+
+> Join a session on https://coop.example.org for this project.
+
+The agent opens a local form in your browser. Check the project and the server address, and cancel if the address is unfamiliar. The form grants no lasting trust to that server. Then enter the session name, your name and the invitation key. Never paste the key in chat. The form lasts three minutes. Keep the agent running on the machine with your browser.
+
+Or run the command above in a terminal and type the key at the hidden prompt. After joining, your browser opens on the dashboard; `--no-browser` skips that. If no browser starts, the link is printed. On Windows there is no hidden prompt, so pass `--secret-file <path>`.
+
+Check the link:
 
 ```sh
-hypercoop ready --json
-hypercoop claim T001 --json
+hypercoop ready
+```
+
+## Work on a task
+
+```sh
+hypercoop claim T001
 hypercoop release T001
 ```
 
-A shared claim reserves ownership but creates no worktree or branch. Work on a local branch and share it through normal Git.
+These commands and the matching MCP tools now use the session. A team claim reserves the task but creates no worktree or branch: create your branch and share it through Git as usual. If the server is unreachable, the command fails and nothing is claimed locally.
 
-## Trusted servers
-
-Loopback servers (`127.0.0.1`, `[::1]`, `localhost`) are always trusted. Any other server must use HTTPS and be listed in `<config>/hypercoop/trusted-servers`, one origin per line, where `<config>` is `$XDG_CONFIG_HOME` or `~/.config`.
+## Report progress
 
 ```sh
-hypercoop session trust https://<your-server>
+hypercoop session progress T001 --subtasks 0,1 --note "validation in review"
+hypercoop session progress T002 --percent 40
 ```
 
-Secret files must be regular files, not symlinks, owned by you, private (mode 600) and at most 4096 bytes. Hypercoop refuses anything else and never prints the file content. An agent that can write files can still edit these files, so give file-write access only to agents you trust with those secrets.
+Only the holder of a claim can report. `--subtasks` takes the finished subtasks counted from 0 and replaces the earlier list. `--percent` works only for tasks without subtasks. Notes are at most 140 characters. The dashboard labels these figures as self-reported.
 
-## Ask your agent
-
-Agents use MCP tools so secrets stay out of chat: `session_connect` (preferred: opens a local browser form where you enter the session name, owner and secret), `session_create` and `session_join` (use a private secret file, otherwise return the terminal command), `session_plan`, `session_progress` and `open_dashboard`. Never paste tokens or invitation keys in chat.
-
-## Dashboard
+## Follow the work
 
 ```sh
 hypercoop session open
 hypercoop session dashboard
 ```
 
-`session open` opens the browser with a single-use sign-in ticket and prints no credential. `session dashboard` prints the address, session name and your credential, so run it yourself in a terminal. The dashboard is read-only for ordinary members and shows what needs attention, the team, the task graph with the critical path, a board and a task inspector. Changes arrive live; claims, releases and completions still go through the CLI or MCP.
+`session open` signs you in with a single-use link. `session dashboard` prints your credential, so run it yourself and keep it private. Sign-in lasts 12 hours.
 
-When `hypercoop mcp` starts in a linked project it opens the dashboard at most once per session every 12 hours. It is skipped when `[dashboard] auto_open = false` is set in `.hypercoop/config.toml`, or when `HYPERCOOP_NO_BROWSER` or `CI` is set, or on Linux when neither `DISPLAY` nor `WAYLAND_DISPLAY` is set. `HYPERCOOP_BROWSER` selects the only browser launcher to try.
+The team dashboard adds the member list, the plan revision history and live updates to the [local views](/hyperai/docs/coop/dashboard/). As a member you only read it. The host also gets [member controls](/hyperai/docs/coop/hosting/#manage-members). Claims and completions go through the CLI or MCP.
 
-## Host controls
+If it does not open, `session open` prints `reason: not_linked` (join first) or `server_unreachable` (ask whoever runs the server).
 
-```sh
-hypercoop session rotate
-hypercoop session revoke MEMBER_ID
-hypercoop session leave
-```
+## Change the plan
 
-`rotate` invalidates the old invitation and shows a new one. `revoke` invalidates a member credential and releases their reservations. `leave` removes the local link only; it does not release a server reservation. New sessions have five seats including the host, which the host can raise up to 64 from the dashboard.
-
-## Revise the plan
-
-The plan stays in Git; the session holds a validated snapshot. When requirements change, update the contracts, then:
+Any member can revise the shared plan. Edit `docs/TASKS.md` and the other contracts, then:
 
 ```sh
 hypercoop session plan check
 hypercoop session plan push
 ```
 
-`check` previews the change and `push` applies it. Integrated tasks cannot be changed. `--release-claims` also releases claimed tasks and requires the host. The same operations exist as the `session_plan` MCP tool.
+`check` lists what would change and writes nothing. `push` applies the whole revision or rejects it. It rejects a plan that:
 
-## Progress and completion
+- has a dependency cycle or more than 200 tasks;
+- has a task with more than 20 subtasks;
+- removes a task that others depend on;
+- changes an integrated task, or marks `[x]` a task the server has not integrated;
+- removes a claimed task or changes its scope or dependencies;
+- overlaps the files of another active claim.
+
+Only the host can add `--release-claims` to release the affected claims.
+
+From chat, the `session_plan` tool asks you to approve the push in your client's own dialog. When the live plan moves ahead of your checkout, pull the new contracts before you claim, release or report.
+
+## Finish a task
+
+After review, the host merges your branch into `main` and records it:
 
 ```sh
-hypercoop session progress T001 --percent 60 --note "limiter done"
 hypercoop session complete T001 --commit <integrated-sha> --integration-ref refs/heads/main --qa-passed
 ```
 
-`session progress` also accepts `--subtasks 1,2`. After review and QA the host merges locally, then records the integrated commit with `session complete`. `--qa-passed` is the host's declaration that QA passed; the CLI checks that the commit is reachable from the integration ref. Only a recorded completion unlocks dependent tasks.
+The command checks that the commit is reachable from that ref. `--qa-passed` is a declaration that the review passed. Dependent tasks unlock only after this record.
 
-## Admin dashboard
+## Private files and trusted servers
 
-The server owner can list and delete sessions:
+The `session_create` and `session_join` tools take a `secret_file` path, like `--secret-file`. For automation, save the invitation key in `<config>/hypercoop/invitation` and pass nothing else; `<config>` is `$XDG_CONFIG_HOME` or `~/.config`, and `%USERPROFILE%\.config` on Windows. The file must be a regular file that you own, readable only by you (mode 600), up to 4096 bytes. Hypercoop refuses anything else and never prints its content. On Windows, only you, SYSTEM and Administrators may have access, and each check takes a few seconds.
+
+Before Hypercoop sends a secret file to a server on another machine, trust that server once:
 
 ```sh
-hypercoop admin list
-hypercoop admin delete <name>
-hypercoop admin dashboard
+hypercoop session trust https://<your-server>
 ```
 
-All three accept `--server <origin>` and `--secret-file <path>`; the secret file defaults to `<config>/hypercoop/admin-token`. `admin delete` asks you to type the session name on the terminal and is permanent. Keep the admin token private, including from agents that can read your files.
+Loopback addresses are always trusted. The list is `<config>/hypercoop/trusted-servers`, one origin per line with `#` comments; one malformed line makes Hypercoop refuse the whole file. See [Security](/hyperai/docs/coop/security/) for what this protects.
 
-## systemd
+## Leave
 
-A unit that keeps the database persistent and limits privileges:
-
-```ini
-[Unit]
-Description=Hypercoop shared sessions
-After=network.target
-
-[Service]
-DynamicUser=yes
-StateDirectory=hypercoop
-LoadCredential=admin-token:/etc/hypercoop/admin-token
-WorkingDirectory=/var/lib/hypercoop
-ExecStart=/usr/local/bin/hypercoop serve --listen 127.0.0.1:8787 --db sessions.sqlite --admin-token-file %d/admin-token
-Restart=on-failure
-
-[Install]
-WantedBy=multi-user.target
+```sh
+hypercoop session leave
 ```
 
-Back up the database with `sqlite3 sessions.sqlite ".backup backup.sqlite"` and keep backups private. A restore revives credentials that were revoked or rotated after the backup, so reapply those revocations before reopening access.
-
-## Upgrades
-
-The HTTP API lives under `/api/v1` and the health check is `/api/health`. A newer client cannot talk to an older server or the reverse: upgrade the server and every participant binary together. The admin commands need the upgraded server.
-
-## Platform support
-
-| Capability | Linux | Windows 11 (amd64) |
-| --- | --- | --- |
-| Local contract workflow, `setup`, `doctor`, `update` | Yes | Yes |
-| `session join`, `leave`, `dashboard`, `trust`, `plan`, `progress`, `complete` | Yes | Yes |
-| `serve`, `admin`, `session create` | Yes | No, fails with a message |
-| `session rotate`, `session revoke` | Host role | Host role |
-
-macOS is unsupported. On Windows, install with `scripts/install.ps1` (read it first) or with `hypercoop update`, install Git for Windows, and pass the invitation key with `--secret-file` because there is no private terminal prompt. Credentials live under `%USERPROFILE%\.config\hypercoop`. Secret files must be accessible only to you, SYSTEM and Administrators. Each ACL check starts PowerShell and can take a few seconds, and gate commands there use `cmd` syntax.
+This removes the local link only. Release your claims first, or ask the host to free them.

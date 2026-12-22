@@ -1,38 +1,31 @@
 ---
 title: Hypercoop
-description: Planificación de tareas basada en contratos, worktrees aislados y merges revisados para agentes de código, por MCP o por CLI.
+description: Planifica una función con tu agente, constrúyela en worktrees aislados e intégrala tras revisarla.
 order: 1
 group: Inicio
 ---
-Hypercoop convierte el pedido de una función en criterios de aceptación, un grafo de tareas, worktrees de Git aislados y un paquete de revisión, y verifica el merge propuesto antes de actualizar `main`. Lo usas desde Claude Code, Codex CLI, Antigravity u OpenCode por MCP, o ejecutas la CLI `hypercoop` directamente. Tiene licencia GPL-3.0 y el código está en [GitHub](https://github.com/Helix128/hypercoop).
+Con Hypercoop conviertes una petición en tareas que tus agentes pueden hacer y un revisor puede comprobar. Lo usas desde Claude Code, Codex CLI, Antigravity u OpenCode mediante MCP, o ejecutas tú la CLI `hypercoop`.
 
-Tu cliente lanza a los workers y controla sus permisos. Hypercoop aporta el plan, las reservas, el material para la revisión y la compuerta de merge.
+```sh
+hypercoop dispatch
+hypercoop ready
+```
+
+Estos dos comandos muestran qué tareas pueden empezar ya y cuántas pueden ir a la vez.
 
 ## Cómo funciona
 
-1. Discovery escribe tres archivos en el proyecto: `docs/PRD.md` con criterios de aceptación numerados (`AC-001`, `AC-002`, ...), `docs/ARCHITECTURE.md` con interfaces y límites, y `docs/TASKS.md` con un grafo de tareas.
-2. `hypercoop dispatch` y `hypercoop ready` leen el grafo y recomiendan qué puede correr en paralelo y en qué orden.
-3. Cada tarea de implementación reservada obtiene su propio worktree de Git en una rama llamada `hc/tXXX` (por ejemplo `hc/t001`).
-4. `hypercoop qa-packet` arma un paquete con los criterios, el diff y pistas de pruebas. Un revisor en un contexto limpio registra un veredicto.
-5. `hypercoop complete` verifica el merge propuesto con `git merge-tree`, ejecuta opcionalmente tu comando de pruebas y luego actualiza `main`.
+1. Tu agente pregunta lo que no puede deducir del código y escribe tres archivos del proyecto, los contratos: `docs/PRD.md` con criterios de aceptación numerados, `docs/ARCHITECTURE.md` con las interfaces y `docs/TASKS.md` con un grafo de tareas.
+2. Cada tarea de implementación se reclama en su propio worktree de Git.
+3. Un revisor que no ha visto la conversación de quien implementa compara el diff con los criterios de aceptación.
+4. `hypercoop complete` comprueba la integración propuesta, ejecuta tus tests si se los das y actualiza `main`.
 
-Consulta [Flujos de trabajo](/hyperai/es/docs/coop/workflows/) para ver cada paso en detalle.
+Tu cliente arranca los agentes y controla sus permisos. Hypercoop guarda el plan y las reclamaciones, prepara la revisión y hace la comprobación de integración. Nunca arranca un cliente.
 
-## Modos
+Todo funciona en una sola máquina sin servidor. La [sesión de equipo](/hyperai/es/docs/coop/sessions/) es opcional.
 
-| Modo | Comportamiento |
-| --- | --- |
-| `auto` | Predeterminado. Los contratos válidos avanzan sin un paso de aprobación humana. |
-| `strict` | Una persona debe ejecutar `hypercoop approve` después de que cambien los contratos. |
+Hypercoop tiene licencia GPL-3.0 y su código está en [GitHub](https://github.com/Helix128/hypercoop). Funciona por sí solo. Si además usas [Hypercompact](/hyperai/es/docs/compact/), una revisión puede llevar el ID de recuperación de un original guardado.
 
-Consulta o cambia el modo con `hypercoop mode [auto|strict]`. El modo se guarda como `mode` en `.hypercoop/config.toml`; consulta la [referencia](/hyperai/es/docs/coop/reference/cli-mcp/#configuración).
+## Siguiente paso
 
-## Siguientes pasos
-
-- [Instalación](/hyperai/es/docs/coop/install/): instalador, configuración por proyecto y archivos de cliente.
-- [Flujos de trabajo](/hyperai/es/docs/coop/workflows/): discovery, dispatch, revisión e integración.
-- [Sesiones compartidas](/hyperai/es/docs/coop/sessions/): reservas de equipo y un dashboard.
-- [Referencia de CLI y MCP](/hyperai/es/docs/coop/reference/cli-mcp/).
-- [Arquitectura](/hyperai/es/docs/coop/architecture/).
-
-Hypercoop funciona por sí solo. Si además usas [Hypercompact](/hyperai/es/docs/compact/), un revisor puede adjuntar a una revisión una referencia de recuperación de Hypercompact con `--hc-ref`.
+[Instala Hypercoop](/hyperai/es/docs/coop/install/).
