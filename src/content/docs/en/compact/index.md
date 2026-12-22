@@ -1,46 +1,49 @@
 ---
 title: Hypercompact
-description: Overview of Hypercompact, a command-line tool that shortens repetitive tool output for coding agents and keeps the original recoverable.
+description: Shorten what your coding agent reads from commands and recover the exact original when it needs it.
 order: 1
 group: Start
 ---
 
-Hypercompact (`hypercomp`) shortens repetitive tool output for Claude Code, Codex CLI, Antigravity and OpenCode. It saves the exact original on disk, so the agent can recover any omitted line with `hypercomp show`, even after the code has changed.
+Hypercompact shortens repetitive tool output before your coding agent reads it, and keeps the exact original on your disk. The agent, or you, can recover any omitted line without running the command again.
 
-It works on its own and also pairs with Hypercoop.
+```sh
+hypercomp show 0123456789ab --lines 2:249
+```
 
-## How it works
+It works with Claude Code, Codex CLI, Antigravity and OpenCode. The command is `hypercomp`.
 
-1. The client runs a tool and calls `hypercomp` through a hook or plugin.
-2. If the output is eligible and the shorter view saves at least 512 bytes and 20%, Hypercompact writes the original to local state (mode `0600`).
-3. The agent reads the shorter view, which ends in a recovery pointer such as `hypercomp show 0123456789ab --lines 2:249`.
-4. When the agent needs the omitted lines, it runs the pointer. The output is verified against the saved original.
+## What the agent reads
 
-If the output is not eligible or does not save enough, the original passes through unchanged.
-
-## Illustrative example
-
-A test suite prints 250 passes and one failure. This is an illustrative view, not a measurement.
+A test run prints 250 passing tests and one failure, and exits with status 1. This is an illustrative view with a made-up recovery ID.
 
 ```text
+[hypercompact: exit=1]
 tests/test_calc.py::test_regular_000 PASSED
 [hypercompact: omitted 248 passing test lines (original lines 2-249); recover: hypercomp show 0123456789ab --lines 2:249]
 tests/test_calc.py::test_regular_249 PASSED
 FAILED tests/test_calc.py::test_vip_discount_exact - AssertionError: expected 80 got 100
 ```
 
+The failure stays. The passing lines are on disk, so they still describe that run after you change the code.
+
+## How it works
+
+1. A hook or plugin in your client hands the command or its output to `hypercomp`.
+2. If the output qualifies and the shorter view saves enough, `hypercomp` saves the original in your user's local state.
+3. The agent reads the shorter view, which contains the command that recovers the omitted lines.
+4. Output that does not qualify reaches the agent unchanged.
+
+The exact limits are in [what gets shortened](/hyperai/docs/compact/usage/). Shortening runs on your machine. The [security page](/hyperai/docs/compact/security/) lists the cases where data leaves it.
+
 ## Where to go next
 
-| Page | Content |
+| You want to | Page |
 | --- | --- |
-| [Install](/hyperai/docs/compact/install/) | Release installer, scoped setup, Windows, updates, build from source |
-| [Usage](/hyperai/docs/compact/usage/) | What gets compacted, recovery commands, counters |
-| [Claude Code](/hyperai/docs/compact/clients/claude/) | Hooks and one-run launcher |
-| [Codex CLI](/hyperai/docs/compact/clients/codex/) | Command wrapper and optional API relay |
-| [OpenCode](/hyperai/docs/compact/clients/opencode/) | Server plugin |
-| [Antigravity](/hyperai/docs/compact/clients/antigravity/) | Plugin hooks |
-| [Hooks CLI](/hyperai/docs/compact/reference/hooks-cli/) | Commands, flags, state paths |
-| [Architecture](/hyperai/docs/compact/architecture/) | Package layout and data flow |
-| [Benchmarks](/hyperai/docs/compact/benchmarks/) | Local recovery benchmark and its scope |
+| Install it and set up your clients | [Install](/hyperai/docs/compact/install/) |
+| Recover output and check savings | [Daily use](/hyperai/docs/compact/usage/) |
+| Know what changes in your client | [Claude Code](/hyperai/docs/compact/clients/claude/), [Codex CLI](/hyperai/docs/compact/clients/codex/), [OpenCode](/hyperai/docs/compact/clients/opencode/), [Antigravity](/hyperai/docs/compact/clients/antigravity/) |
+| Look up a command or flag | [Command reference](/hyperai/docs/compact/reference/hooks-cli/) |
+| Fix a problem | [Troubleshooting](/hyperai/docs/compact/troubleshooting/) |
 
-Source: [github.com/Helix128/hypercompact](https://github.com/Helix128/hypercompact). Licensed GPL-3.0.
+Hypercompact works on its own. To plan and review the changes your agent makes, see [Hypercoop](/hyperai/docs/coop/). The source is at [github.com/Helix128/hypercompact](https://github.com/Helix128/hypercompact) under GPL-3.0.

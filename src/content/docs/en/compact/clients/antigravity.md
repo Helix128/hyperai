@@ -1,42 +1,42 @@
 ---
 title: Antigravity
-description: Install the Hypercompact plugin for the Antigravity CLI (agy).
+description: Install the Hypercompact plugin for the Antigravity CLI and know what it asks you to approve.
 order: 13
-group: Clients
+group: Guides
 ---
+
+Shorten what Antigravity reads from shell commands. You need `hypercomp` [installed](/hyperai/docs/compact/install/) and, to check it, the `agy` command on `PATH`.
+
+## Set it up
 
 ```sh
 hypercomp install agy
+hypercomp status
 ```
 
-Add `--scope project` for the current repository. `hypercomp hooks install agy` is equivalent.
+Add `--scope project` for the current repository. The plugin directory is `~/.gemini/config/plugins/hypercompact/` for your user and `.agents/plugins/hypercompact/` for a project. Start a new session.
 
-| Scope | Plugin directory |
-| --- | --- |
-| User | `~/.gemini/config/plugins/hypercompact/` |
-| Project | `.agents/plugins/hypercompact/` |
+## What changes in your sessions
 
-The plugin ships `plugin.json` and `hooks.json`.
+- Eligible `run_command` calls are rewritten to run through `hypercomp exec`.
+- The hook answers `ask` for every `run_command` call, rewritten or not, so the client may prompt you to approve commands. Its sandbox and permission rules stay in force.
+- Background (daemon) commands and commands that bypass the sandbox are not rewritten.
+- The agent receives a note about recovery and skills, and you see an activity badge with the bytes saved.
 
-## Hook behavior
-
-| Event | Behavior |
-| --- | --- |
-| `SessionStart` | Injects a recovery hint through `injectSteps`. |
-| `PreToolUse` | Wraps eligible `run_command` calls with `hypercomp exec` through `overwrite.CommandLine`, with `"decision": "ask"`. The client may prompt for approval; its permission prompts and sandbox rules stay in force. |
-| `PostInvocation` | Reports bytes in an activity badge (`user_markdown`). |
-
-If the client does not pick up the change, check the plugin directory above.
-
-## Recover and measure
-
-`hypercomp agy` launches the unmodified `agy` binary; `agy` must be on `PATH`. Utilities mirror the other clients:
+## Check that it works
 
 ```sh
-hypercomp agy status
-hypercomp agy show 0123456789ab --lines 2:41
 hypercomp agy stats
 hypercomp agy sessions
+hypercomp agy show 0123456789ab --lines 2:41
 ```
 
-Remove with `hypercomp uninstall agy` (add `--scope project` for a project install).
+`hypercomp agy` alone starts the unmodified `agy`. If the client does not pick up the plugin, check the directory above.
+
+## Remove it
+
+```sh
+hypercomp uninstall agy
+```
+
+Add `--scope project` for a project install. Files you added to the plugin directory are kept.

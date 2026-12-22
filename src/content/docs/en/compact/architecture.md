@@ -1,70 +1,51 @@
 ---
-title: Architecture
-description: Package layout, dependency rules and request flow of Hypercompact hooks and the Codex relay.
+title: How it works
+description: Follow a tool result from the client to the shorter view, and see how the code is organized.
 order: 30
-group: Architecture
+group: Background
 ---
 
-Hypercompact is one binary, `hypercomp`, with two entry points that share the same compaction and session rules:
+Understand where Hypercompact acts so you can predict what your agent reads. One binary, `hypercomp`, serves every client.
 
-- Hooks: the client calls `hypercomp` whenever it emits a lifecycle event.
-- Relay: for Codex API-key sessions, `hypercomp proxy` compacts eligible output inside the outgoing Responses API request.
+```sh
+hypercomp doctor
+```
 
-Filesystem, agent protocols and HTTP live in adapters at the edge. The core does no I/O.
+## Three ways in
 
-## Package layout
-
-| Layer | Package | Role |
+| Path | Clients | When output is shortened |
 | --- | --- | --- |
-| Domain | `internal/domain/compact` | Folds recognized output into deterministic, reversible views; versioned `codec/v1/*` codecs, protected invariants, cost policy, replay. |
-| | `internal/domain/evidence` | Searches verified originals and builds bounded line-range views. |
-| | `internal/domain/policy` | Decides which commands may be compacted or wrapped. |
-| | `internal/domain/session` | Session identity, state, projection decisions, history, statistics. |
-| | `internal/domain/skills` | Skill definitions served to agents. |
-| | `internal/domain/trajectory` | Capacity pressure planning and checkpoints. |
-| Application | `internal/application/hooks` | Command wrapping, output projection, events, recovery lookup, statistics. |
-| | `internal/application/proxy` | Request and response handling through codec and store interfaces. |
-| | `internal/application/update` | Resolves a release, verifies SHA-256, validates the bundle. |
-| Adapters | `internal/adapters/storage/fs` | Persists session data. |
-| | `internal/adapters/protocol/{claude,codex,agy,opencode}` | Parse each hook format and shape its response. |
-| | `internal/adapters/protocol/responses` | Inspects and patches Responses API JSON. |
-| | `internal/adapters/protocol/mcp` | MCP server for `hypercompact-skills` and `artifact_evidence`. |
-| | `internal/adapters/{runner,installer,release,httpproxy,hookenv}` | Command execution, hook installation, release access, local HTTP relay, session lookup. |
-| | `internal/adapters/cli/*` | Dispatcher, hooks, proxy and evidence commands. |
-| Entry point | `cmd/hypercomp` | Composition root. |
+| Command wrapper (`hypercomp exec`) | Claude Code, Codex CLI, Antigravity | As the command finishes |
+| Result hook or plugin | Claude Code, OpenCode | After the tool returns |
+| [API relay](/hyperai/docs/compact/reference/proxy/) | Codex CLI with an API key | In the outgoing request |
 
-Domain packages import only other domain packages. Application packages import from the domain and application layers. An import test (`internal/arch_test.go`) enforces both rules and rejects direct imports of `os`, `os/exec`, `syscall` and `net/http` in those layers.
+## What happens to one output
 
-## Claude Code PostToolUse
+```mermaid
+flowchart TD
+    In["Tool output"] --> Gate{"Allowed and large enough?"}
+    Gate -- "No" --> Keep["Unchanged"]
+    Gate -- "Yes" --> Fit{"Saves 512 B and 20%?"}
+    Fit -- "No" --> Keep
+    Fit -- "Yes" --> Save["Save original"]
+    Save --> View["Shorter view with recovery ID"]
+```
 
-For a successful Bash result:
+The original is saved before the agent sees the view. If it cannot be saved, the hooks print the original. Views are deterministic, so recovery can check them against the saved original, and a repeated call gets the same bytes. An identical passing test report later in a session can point to the earlier one.
 
-1. Claude Code sends the event and tool output to the Claude protocol adapter.
-2. The adapter asks `domain/policy` whether the command is eligible.
-3. The adapter calls `application/hooks` to project the output.
-4. The session store produces a reversible compacted view and saves the original.
-5. The adapter returns the view as `updatedToolOutput`.
+The view depends on the output: repeated progress lines keep the first and last, passing tests are grouped by name, uniform JSON arrays share their column names, search hits are grouped, and `ls -la`, `ps aux` and `kubectl get pods` listings keep the unusual rows.
 
-Other recognized tools take the same projection path once their output has been extracted.
+With `HC_ROUTER=1`, more candidates compete and one is used only if it keeps paths, numbers, errors and exit codes. It is off by default.
 
-## Codex and Antigravity PreToolUse wrapper
+A saved original on your disk is not a provider cache hit. Rewriting earlier turns can break the provider's prompt cache, which is why views stay fixed once shown.
 
-These clients cannot rewrite output after the tool runs. The adapter checks the event, and `application/hooks` plans the command with `domain/policy`. If the command is eligible, the adapter returns an updated command that runs through `hypercomp exec`. The runner executes it, captures output, projects eligible output, persists the decision and prints either the compacted or the original output. Ineligible commands get a neutral response.
+## Code layout
 
-## Relay
+| Directory | Holds |
+| --- | --- |
+| `cmd/hypercomp` | The program's entry point |
+| `internal/domain` | Shortening, search, command policy and session rules, with no input or output |
+| `internal/application` | Hook, relay and update use cases |
+| `internal/adapters` | Client formats, storage, installer, network and command line |
 
-The local relay authenticates the client, asks the application coordinator to validate and prepare the request JSON, forwards it upstream, then records the response.
-
-1. Codex sends `POST /v1/responses` with the local bearer token.
-2. The relay validates host, token, route and body size (limit 64 MiB).
-3. The coordinator verifies stored state and the Responses codec patches only the selected output strings.
-4. An invalid request or inconsistent session returns a JSON error (bad request or conflict). Otherwise the relay forwards with the upstream API key and streams the response back.
-5. The coordinator records calls, boundaries and statistics.
-
-In compact mode, losing the transformed state returns a conflict rather than sending different bytes. The store keeps the session JSON format stable, recovery checks saved views against the original, and relay replay preserves every byte outside the projected fields.
-
-## Router
-
-When `--router` or `HC_ROUTER=1` is set, `CostPolicy` selects among versioned `codec/v1/*` candidates and `VerifyProtectedInvariants` must pass, otherwise the output stays literal. It is off by default. Unknown future codec versions fail closed on replay.
-
-Source: [ARCHITECTURE.md](https://github.com/Helix128/hypercompact/blob/main/ARCHITECTURE.md).
+An import test keeps the domain and application layers free of file, process and network access. Contributor details are in the repository's [ARCHITECTURE.md](https://github.com/Helix128/hypercompact/blob/main/ARCHITECTURE.md).

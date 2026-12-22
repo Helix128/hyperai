@@ -1,49 +1,47 @@
 ---
 title: Codex CLI
-description: Registra los hooks de Hypercompact para Codex CLI y, opcionalmente, enruta las sesiones con clave de API por el relay de loopback.
+description: Configura los hooks de Hypercompact en Codex CLI y usa el relay en sesiones con clave de API.
 order: 11
-group: Clientes
+group: Guías
 ---
 
-```sh
-hypercomp hooks install codex
-hypercomp hooks status
-```
+Acorta lo que Codex CLI lee de los comandos de shell. Necesitas `hypercomp` [instalado](/hyperai/es/docs/compact/install/).
 
-Agrega `--scope project` o `--mode observe` según necesites. La configuración de usuario es `~/.codex/hooks.json` (o `$CODEX_HOME/hooks.json` si está definida); la de proyecto es `.codex/hooks.json`. Abre una nueva sesión y revisa los avisos de hooks que aparezcan.
-
-## Cómo funciona el hook
-
-Los hooks de Codex no pueden reescribir la salida de una herramienta de shell después de que se ejecuta. En su lugar, el hook `PreToolUse` envuelve los comandos de shell compactables con `hypercomp exec`. El wrapper ejecuta el comando, guarda la salida original y devuelve una vista más corta cuando se cumple el umbral de ahorro. Si el sandbox de solo lectura de Codex bloquea el guardado, imprime la salida literal.
-
-El wrapper conserva el código de salida y registra las salidas distintas de cero cuando el estado local es escribible. Tras la compactación, `SessionStart` con `source: compact` puede restaurar hasta ocho IDs de recuperación y ocho salidas registradas de la misma sesión.
+## Configurarlo
 
 ```sh
-hypercomp show 0123456789ab
-hypercomp hooks stats --agent codex
+hypercomp install codex
+hypercomp status
 ```
 
-## Relay de API opcional
+Añade `--scope project` o `--mode observe` si los necesitas. Abre una sesión nueva de Codex, acepta los avisos sobre hooks y usa `codex` como siempre.
 
-Para sesiones con clave de API, `hypercomp codex --profile api` inicia un relay de loopback y hace que Codex lo use durante esa sesión. Define `OPENAI_API_KEY` o pasa `--api-key-env VAR`.
+## Qué cambia en tus sesiones
 
-Registra la salida compactable y el uso del proveedor sin cambiar la petición:
+Los hooks de Codex no pueden reescribir la salida cuando un comando ya se ejecutó, así que el hook cambia antes el comando. Pasa por `hypercomp exec`, que guarda el original e imprime la vista corta. El estado de salida se conserva.
+
+El hook devuelve `permissionDecision: "allow"` con cada comando reescrito. Lee [qué implica](/hyperai/es/docs/compact/security/) antes de usarlo con aprobaciones.
+
+Si el sandbox de solo lectura de Codex impide guardar el original, recibes la salida completa. En Windows solo se envuelven los comandos simples: sin comillas, tuberías, redirecciones, variables ni `;` y `&`.
+
+Los hooks también dan al agente y a sus subagentes un [aviso breve](/hyperai/es/docs/compact/reference/hooks-cli/), y después de compactar el contexto le entregan los últimos IDs de recuperación y códigos de salida fallidos.
+
+## Comprobar que funciona
+
+```sh
+hypercomp stats --agent codex
+```
+
+Si `changed_bash_events` es mayor que 0, al menos una salida se acortó. Recupera líneas con `hypercomp show`, como en [uso diario](/hyperai/es/docs/compact/usage/).
+
+## Usar una clave de API
+
+Si usas Codex con una clave de API, puedes pasar una sesión por un relay local que registra el consumo de tokens del proveedor y puede acortar la salida de Cargo.
 
 ```sh
 hypercomp codex --profile api --mode observe -- exec "Run cargo test"
 ```
 
-Acorta en la petición la salida exitosa de `cargo build`, `cargo check` y `cargo test`:
+El relay guarda sus originales por separado. Consulta la [referencia del relay](/hyperai/es/docs/compact/reference/proxy/).
 
-```sh
-hypercomp codex --profile api --mode compact -- exec "Run cargo test"
-```
-
-`hypercomp codex` a secas lanza Codex de forma nativa. Los hooks y el relay mantienen almacenes de artefactos separados. Para las sesiones de relay, usa el `SESSION_ID` que se imprime en stderr al iniciar el relay:
-
-```sh
-hypercomp codex show ID --session SESSION_ID
-hypercomp codex stats --session SESSION_ID
-```
-
-Detalles: [referencia del relay](/hyperai/es/docs/compact/reference/proxy/).
+Para quitar los hooks, ejecuta `hypercomp uninstall codex`.

@@ -1,47 +1,46 @@
 ---
 title: Claude Code
-description: Register Hypercompact hooks for Claude Code, try them for one run, and recover compacted output.
+description: Set up Hypercompact for Claude Code, try it for one session and know what changes.
 order: 10
-group: Clients
+group: Guides
 ---
 
-The default installer registers hooks for installed clients. If you skipped setup:
+Shorten what Claude Code reads from commands, searches, web pages and MCP tools. You need `hypercomp` [installed](/hyperai/docs/compact/install/).
+
+## Set it up
 
 ```sh
-hypercomp hooks install claude
-hypercomp hooks status
+hypercomp install claude
+hypercomp status
 ```
 
-Add `--scope project` for one repository or `--mode observe` to measure without changing output. Open a new session and review any hook prompts.
+Add `--scope project` for one repository, or `--mode observe` to measure without changing output. Then open a new session and accept any hook prompts. In `hypercomp status`, the `claude` row shows `yes` under `INSTALLED` and `MCP`.
 
-User config is `~/.claude/settings.json`; project config is `.claude/settings.json`.
-
-## What Claude sees
-
-After a tool runs, the `PostToolUse` hook can replace eligible output with a shorter view. For Bash it changes the recognized `stdout` field and leaves stderr alone. It also handles supported `Grep`, `Glob`, `WebFetch`, `WebSearch` and `mcp__*` output. Claude Code keeps control of permissions and execution.
-
-Before native compaction, `PreCompact` adds plain-text guidance to preserve your focus, decisions, constraints and test outcomes. When a session resumes after compaction, `SessionStart` can restore up to eight local recovery IDs and eight recorded non-zero shell exits. `PostCompact` only records the event.
-
-See the [hook contract](/hyperai/docs/compact/reference/claude-hooks/).
-
-## Try the hooks for one run
-
-The launcher passes temporary settings through `--settings` without changing persistent configuration.
+## Try it for one session
 
 ```sh
 hypercomp claude --mode compact
-hypercomp claude --mode observe
 ```
 
-Plain `hypercomp claude` opens Claude Code as usual. Other launcher options: `--model MODEL`.
+This starts Claude Code with temporary hooks passed through `--settings` and changes no configuration file. `--mode observe` measures only. `--model MODEL` is passed through, as are any further arguments. Without `--mode`, `hypercomp claude` starts Claude Code as usual.
 
-## Recover output
+## What changes in your sessions
+
+- Before a shell command runs, the hook rewrites it to run through `hypercomp exec`, so the command that runs is longer than the one the agent wrote. It keeps its exit status.
+- After `Grep`, `Glob`, `WebFetch`, `WebSearch` and `mcp__*` tools, the hook can replace the result with a shorter view.
+- At session start the agent receives a [short hint](/hyperai/docs/compact/reference/hooks-cli/) about recovery, skills and concise replies.
+- Around Claude Code's own context compaction, the hooks ask the summary to keep your decisions and test results, and afterwards give the agent the latest recovery IDs.
+
+Claude Code still decides permissions and runs the commands. Every event is described in [Claude Code hook events](/hyperai/docs/compact/reference/claude-hooks/).
+
+## Check that it works
+
+Ask the agent to run a long test suite, then:
 
 ```sh
-hypercomp show 0123456789ab
-hypercomp show 0123456789ab --lines 2:41
-hypercomp search 0123456789ab "FAILED"
-hypercomp hooks stats --agent claude
+hypercomp stats --agent claude
 ```
 
-State paths and permissions: [local state](/hyperai/docs/compact/reference/hooks-cli/#local-state).
+`changed_bash_events` above 0 means at least one output was shortened. If it stays at 0, see [troubleshooting](/hyperai/docs/compact/troubleshooting/).
+
+Remove the setup with `hypercomp uninstall claude`.

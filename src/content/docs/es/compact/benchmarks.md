@@ -1,46 +1,58 @@
 ---
 title: Benchmarks
-description: El benchmark local de recuperación de los hooks de Hypercompact, con lo que cubre, su método y límites.
-order: 40
-group: Benchmarks
+description: Lee qué se midió, en qué versiones y con qué límites, y reprodúcelo.
+order: 32
+group: A fondo
 ---
 
-## Benchmark local de recuperación
+Valora cuánto puede ahorrarte Hypercompact y mide después tu propio trabajo con `hypercomp stats`.
 
-En el benchmark local de recuperación, 27 fixtures de Claude Code y Codex pasaron de 221,953 a 55,534 bytes en conjunto, es decir, 74.98 % más pequeños. Los 27 originales se recuperaron exactamente y cuatro controles quedaron intactos.
+```sh
+python3 tests/hooks_bench.py /tmp/hypercomp
+```
 
-### Alcance
+Ninguna de estas ejecuciones usó la v1.1.0. Miden versiones anteriores sobre los casos de prueba del propio repositorio.
 
-- Mide únicamente los bytes de salida de las herramientas.
-- No hizo llamadas a modelos ni recopiló datos de facturación del proveedor ni de caché.
-- Usó payloads de hooks sintéticos de Claude y Codex, cinco iteraciones por caso.
-- Compara la compilación integrada en modo compact con la compilación previa a la integración del commit `b869f3e`, que devolvió 79,260 bytes (64.29 % más pequeños) con los mismos fixtures.
+## Tamaño de la salida, en local
 
-Aquí no se miden el éxito de las tareas, el costo en tokens, la latencia ni la entrega interactiva de la compactación.
+27 casos de Claude Code y Codex pasaron de 221.953 a 55.534 bytes en total, un 74,98 % menos. Una compilación anterior (`b869f3e`) devolvió 79.260 bytes (un 64,29 % menos). Las dos recuperaron exactamente los 27 originales y dejaron intactos 4 casos de control. Eventos de hooks sintéticos, 5 ejecuciones por caso, sin llamadas a modelos.
 
-### Resultados
-
-| Fixture | Bytes originales | Bytes de la vista previa a la integración | Bytes de la vista integrada |
+| Caso | Original | Compilación anterior | Compilación posterior |
 | --- | ---: | ---: | ---: |
-| Los 27 fixtures acortados | 221,953 | 79,260 (64.29 % más pequeños) | 55,534 (74.98 % más pequeños) |
-| pytest, por cliente | 7,641 | 5,791 | 470 |
-| Vitest, por cliente | 5,581 | 4,250 | 209 |
-| JSON de `gh`, por cliente | 6,882 | 2,574 | 2,402 |
-| JSON de MCP de Claude | 15,062 | 8,530 | 3,872 |
+| pytest, por cliente | 7.641 | 5.791 | 470 |
+| Vitest, por cliente | 5.581 | 4.250 | 209 |
+| JSON de `gh`, por cliente | 6.882 | 2.574 | 2.402 |
+| JSON de MCP en Claude | 15.062 | 8.530 | 3.872 |
 
-Las filas por fixture se citan del [results.md](https://github.com/Helix128/hypercompact/blob/main/docs/benchmarks/results.md#local-native-hook-comparison) del repositorio.
+## Ejecuciones reales, v0.2.0 (3 de diciembre de 2026)
 
-## Reproducir
+Coste de API estimado, no una factura. Cuatro tareas de un solo comando, ejecutadas dos veces; todas las configuraciones superaron 8 de 8.
 
-En Linux con Python 3, desde un checkout del repositorio:
+| Modelo | Nativo | Con hooks v0.2.0 |
+| --- | ---: | ---: |
+| Claude Opus 5.5 | $0,335 | $0,187 |
+| Claude Sonnet 5.5 | $0,164 | $0,085 |
+
+En cinco escenarios de varios turnos con Sonnet 5.5, el cliente nativo superó 3 de 5 por $0,380 y los hooks 3 de 5 por $0,184, con un turno agotado por tiempo. En Codex CLI (`gpt-6.2-sol`), ambos superaron 2 de 5, por $1,33 a $2,95 en nativo y $1,26 a $2,80 con hooks. El router experimental costó más con Sonnet y superó 1 de 5 en Codex.
+
+## Skill de respuesta y Caveman (2 de diciembre de 2026)
+
+Se usó la v0.1.x. Con la skill de respuesta, los tokens de salida bajaron un 60,5 % en Opus 5.5 y un 38,6 % en Sonnet 5.5, superando 8 de 8 (la skill de Caveman superó 7 de 8). En comandos sueltos, el hook de recorte de Caveman costó menos que Hypercompact ($0,106 frente a $0,179 en Opus) y no conserva el original. En cuatro sesiones largas con Sonnet, los hooks de Hypercompact costaron $0,201, los de Caveman $0,244 y el cliente nativo $0,334, todos con 4 de 4.
+
+## Límites de estas cifras
+
+- Las muestras son pequeñas, así que las diferencias no son estadísticamente significativas.
+- Las ejecuciones reales usaron sesiones ya iniciadas, por lo que el estado de la caché de prompts varió. El coste asume el precio de escritura de caché de 1 hora.
+- Las configuraciones reales no tenían un hook `SessionStart` que las versiones actuales sí tienen.
+- Los bytes de salida no son tokens ni dinero, y superar la tarea importa más.
+
+## Reproducirlo
+
+Desde una copia del repositorio, con Python 3 y Go:
 
 ```sh
 go build -o /tmp/hypercomp ./cmd/hypercomp
 python3 tests/hooks_bench.py /tmp/hypercomp
 ```
 
-El harness genera los fixtures, envía los payloads de hooks y comprueba la recuperación con `show`. Los tiempos varían según la máquina. Para la comparación con la línea base, compila el binario del commit `b869f3e` en un checkout aparte y pasa su ruta al mismo harness.
-
-## Otras evaluaciones
-
-El repositorio también contiene evaluaciones anteriores con modelos reales (Claude Opus 5.5, Claude Sonnet 5.5, Codex CLI) que usaron compilaciones distintas y muestras pequeñas para medir el éxito de las tareas y el costo estimado de API. No se reproducen aquí. Consulta el [results.md](https://github.com/Helix128/hypercompact/blob/main/docs/benchmarks/results.md) completo para ver sus datos y limitaciones.
+Para la comparación, compila `b869f3e` en otra copia y pasa su ruta. Los datos completos, los comandos de ejecuciones reales y las demás pruebas están en [results.md](https://github.com/Helix128/hypercompact/blob/main/docs/benchmarks/results.md) y [evaluation.md](https://github.com/Helix128/hypercompact/blob/main/docs/benchmarks/evaluation.md). Las ejecuciones reales consumen tu cuota de suscripción o de API.

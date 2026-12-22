@@ -1,46 +1,49 @@
 ---
 title: Hypercompact
-description: Descripción general de Hypercompact, una herramienta de línea de comandos que acorta la salida repetitiva de las herramientas para agentes de código y mantiene recuperable el original.
+description: Acorta lo que tu agente de código lee de los comandos y recupera el original exacto cuando haga falta.
 order: 1
 group: Inicio
 ---
 
-Hypercompact (`hypercomp`) acorta la salida repetitiva de las herramientas en Claude Code, Codex CLI, Antigravity y OpenCode. Guarda el original exacto en disco, de modo que el agente puede recuperar cualquier línea omitida con `hypercomp show`, incluso después de que el código haya cambiado.
+Hypercompact acorta la salida repetitiva de herramientas antes de que la lea tu agente de código y guarda el original exacto en tu disco. El agente, o tú, puede recuperar cualquier línea omitida sin volver a ejecutar el comando.
 
-Funciona por sí solo y también se combina con Hypercoop.
+```sh
+hypercomp show 0123456789ab --lines 2:249
+```
 
-## Cómo funciona
+Funciona con Claude Code, Codex CLI, Antigravity y OpenCode. El comando es `hypercomp`.
 
-1. El cliente ejecuta una herramienta y llama a `hypercomp` con un hook o plugin.
-2. Si la salida se puede compactar y la vista más corta ahorra al menos 512 bytes y 20 %, Hypercompact escribe el original en el estado local (modo `0600`).
-3. El agente lee la vista más corta, que termina con un puntero de recuperación como `hypercomp show 0123456789ab --lines 2:249`.
-4. Cuando el agente necesita las líneas omitidas, ejecuta el puntero. La salida se verifica contra el original guardado.
+## Qué lee el agente
 
-Si la salida no se puede compactar o no ahorra lo suficiente, el original pasa sin cambios.
-
-## Ejemplo ilustrativo
-
-Una suite de pruebas imprime 250 pruebas aprobadas y un fallo. Esta es una vista ilustrativa, no una medición.
+Una ejecución de tests imprime 250 tests correctos y un fallo, y termina con estado 1. Esta vista es ilustrativa y el ID de recuperación es inventado.
 
 ```text
+[hypercompact: exit=1]
 tests/test_calc.py::test_regular_000 PASSED
 [hypercompact: omitted 248 passing test lines (original lines 2-249); recover: hypercomp show 0123456789ab --lines 2:249]
 tests/test_calc.py::test_regular_249 PASSED
 FAILED tests/test_calc.py::test_vip_discount_exact - AssertionError: expected 80 got 100
 ```
 
-## Siguientes pasos
+El fallo se queda. Las líneas correctas están en disco, así que siguen describiendo aquella ejecución aunque cambies el código.
 
-| Página | Contenido |
+## Cómo funciona
+
+1. Un hook o plugin de tu cliente entrega a `hypercomp` el comando o su salida.
+2. Si la salida cumple las condiciones y la vista corta ahorra lo suficiente, `hypercomp` guarda el original en el estado local de tu usuario.
+3. El agente lee la vista corta, que incluye el comando para recuperar las líneas omitidas.
+4. La salida que no cumple las condiciones llega al agente sin cambios.
+
+Los límites exactos están en [qué se acorta](/hyperai/es/docs/compact/usage/). El acortado se hace en tu máquina. La [página de seguridad](/hyperai/es/docs/compact/security/) indica en qué casos salen datos de ella.
+
+## Por dónde seguir
+
+| Quieres | Página |
 | --- | --- |
-| [Instalación](/hyperai/es/docs/compact/install/) | Instalador de releases, configuración por usuario o proyecto, Windows, actualizaciones, compilación desde el código fuente |
-| [Uso](/hyperai/es/docs/compact/usage/) | Qué se compacta, comandos de recuperación, contadores |
-| [Claude Code](/hyperai/es/docs/compact/clients/claude/) | Hooks y lanzador de una sola ejecución |
-| [Codex CLI](/hyperai/es/docs/compact/clients/codex/) | Wrapper de comandos y relay de API opcional |
-| [OpenCode](/hyperai/es/docs/compact/clients/opencode/) | Plugin de servidor |
-| [Antigravity](/hyperai/es/docs/compact/clients/antigravity/) | Hooks de plugin |
-| [CLI de hooks](/hyperai/es/docs/compact/reference/hooks-cli/) | Comandos, flags, rutas de estado |
-| [Arquitectura](/hyperai/es/docs/compact/architecture/) | Estructura de paquetes y flujo de datos |
-| [Benchmarks](/hyperai/es/docs/compact/benchmarks/) | Benchmark local de recuperación y qué cubre |
+| Instalarlo y configurar tus clientes | [Instalación](/hyperai/es/docs/compact/install/) |
+| Recuperar salida y ver el ahorro | [Uso diario](/hyperai/es/docs/compact/usage/) |
+| Saber qué cambia en tu cliente | [Claude Code](/hyperai/es/docs/compact/clients/claude/), [Codex CLI](/hyperai/es/docs/compact/clients/codex/), [OpenCode](/hyperai/es/docs/compact/clients/opencode/), [Antigravity](/hyperai/es/docs/compact/clients/antigravity/) |
+| Consultar un comando o una opción | [Referencia de comandos](/hyperai/es/docs/compact/reference/hooks-cli/) |
+| Resolver un problema | [Solución de problemas](/hyperai/es/docs/compact/troubleshooting/) |
 
-Código fuente: [github.com/Helix128/hypercompact](https://github.com/Helix128/hypercompact). Licencia GPL-3.0.
+Hypercompact funciona por sí solo. Para planificar y revisar los cambios que hace tu agente, consulta [Hypercoop](/hyperai/es/docs/coop/). El código está en [github.com/Helix128/hypercompact](https://github.com/Helix128/hypercompact) bajo GPL-3.0.
