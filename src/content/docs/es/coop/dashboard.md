@@ -26,7 +26,7 @@ Así imprime la dirección sin abrir una pestaña. Para usar un navegador concre
 - **Board:** columnas Ready, In progress, Blocked e Integrated, con búsqueda y filtros. El panel local añade Ready to integrate para las tareas que pasaron la revisión.
 - **Inspector:** descripción, estado, responsable, dependencias, criterios de aceptación y archivos de una tarea.
 
-Se abre en Tree si alguna tarea tiene área y en Board si no, y después recuerda tu elección.
+Se abre en Tree si alguna tarea tiene área y en Board si no, y recuerda tu elección. Cada arranque de `hypercoop dashboard` usa una dirección nueva, así que la elección y las tareas movidas se pierden.
 
 ## Moverte por el mapa
 
@@ -34,7 +34,7 @@ Se abre en Tree si alguna tarea tiene área y en Board si no, y después recuerd
 - **Fit** muestra el grafo entero. **Reset layout** deshace tus movimientos.
 - Con el mapa enfocado, las flechas desplazan, `+` y `-` hacen zoom y `0` ajusta.
 
-Las tareas movidas se recuerdan solo en tu navegador.
+Las tareas movidas se guardan solo en tu navegador, por dirección. El panel de equipo las conserva mientras la dirección del servidor no cambie.
 
 ## Sesiones de equipo
 

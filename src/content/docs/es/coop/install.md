@@ -66,7 +66,7 @@ hypercoop setup --target opencode
 hypercoop doctor --target opencode
 ```
 
-`setup` escribe en el `opencode.jsonc` del proyecto, o en un `opencode.json` que ya exista. Con `--global` escribe en `~/.config/opencode/`. Si ya hay una entrada `hypercoop` distinta, la conserva salvo que pases `--force`.
+`setup` escribe en el `opencode.jsonc` del proyecto, o en un `opencode.json` que ya exista. Con `--global` escribe en `~/.config/opencode/`. Si ya hay una entrada `hypercoop` distinta, la conserva salvo que pases `--force`. La configuración global añade además `~/.agents/rules/workflow.md` a `instructions`, y el `init` global escribe esa regla y las habilidades en `~/.agents/`.
 
 ## Comprobar que funciona
 
@@ -78,6 +78,8 @@ hypercoop status
 Para cada cliente, `doctor` informa de los perfiles de agente y de si MCP está registrado. `status` informa de los archivos del proyecto y lista los perfiles que difieren de los incluidos.
 
 `init` gestiona solo el bloque entre `<!-- BEGIN hypercoop -->` y `<!-- END hypercoop -->` de tus archivos de instrucciones. Conserva los archivos que editaste y te avisa. `init --force` los reemplaza, así que revísalos antes. La [referencia](/hyperai/es/docs/coop/reference/cli-mcp/#archivos) lista los archivos de cada cliente.
+
+La configuración conserva la entrada MCP, los hooks y los plugins de Hypercompact. Unos marcadores rotos alrededor de su entrada en la configuración de Codex [detienen `setup`](/hyperai/es/docs/coop/troubleshooting/#configuración).
 
 ## Compilar desde el código
 
@@ -96,7 +98,7 @@ hypercoop update
 hypercoop update --version <TAG>
 ```
 
-`update` sustituye el binario y no toca la configuración del cliente. Ejecuta después `hypercoop init` para recibir las reglas y habilidades nuevas. Con sesiones de equipo, actualiza a la vez el servidor y todos los miembros.
+`update` sustituye el binario y no toca la configuración del cliente. Ejecuta después `hypercoop init` para recibir las reglas y habilidades nuevas. Con sesiones de equipo, sigue [Actualizar](/hyperai/es/docs/coop/hosting/#actualizar).
 
 ## Siguiente paso
 

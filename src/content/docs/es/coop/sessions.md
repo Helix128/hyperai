@@ -24,7 +24,7 @@ Pídeselo a tu agente:
 
 > Join a session on https://coop.example.org for this project.
 
-El agente abre un formulario local en tu navegador. Comprueba el proyecto y la dirección del servidor y escribe el nombre de la sesión, tu nombre y la clave de invitación. Nunca pegues la clave en el chat. El formulario dura tres minutos. Mantén el agente en marcha en la máquina del navegador.
+El agente abre un formulario local en tu navegador. Comprueba el proyecto y la dirección del servidor, y cancela si no la reconoces. El formulario no concede confianza permanente a ese servidor. Escribe el nombre de la sesión, tu nombre y la clave de invitación. Nunca pegues la clave en el chat. El formulario dura tres minutos. Mantén el agente en marcha en la máquina del navegador.
 
 O ejecuta el comando de arriba en una terminal y escribe la clave en el campo oculto. Al unirte se abre el panel en el navegador; `--no-browser` lo evita. Si no arranca ningún navegador, se imprime el enlace. En Windows no hay campo oculto, así que pasa `--secret-file <path>`.
 
@@ -61,7 +61,7 @@ hypercoop session dashboard
 
 `session open` te identifica con un enlace de un solo uso. `session dashboard` imprime tu credencial, así que ejecútalo tú y no la compartas. La sesión iniciada dura 12 horas.
 
-El panel de equipo añade a las [vistas locales](/hyperai/es/docs/coop/dashboard/) la lista de miembros, el historial de revisiones del plan y los cambios en directo. Como miembro solo lo lees. Las reclamaciones y cierres van por la CLI o MCP.
+El panel de equipo añade a las [vistas locales](/hyperai/es/docs/coop/dashboard/) la lista de miembros, el historial de revisiones del plan y los cambios en directo. Como miembro solo lo lees. El anfitrión tiene además [controles de miembros](/hyperai/es/docs/coop/hosting/#gestionar-miembros). Las reclamaciones y cierres van por la CLI o MCP.
 
 Si no se abre, `session open` imprime `reason: not_linked` (únete primero) o `server_unreachable` (avisa a quien lleva el servidor).
 
@@ -74,7 +74,16 @@ hypercoop session plan check
 hypercoop session plan push
 ```
 
-`check` lista lo que cambiaría y no escribe nada. `push` aplica la revisión entera o la rechaza. Rechaza un plan con un ciclo de dependencias, un cambio en una tarea integrada, un cambio de alcance o dependencias en una tarea reclamada, archivos que se solapan con otra reclamación activa una marca `[x]` en una tarea que el servidor no ha integrado o más de 200 tareas. Solo el anfitrión puede añadir `--release-claims` para liberar las reclamaciones afectadas.
+`check` lista lo que cambiaría y no escribe nada. `push` aplica la revisión entera o la rechaza. Rechaza un plan que:
+
+- tenga un ciclo de dependencias o más de 200 tareas;
+- tenga una tarea con más de 20 subtareas;
+- quite una tarea de la que dependen otras;
+- cambie una tarea integrada, o marque con `[x]` una que el servidor no ha integrado;
+- quite una tarea reclamada o cambie su alcance o dependencias;
+- solape los archivos de otra reclamación activa.
+
+Solo el anfitrión puede añadir `--release-claims` para liberar las reclamaciones afectadas.
 
 Desde el chat, la herramienta `session_plan` te pide aprobar el envío en el diálogo de tu cliente. Cuando el plan vigente va por delante de tu copia, trae los contratos nuevos antes de reclamar, liberar o informar.
 
@@ -90,7 +99,7 @@ El comando comprueba que el commit es alcanzable desde esa referencia. `--qa-pas
 
 ## Archivos privados y servidores de confianza
 
-Para automatizar, guarda la clave de invitación en `<config>/hypercoop/invitation` y no pases nada más; `<config>` es `$XDG_CONFIG_HOME` o `~/.config`, y `%USERPROFILE%\.config` en Windows. Debe ser un archivo normal, tuyo, legible solo por ti (modo 600) y de 4096 bytes como máximo. Hypercoop rechaza lo demás y nunca imprime su contenido. En Windows solo pueden acceder tú, SYSTEM y Administrators, y cada comprobación tarda unos segundos.
+Las herramientas `session_create` y `session_join` aceptan una ruta `secret_file`, como `--secret-file`. Para automatizar, guarda la clave de invitación en `<config>/hypercoop/invitation` y no pases nada más; `<config>` es `$XDG_CONFIG_HOME` o `~/.config`, y `%USERPROFILE%\.config` en Windows. Debe ser un archivo normal, tuyo, legible solo por ti (modo 600) y de 4096 bytes como máximo. Hypercoop rechaza lo demás y nunca imprime su contenido. En Windows solo pueden acceder tú, SYSTEM y Administrators, y cada comprobación tarda unos segundos.
 
 Antes de que Hypercoop envíe un archivo secreto a un servidor de otra máquina, confía en ese servidor una vez:
 

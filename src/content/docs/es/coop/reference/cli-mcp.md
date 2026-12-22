@@ -112,7 +112,7 @@ model = "anthropic/claude-sonnet-5-6"
 effort = "medium"
 ```
 
-Los dos campos son opcionales. `effort` es `low`, `medium`, `high`, `xhigh` o `max`. Los nombres de modelo de Claude Code y Codex CLI tienen de 1 a 64 letras, dígitos, `.`, `-` o `_`; OpenCode usa `provider/model`, hasta 96 caracteres. Un valor no válido detiene `init` y `status`. Ejecuta `init` en el proyecto para aplicar cambios; el `init` global los ignora.
+Los dos campos son opcionales. `effort` es `low`, `medium`, `high`, `xhigh` o `max`. Los nombres de modelo de Claude Code y Codex CLI tienen de 1 a 64 letras, dígitos, `.`, `-` o `_`; OpenCode usa `provider/model`, hasta 96 caracteres. Un valor no válido en cualquier parte del archivo detiene los comandos que lo leen, como `validate`, `ready`, `status` e `init`. Ejecuta `init` en el proyecto para aplicar cambios; el `init` global los ignora.
 
 Sin configuración, los perfiles de Claude Code y OpenCode parten de Opus para `architect`, Haiku para `researcher` y Sonnet para el resto, todos en `medium`, y el agente principal puede cambiarlos por tarea. Los perfiles de Codex CLI no fijan modelo ni esfuerzo, porque Codex aplica el perfil por encima de la petición: una entrada `[roles.<id>.codex]` lo deja fijo. Codex usa entonces `agents.default_subagent_model` de su propia configuración, que muestra `hypercoop doctor --target codex`, o el modelo de la sesión. Los perfiles de versiones antiguas pueden seguir fijando el esfuerzo; `hypercoop init --target codex --force` los reemplaza, junto con tus otras ediciones en archivos de Hypercoop. En OpenCode, `effort` pasa a ser la variante del modelo (`model#effort`) y se ignora sin `model`.
 

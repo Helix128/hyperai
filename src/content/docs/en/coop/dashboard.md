@@ -26,7 +26,7 @@ This prints the address without opening a tab. To use one browser program, set `
 - **Board:** Ready, In progress, Blocked and Integrated columns, with search and filters. The local dashboard adds Ready to integrate for tasks that passed review.
 - **Inspector:** a task's description, state, owner, dependencies, acceptance criteria and files.
 
-It opens on Tree when a task has an area and on Board otherwise, then remembers your choice.
+It opens on Tree when a task has an area and on Board otherwise, then remembers your choice. Each start of `hypercoop dashboard` uses a new address, so choices and moved tasks reset.
 
 ## Move around the map
 
@@ -34,7 +34,7 @@ It opens on Tree when a task has an area and on Board otherwise, then remembers 
 - **Fit** shows the whole graph. **Reset layout** undoes your moves.
 - With the map focused, arrow keys pan, `+` and `-` zoom and `0` fits.
 
-Moved tasks are remembered in your browser only.
+Moved tasks are stored in your browser only, per address. The team dashboard keeps them while its server address stays the same.
 
 ## Team sessions
 

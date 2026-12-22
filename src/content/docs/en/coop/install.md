@@ -66,7 +66,7 @@ hypercoop setup --target opencode
 hypercoop doctor --target opencode
 ```
 
-`setup` writes to the project `opencode.jsonc`, or to an existing `opencode.json`. With `--global` it writes under `~/.config/opencode/`. It keeps a different `hypercoop` entry unless you pass `--force`.
+`setup` writes to the project `opencode.jsonc`, or to an existing `opencode.json`. With `--global` it writes under `~/.config/opencode/`. It keeps a different `hypercoop` entry unless you pass `--force`. Global setup also adds `~/.agents/rules/workflow.md` to `instructions`, and global `init` writes that rule and the skills under `~/.agents/`.
 
 ## Check that it worked
 
@@ -78,6 +78,8 @@ hypercoop status
 For each client, `doctor` reports the agent profiles and whether MCP is registered. `status` reports the project files and lists profiles that differ from the shipped ones.
 
 `init` manages only the block between `<!-- BEGIN hypercoop -->` and `<!-- END hypercoop -->` in your instruction files. It keeps files you edited and reports them. `init --force` replaces them, so review them first. The [reference](/hyperai/docs/coop/reference/cli-mcp/#files) lists the files per client.
+
+Setup preserves Hypercompact's MCP entry, hooks and plugins. Broken markers around its entry in the Codex configuration [stop setup](/hyperai/docs/coop/troubleshooting/#setup).
 
 ## Build from source
 
@@ -96,7 +98,7 @@ hypercoop update
 hypercoop update --version <TAG>
 ```
 
-`update` replaces the binary and leaves your client setup alone. Run `hypercoop init` again afterwards to get new rules and skills. With team sessions, upgrade the server and every member together.
+`update` replaces the binary and leaves your client setup alone. Run `hypercoop init` again afterwards to get new rules and skills. With team sessions, follow [Upgrade](/hyperai/docs/coop/hosting/#upgrade).
 
 ## Next step
 

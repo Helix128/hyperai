@@ -19,6 +19,8 @@ hypercoop status
 
 **`init` conserva un archivo que esperabas que cambiara.** Lo editaste. Revísalo y ejecuta `init --force`.
 
+**`malformed # BEGIN/END hypercompact-skills MCP markers`.** `setup` se detuvo sin escribir. En `.codex/config.toml`, deja una línea `BEGIN` seguida de una `END`, o ninguna, y ejecuta `setup` de nuevo.
+
 ## Contratos
 
 **`empty section: Objective` y similares.** `init` crea contratos vacíos. Haz la entrevista para rellenarlos.
@@ -31,17 +33,26 @@ hypercoop status
 
 **`overlaps files with active task T001`.** Termina o libera esa tarea, o pasa `--allow-overlap` si aceptas el riesgo de conflicto.
 
-**`cannot record QA ... in status 'escalated'`.** La tarea agotó sus intentos. Lee los hallazgos, ejecuta `hypercoop release T001` y reclámala de nuevo.
+**`cannot record QA` o `cannot be claimed` con estado `escalated`.** La tarea agotó sus intentos. Lee los hallazgos. Si su worktree no tiene commits ni cambios, ejecuta `hypercoop release T001` y reclámala de nuevo. Si no, solo la libera `release T001 --force`, que borra la rama y los archivos sin commit. Guárdalos antes en otra rama. Omite las dos primeras líneas si no hay nada que confirmar o la carpeta del worktree ya no existe.
 
-**`release` falla con `branch ... is not fully merged`.** La tarea tiene commits que no están en `main`. La carpeta del worktree ya se ha borrado, pero la rama y la reclamación siguen. Para descartar los commits, ejecuta `hypercoop release T001 --force`. Para conservarlos, `git worktree add .hypercoop/worktrees/T001 hc/t001`.
+```sh
+git -C .hypercoop/worktrees/T001 add -A
+git -C .hypercoop/worktrees/T001 commit -m "Save unfinished work"
+git branch saved/T001 hc/t001
+hypercoop release T001 --force
+hypercoop claim T001
+git -C .hypercoop/worktrees/T001 merge saved/T001
+```
+
+**`release` falla con `branch ... is not fully merged`.** La tarea tiene commits que no están en `main`. La carpeta del worktree ya se ha borrado, pero la rama y la reclamación siguen. Para descartar los commits, ejecuta `hypercoop release T001 --force`. Para conservarlos y seguir, `git worktree add .hypercoop/worktrees/T001 hc/t001`. Si la tarea está `escalated`, sigue la entrada anterior.
 
 ## Integración
 
 **`worktree has uncommitted changes; commit them before completing`.** Haz commit en el worktree de la tarea.
 
-**`main repository has uncommitted changes to tracked files`.** Haz commit o guárdalos con stash. Se permiten cambios en `docs/TASKS.md`, `docs/LESSONS.md`, `.hypercoop/config.toml` y `.hypercoop/approval.toml` si la tarea no tocó esos archivos.
+**`main repository has uncommitted changes to tracked files`.** Haz commit, o ejecuta `git stash`, cierra la tarea y ejecuta `git stash pop`, que puede dar conflicto si la tarea cambió las mismas líneas. Se permiten cambios en `docs/TASKS.md`, `docs/LESSONS.md`, `.hypercoop/config.toml` y `.hypercoop/approval.toml` si la tarea no tocó esos archivos.
 
-**`integration gate failed for T001`.** Los tests fallaron sobre el resultado integrado y `main` no cambió. Arréglalo en el worktree, haz commit y ejecuta `complete` otra vez.
+**`integration gate failed for T001`.** Los tests fallaron sobre el resultado integrado y `main` no cambió. Arréglalo en el worktree, haz commit, pide que revisen el arreglo y ejecuta `complete` otra vez.
 
 **`merge conflict completing T001`.** `main` no cambió. En el worktree de la tarea ejecuta `git merge main`, resuelve y haz commit. Hypercoop no puede registrar una revisión nueva en este estado, así que pide que revisen el resultado y ejecuta `hypercoop complete T001 --skip-qa --test-cmd '<your tests>'`.
 
@@ -49,7 +60,7 @@ hypercoop status
 
 **`shared sessions require the repository to use auto mode`.** Ejecuta `hypercoop mode auto`.
 
-**La invitación se rechaza.** Caduca a las 24 horas o se ha rotado. Pide otra al anfitrión.
+**`the session credentials were rejected or expired` al unirte.** La invitación [caducó](/hyperai/es/docs/coop/sessions/#qué-necesitas) o se ha rotado. El anfitrión ejecuta `hypercoop session rotate` en una terminal y te envía la clave nueva.
 
 **El servidor no es de confianza.** Ejecuta `hypercoop session trust <origin>`.
 
@@ -57,4 +68,4 @@ hypercoop status
 
 **El panel no se abre.** Ejecuta `hypercoop session dashboard` en una terminal y entra a mano.
 
-**Los comandos fallan tras actualizar.** El servidor y todos los miembros necesitan la misma versión.
+**Los comandos fallan tras actualizar.** Mira [Actualizar](/hyperai/es/docs/coop/hosting/#actualizar).

@@ -4,14 +4,14 @@ description: Entrevista, confirmación, grafo de tareas, reparto, worktrees, rev
 order: 10
 group: Guías
 ---
-Usa esta página para dirigir cómo tu agente planifica, construye y revisa. Casi siempre hablas con el agente; estos comandos muestran lo que ha decidido.
+Dirige cómo tu agente planifica, construye y revisa. Estos comandos muestran lo que ha decidido.
 
 ```sh
 hypercoop validate
 hypercoop dispatch
 ```
 
-Lo que describen «Antes de construir» y las habilidades son instrucciones que carga tu cliente. `validate` no las comprueba. Después de actualizar, ejecuta de nuevo `hypercoop init`.
+«Antes de construir» y las habilidades son instrucciones para tu cliente. `validate` no las comprueba. Después de actualizar, ejecuta de nuevo `hypercoop init`.
 
 ## Antes de construir
 
@@ -53,7 +53,7 @@ Una línea de tarea en `docs/TASKS.md` tiene un ID, `depends:`, `accepts:` y nor
 | `boost: 2` | Hasta ese número de rondas de reto, de 1 a 3. Solo implementación. |
 | `subtasks: a; b` | Hasta 20 pasos, usados para el avance en sesiones de equipo. |
 
-Cada tarea debe dar un resultado que puedas probar, con el menor número de archivos y su propia comprobación. Añade una tarea de investigación cuando una incógnita pueda cambiar una decisión, y haz que otras dependan de ella solo si deben esperar.
+Cada tarea debe dar un resultado comprobable con pocos archivos. Añade una tarea de investigación cuando una incógnita pueda cambiar una decisión, y haz que otras dependan de ella solo si deben esperar.
 
 `hypercoop validate` comprueba las dependencias, las referencias a criterios y que cada criterio tenga una tarea. En modo `auto`, el predeterminado, los contratos válidos avanzan una vez que has confirmado la petición. En modo `strict` una persona debe además ejecutar `hypercoop approve` cuando cambian los contratos. Los agentes no deben aprobar por ti. Cambia con `hypercoop mode strict` o `hypercoop mode auto`.
 
