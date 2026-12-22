@@ -21,7 +21,23 @@ func isFolder(path string) bool { return strings.HasSuffix(path, string(filepath
 // usesFolder reports whether a setup is, or will be, in the tool's folder. The
 // folder alone does not say: it may hold only a skill.
 func (e Env) usesFolder(folder string) bool {
-	return e.newVersion || exists(filepath.Join(folder, ".claude-plugin", "plugin.json"))
+	return e.newVersion || hasPlugin(folder)
+}
+
+func hasPlugin(folder string) bool {
+	return exists(filepath.Join(folder, ".claude-plugin", "plugin.json"))
+}
+
+// cleans reports whether setting up the folder also takes an earlier version's
+// entries out of the shared files.
+func (e Env) cleans(folder string) bool { return e.newVersion && e.setUp && !hasPlugin(folder) }
+
+// compactMCP is the file Claude Code keeps Hypercompact's MCP server in.
+func (e Env) compactMCP() string {
+	if dir := e.getenv("CLAUDE_CONFIG_DIR"); dir != "" {
+		return filepath.Join(dir, ".claude.json")
+	}
+	return e.in(".claude.json")
 }
 
 // hasBlock reports whether the file holds the block an earlier Hypercoop added.
@@ -34,6 +50,16 @@ func hasBlock(path string) bool {
 func sharedInstead(env Env, t Tool, cl Client) string {
 	if cl != Claude || !env.newVersion {
 		return ""
+	}
+	var folder string
+	if t == Compact {
+		folder = skillFolder(env.dirOr("CLAUDE_CONFIG_DIR", ".claude"), "hypercompact")
+	} else {
+		folder = skillFolder(coopHome(env).in(".claude"), "hypercoop")
+	}
+	if env.cleans(folder) {
+		return "Entries of an earlier version are removed from the shared settings files. " +
+			"If Claude Code is older or restricts plugins, " + t.Name() + " uses those files instead."
 	}
 	return "If Claude Code is older or restricts plugins, " + t.Name() + " uses the shared settings files instead."
 }

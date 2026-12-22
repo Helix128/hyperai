@@ -122,6 +122,7 @@ func Plan(s State, c Choice) []Step {
 		clients := c.Clients
 		setupEnv := env
 		setupEnv.newVersion = action == Update || !ts.Installed
+		setupEnv.setUp = ts.Clients[Claude] || ts.ClientsUnknown
 		switch {
 		case action == Update:
 			steps = append(steps, update)
@@ -651,13 +652,12 @@ func compactWrites(e Env, cl Client) []string {
 	case Claude:
 		dir := e.dirOr("CLAUDE_CONFIG_DIR", ".claude")
 		if folder := skillFolder(dir, "hypercompact"); e.usesFolder(folder) {
-			return []string{folder}
+			if !e.cleans(folder) {
+				return []string{folder}
+			}
+			return []string{folder, filepath.Join(dir, "settings.json"), e.compactMCP()}
 		}
-		mcp := e.in(".claude.json")
-		if dir := e.getenv("CLAUDE_CONFIG_DIR"); dir != "" {
-			mcp = filepath.Join(dir, ".claude.json")
-		}
-		return []string{filepath.Join(dir, "settings.json"), mcp}
+		return []string{filepath.Join(dir, "settings.json"), e.compactMCP()}
 	case Codex:
 		dir := e.dirOr("CODEX_HOME", ".codex")
 		return []string{filepath.Join(dir, "hooks.json"), filepath.Join(dir, "config.toml")}
@@ -687,7 +687,10 @@ func coopSetupWrites(e Env, cl Client) []string {
 		settings := e.in(".claude", "settings.json")
 		// One line stays in settings.json either way.
 		if folder := skillFolder(e.in(".claude"), "hypercoop"); e.usesFolder(folder) {
-			return []string{folder, settings}
+			if !e.cleans(folder) {
+				return []string{folder, settings}
+			}
+			return []string{folder, settings, e.in(".claude.json")}
 		}
 		return []string{e.in(".claude.json"), settings}
 	case Codex:
