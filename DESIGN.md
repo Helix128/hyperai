@@ -17,9 +17,9 @@ colors:
   coral: "#ff8a75"
   focus: "#ffd66b"
 typography:
-  display: "'Unbounded', 'Hanken Grotesk', system-ui, sans-serif"
-  sans: "'Hanken Grotesk', system-ui, -apple-system, sans-serif"
-  mono: "'Spline Sans Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace"
+  display: "'Unbounded', 'Unbounded Fallback', 'Hanken Grotesk', system-ui, sans-serif"
+  sans: "'Hanken Grotesk', 'Hanken Fallback', system-ui, -apple-system, sans-serif"
+  mono: "'Spline Sans Mono', 'Spline Fallback', ui-monospace, 'SFMono-Regular', Menlo, monospace"
 ---
 # HyperAI
 

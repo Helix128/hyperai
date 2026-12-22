@@ -110,6 +110,8 @@ const packs = [2, 64, 126, 188].map((from) => ({ from, to: from + 61 }));
      type follows the slot's height, long passing lines are cut short and the gaps close up. */
   .compact[data-motion] .sheet-still > * { font-size: min(1em, 2.3cqh); line-height: 1.4; }
   .compact[data-motion] .sheet-still :is(.leaf p:not(.fail), .packs p) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* wbr breaks a line even under nowrap. */
+  .compact[data-motion] .sheet-still :is(.leaf p:not(.fail), .packs p) wbr { display: none; }
   .compact[data-motion] .sheet-still .leaf p:not(.fail) { margin-left: calc(-1 * var(--num)); padding-left: var(--num); }
   .compact[data-motion] .sheet-still .leaf p:not(.fail) i { left: 0.5rem; }
   .compact[data-motion] .leaf { padding-block: 0.4em; }

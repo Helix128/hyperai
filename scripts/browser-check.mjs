@@ -372,7 +372,7 @@ for (const lang of ['en', 'es']) {
   await test(`${lang}: the sheet fits its slot while the fold's script is missing`, async () => {
     await send('Network.setBlockedURLs', { urls: ['*/_astro/fold.*'] });
     try {
-      for (const size of SIZES) {
+      for (const size of [...SIZES, [375, 667]]) {
         await open(lang, size);
         const cut = await run(() => {
           const slot = document.querySelector('.compact .slot').getBoundingClientRect();

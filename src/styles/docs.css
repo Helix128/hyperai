@@ -191,6 +191,9 @@
 :root:not([data-product='coop']) .docs-main pre span[style*='B392F0' i] { color: var(--accent) !important; }
 :root:not([data-product='coop']) .docs-main pre span[style*='9ECBFF' i] { color: #b4f3dc !important; }
 :root:not([data-product='coop']) .docs-main pre span[style*='79B8FF' i] { color: var(--accent-2) !important; }
+/* On Hypercoop pages its blues give way to lilac and violet. */
+:root[data-product='coop'] .docs-main pre span[style*='9ECBFF' i] { color: #ddd2ff !important; }
+:root[data-product='coop'] .docs-main pre span[style*='79B8FF' i] { color: var(--accent) !important; }
 
 /* Pager: plain links under a rule */
 .docs-pager { display: flex; justify-content: space-between; gap: var(--space-6); margin-top: 3.5rem; padding-top: var(--space-4); border-top: 1px solid var(--line); max-width: 44rem; }

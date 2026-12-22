@@ -26,16 +26,16 @@
   },
   "typography": {
     "display": {
-      "fontFamily": "'Unbounded', 'Hanken Grotesk', system-ui, sans-serif",
+      "fontFamily": "'Unbounded', 'Unbounded Fallback', 'Hanken Grotesk', system-ui, sans-serif",
       "selfHosted": ["/hyperai/fonts/unbounded-var.woff2"]
     },
     "sans": {
-      "fontFamily": "'Hanken Grotesk', system-ui, -apple-system, sans-serif",
+      "fontFamily": "'Hanken Grotesk', 'Hanken Fallback', system-ui, -apple-system, sans-serif",
       "measure": "54ch",
       "selfHosted": ["/hyperai/fonts/hanken-grotesk-var.woff2"]
     },
     "mono": {
-      "fontFamily": "'Spline Sans Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace",
+      "fontFamily": "'Spline Sans Mono', 'Spline Fallback', ui-monospace, 'SFMono-Regular', Menlo, monospace",
       "fontVariantNumeric": "tabular-nums",
       "selfHosted": ["/hyperai/fonts/spline-sans-mono-var.woff2"]
     }
