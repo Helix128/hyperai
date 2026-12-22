@@ -589,6 +589,17 @@ func TestGolden(t *testing.T) {
 	}
 }
 
+// Long Windows paths break at their separator, as the others do.
+func TestWrapBreaksBothSeparators(t *testing.T) {
+	plain := func(s string) string { return s }
+	path := "writes ~/.config/opencode/plugins/hypercompact.js, ~/.config/opencode/opencode.json"
+	want := strings.Join(wrap(path, "   ", 30, plain), "\n")
+	got := strings.Join(wrap(strings.ReplaceAll(path, "/", `\`), "   ", 30, plain), "\n")
+	if strings.ReplaceAll(got, `\`, "/") != want {
+		t.Errorf("got:\n%s\nwant:\n%s", got, want)
+	}
+}
+
 // The mark in the header is one letter: every row of each bar touches the next.
 func TestRestingMarkIsConnected(t *testing.T) {
 	if len(resting) != headerRows*2 {
