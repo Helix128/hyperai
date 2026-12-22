@@ -50,7 +50,6 @@ type Step struct {
 	Note    string   // shown with the result when the step is done
 
 	download bool      // may run while other downloads run
-	notSetUp bool      // a removal with nothing to remove
 	kept     *[]string // filled by run: what an uninstall said it kept
 	run      func(ctx context.Context, line func(string)) (note string, err error)
 }
@@ -93,29 +92,21 @@ func Plan(s State, c Choice) []Step {
 		var remove []Client
 		if action == Repair || action == Uninstall {
 			for _, cl := range Clients {
-				// Modify only removes what is set up; Uninstall does as told.
-				if slices.Contains(c.Remove, cl) && (action == Uninstall || ts.Clients[cl] || ts.ClientsUnknown) {
+				// A named client is removed even when not detected: the tool's
+				// uninstall is safe to repeat, and detection only sees part of a setup.
+				if slices.Contains(c.Remove, cl) {
 					remove = append(remove, cl)
 				}
 			}
 		}
 		full := action == Uninstall && len(c.Remove) == 0
 		var first []string // what the steps that uninstall depend on
-		setUp := func(cl Client) bool { return ts.Clients[cl] || ts.ClientsUnknown }
-		if ts.UpdateFirst && (full || slices.ContainsFunc(remove, setUp)) {
+		if ts.UpdateFirst && (full || len(remove) > 0) {
 			update.Title = "Update " + t.Name() + " first, as this version cannot uninstall"
 			steps = append(steps, update)
 			first = []string{update.ID}
 		}
 		for _, cl := range remove {
-			if !setUp(cl) {
-				steps = append(steps, Step{
-					ID: "remove:" + string(t) + ":" + string(cl), Tool: t, Client: cl, notSetUp: true,
-					Title: t.Name() + " was not set up for " + cl.Name(),
-					run:   func(context.Context, func(string)) (string, error) { return "", nil },
-				})
-				continue
-			}
 			steps = append(steps, removeStep(env, t, ts, cl, c.Remove, own, first))
 		}
 		if full {
@@ -160,32 +151,20 @@ func Plan(s State, c Choice) []Step {
 			})
 		}
 		if action == Update && ts.ClientsUnknown {
-			steps = append(steps, unknownClientsStep(s, t, deps))
+			steps = append(steps, unknownClientsStep(t, deps))
 		}
 	}
 	return append(installs, steps...)
 }
 
 // unknownClientsStep fails, so an update that may have left clients behind does
-// not count as complete.
-func unknownClientsStep(s State, t Tool, deps []string) Step {
-	var names []string
-	for _, cl := range Clients {
-		if s.Clients[cl] {
-			names = append(names, string(cl))
-		}
-	}
-	if len(names) == 0 {
-		for _, cl := range Clients {
-			names = append(names, string(cl))
-		}
-	}
+// not count as complete. It has no command: the installer is not kept.
+func unknownClientsStep(t Tool, deps []string) Step {
 	return Step{
 		ID: "clients:" + string(t), Tool: t, Depends: deps, Title: "Refresh the clients of " + t.Name(),
-		Command: "hyperai --action repair --tools " + string(t) + " --clients " + strings.Join(names, ","),
 		run: func(context.Context, func(string)) (string, error) {
 			return "", errors.New("Could not check which clients use " + t.Name() +
-				", so they may not all be refreshed. To finish, run the command with only the clients you use.")
+				", so they may not all be refreshed. Run the installer again, choose Repair, and pick only the clients you use.")
 		},
 	}
 }

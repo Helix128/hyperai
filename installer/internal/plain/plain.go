@@ -170,8 +170,6 @@ func Result(out io.Writer, r engine.Report) {
 		for _, c := range t.Clients {
 			state := "not set up"
 			switch {
-			case c.NotSetUp:
-				state = "was not set up"
 			case c.Removed && c.Status == engine.Done:
 				state = "removed"
 			case c.Removed && c.Status == engine.Failed:
@@ -204,7 +202,11 @@ func Result(out io.Writer, r engine.Report) {
 	section("Kept", kept)
 	var byHand, next []string
 	for _, f := range r.Failures {
-		byHand = append(byHand, f.Title+": "+f.Command)
+		line := f.Title
+		if f.Command != "" {
+			line += ": " + f.Command
+		}
+		byHand = append(byHand, line)
 		// The message can hold the command with --force.
 		if f.Message != "" {
 			byHand = append(byHand, "  "+f.Message)

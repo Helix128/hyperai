@@ -31,10 +31,9 @@ type ToolReport struct {
 // ClientReport is Done, Failed or, for a client whose steps did not run,
 // Skipped. Removed means the steps took the tool away from the client.
 type ClientReport struct {
-	Client   Client
-	Status   Status
-	Removed  bool
-	NotSetUp bool // there was nothing to remove
+	Client  Client
+	Status  Status
+	Removed bool
 }
 
 // Failure is a step that failed, with the command to run by hand.
@@ -57,7 +56,7 @@ func Summarize(s State, choice Choice, steps []Step, states map[string]Status, m
 			continue
 		}
 		clients := map[Client]Status{}
-		removed, notSetUp := map[Client]bool{}, map[Client]bool{}
+		removed := map[Client]bool{}
 		done := true
 		for _, st := range steps {
 			if st.Tool != t {
@@ -89,20 +88,26 @@ func Summarize(s State, choice Choice, steps []Step, states map[string]Status, m
 					got = Skipped
 				}
 				clients[st.Client] = got
-				removed[st.Client] = strings.HasPrefix(st.ID, "remove:") && !st.notSetUp
-				notSetUp[st.Client] = st.notSetUp
+				removed[st.Client] = strings.HasPrefix(st.ID, "remove:")
 			}
 		}
 		for _, c := range Clients {
 			if got := clients[c]; got != "" {
-				tr.Clients = append(tr.Clients, ClientReport{c, got, removed[c], notSetUp[c]})
-				if got == Done && !notSetUp[c] && !slices.Contains(r.Restart, c) {
+				tr.Clients = append(tr.Clients, ClientReport{c, got, removed[c]})
+				if got == Done && !slices.Contains(r.Restart, c) {
 					r.Restart = append(r.Restart, c)
 				}
 			}
 		}
 		action := choice.Action(s, t)
 		updated := states["update:"+string(t)] == Done
+		note := messages["update:"+string(t)]
+		same := updated && strings.HasPrefix(note, latest)
+		// The version found before the run no longer holds after a new one.
+		version := ", version " + ts.Version
+		if updated && !same {
+			version = ""
+		}
 		switch {
 		case !ts.Installed && action != Install:
 			tr.State, tr.Gone = "not installed, skipped", true
@@ -110,28 +115,27 @@ func Summarize(s State, choice Choice, steps []Step, states map[string]Status, m
 			if states["install:"+string(t)] != Done {
 				tr.State = "not installed"
 			}
+		case action == Update && same:
+			tr.State = note
+		case action == Update && updated:
+			tr.State = "updated from version " + ts.Version
+		case action == Update:
+			tr.State = "not updated, still version " + ts.Version
 		case action == Uninstall && len(choice.Remove) == 0:
 			if done {
 				tr.State, tr.Gone = "uninstalled", true
 			} else {
-				tr.State = "not uninstalled, version " + ts.Version
+				tr.State = "not uninstalled" + version
 			}
-		case updated:
-			tr.State = "updated from version " + ts.Version
-		case action == Update:
-			tr.State = "not updated, still version " + ts.Version
 		case action == Uninstall:
-			tr.State = "still installed, version " + ts.Version
+			tr.State = "still installed" + version
 		case choice.Actions[t] == Repair && done:
-			tr.State = "repaired, version " + ts.Version
+			tr.State = "repaired" + version
 		default:
-			tr.State = "already installed, version " + ts.Version
+			tr.State = "already installed" + version
 		}
 		tr.Kept = tr.Kept[:min(len(tr.Kept), maxKept)]
 		tr.Updated = updated
-		if note := messages["update:"+string(t)]; updated && !tr.Gone && strings.HasPrefix(note, latest) {
-			tr.State = note
-		}
 		if !tr.Gone {
 			present = append(present, t)
 		}

@@ -112,20 +112,21 @@ func TestRepairAndModify(t *testing.T) {
 	r, steps := report(t, s, Choice{Tools: Tools, Clients: []Client{Claude}, Actions: on(Repair),
 		Remove: []Client{Codex, OpenCode}})
 	wantIDs(t, steps,
-		"remove:compact:codex", "setup:compact:claude", "verify:compact:claude",
-		"remove:coop:codex", "setup:coop:claude", "init:coop:claude", "verify:coop:claude")
+		"remove:compact:codex", "remove:compact:opencode", "setup:compact:claude", "verify:compact:claude",
+		"remove:coop:codex", "remove:coop:opencode", "setup:coop:claude", "init:coop:claude", "verify:coop:claude")
 	wantStates(t, r, "repaired, version v1.1.0", "repaired, version 2.0.0")
 	for _, tr := range r.Tools {
-		want := []ClientReport{{Client: Claude, Status: Done}, {Client: Codex, Status: Done, Removed: true}}
+		want := []ClientReport{{Client: Claude, Status: Done}, {Client: Codex, Status: Done, Removed: true}, {Client: OpenCode, Status: Done, Removed: true}}
 		if !slices.Equal(tr.Clients, want) {
 			t.Errorf("%s: %+v", tr.Tool, tr.Clients)
 		}
 	}
-	if !slices.Equal(r.Restart, []Client{Claude, Codex}) {
+	if !slices.Equal(r.Restart, []Client{Claude, Codex, OpenCode}) {
 		t.Errorf("restart: %v", r.Restart)
 	}
 	log := calls(env)
-	for _, want := range []string{"hypercomp uninstall codex\n", "hypercoop uninstall --target codex --yes\n"} {
+	for _, want := range []string{"hypercomp uninstall codex\n", "hypercoop uninstall --target codex --yes\n",
+		"hypercoop uninstall --target opencode --yes\n"} {
 		if !strings.Contains(log, want) {
 			t.Errorf("missing %q in\n%s", want, log)
 		}
@@ -227,8 +228,8 @@ func TestUpdateWithUnknownClients(t *testing.T) {
 	r, steps := report(t, s, Choice{Tools: []Tool{Compact}, Actions: on(Update)})
 	wantIDs(t, steps, "update:compact", "verify:compact", "clients:compact")
 	wantStates(t, r, "updated from version v1.1.0")
-	if r.OK || len(r.Failures) != 1 || !strings.HasPrefix(r.Failures[0].Command, "hyperai --action repair --tools compact --clients ") ||
-		!strings.Contains(r.Failures[0].Message, "Could not check") {
+	if r.OK || len(r.Failures) != 1 || r.Failures[0].Command != "" || r.Failures[0].Message != "Could not check which clients use Hypercompact, "+
+		"so they may not all be refreshed. Run the installer again, choose Repair, and pick only the clients you use." {
 		t.Errorf("%+v", r)
 	}
 }
@@ -269,19 +270,51 @@ func TestAlreadyLatest(t *testing.T) {
 	}
 }
 
-func TestRemoveWhatWasNotSetUp(t *testing.T) {
-	env := installed(t, Claude)
-	touch(t, env, "old-coop")
-	r, steps := report(t, Detect(context.Background(), env),
-		Choice{Tools: Tools, Actions: on(Uninstall), Remove: []Client{Codex}})
-	wantIDs(t, steps, "remove:compact:codex", "remove:coop:codex")
-	for _, st := range steps {
-		if len(st.Writes)+len(st.Removes) != 0 || !strings.Contains(st.Title, "was not set up") {
-			t.Errorf("%+v", st)
+// A client whose MCP entry is gone still has the rules.
+func TestRemoveFromAClientNotDetected(t *testing.T) {
+	env := installed(t, Claude, Codex)
+	if err := os.Remove(filepath.Join(env.Home, "coop-codex")); err != nil {
+		t.Fatal(err)
+	}
+	for _, action := range []Action{Uninstall, Repair} {
+		forget(t, env)
+		s := Detect(context.Background(), env)
+		_, steps := report(t, s, Choice{Tools: []Tool{Coop}, Actions: on(action), Remove: []Client{Codex}})
+		if !strings.Contains(calls(env), "hypercoop uninstall --target codex --yes\n") {
+			t.Errorf("%s: not uninstalled:\n%s", action, calls(env))
+		}
+		if got := strings.Join(steps[0].Removes, "\n"); !strings.Contains(got, "(if set up)") {
+			t.Errorf("%s removes: %s", action, got)
 		}
 	}
-	if !r.OK || len(r.Restart) != 0 || !r.Tools[0].Clients[0].NotSetUp || strings.Contains(calls(env), "uninstall codex") {
-		t.Errorf("%+v", r)
+}
+
+func TestStateFollowsTheChosenAction(t *testing.T) {
+	for _, latestAlready := range []bool{true, false} {
+		env := installed(t, Claude, Codex)
+		touch(t, env, "old-coop", "stays-old")
+		version := ""
+		if latestAlready {
+			touch(t, env, "latest")
+			version = ", version 2.0.0"
+		}
+		s := Detect(context.Background(), env)
+		for _, tc := range []struct {
+			choice Choice
+			want   string
+		}{
+			{Choice{Actions: on(Uninstall)}, "not uninstalled"},
+			{Choice{Actions: on(Uninstall), Remove: []Client{Codex}}, "still installed"},
+			{Choice{Actions: on(Repair), Remove: []Client{Codex}}, "already installed"},
+		} {
+			// Each run starts from the old program.
+			if err := os.RemoveAll(filepath.Join(env.Home, "version-coop")); err != nil {
+				t.Fatal(err)
+			}
+			tc.choice.Tools = []Tool{Coop}
+			r, _ := report(t, s, tc.choice)
+			wantStates(t, r, tc.want+version)
+		}
 	}
 }
 
