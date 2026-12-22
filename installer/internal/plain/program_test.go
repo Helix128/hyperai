@@ -1,0 +1,197 @@
+//go:build !windows
+
+// Tests of the built program.
+package plain_test
+
+import (
+	"bufio"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"testing"
+)
+
+var program string
+
+func TestMain(m *testing.M) {
+	dir, err := os.MkdirTemp("", "hyperai-test-")
+	if err != nil {
+		panic(err)
+	}
+	program = filepath.Join(dir, "hyperai")
+	build := exec.Command("go", "build", "-o", program, "../..")
+	build.Stderr = os.Stderr
+	if err := build.Run(); err != nil {
+		panic(err)
+	}
+	code := m.Run()
+	os.RemoveAll(dir)
+	os.Exit(code)
+}
+
+type box struct{ home, bin, scripts string }
+
+func newBox(t *testing.T) box {
+	t.Helper()
+	root := t.TempDir()
+	b := box{home: filepath.Join(root, "home"), bin: filepath.Join(root, "bin")}
+	for _, dir := range []string{b.home, b.bin} {
+		if err := os.Mkdir(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range []string{"sh", "mkdir", "rmdir", "chmod", "cat", "sleep"} {
+		real, err := exec.LookPath(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(real, filepath.Join(b.bin, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(b.bin, "claude"), nil, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	b.scripts, _ = filepath.Abs("../../testdata/scripts")
+	return b
+}
+
+func (b box) command(args ...string) *exec.Cmd {
+	cmd := exec.Command(program, append([]string{"--scripts", b.scripts}, args...)...)
+	cmd.Env = []string{"HOME=" + b.home, "PATH=" + b.bin}
+	return cmd
+}
+
+func (b box) run(t *testing.T, args ...string) (int, string) {
+	t.Helper()
+	out, err := b.command(args...).CombinedOutput()
+	var exit *exec.ExitError
+	if errors.As(err, &exit) {
+		return exit.ExitCode(), string(out)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return 0, string(out)
+}
+
+func (b box) untouched(t *testing.T) {
+	t.Helper()
+	if entries, _ := os.ReadDir(b.home); len(entries) != 0 {
+		t.Errorf("the home directory changed: %v", entries)
+	}
+}
+
+func has(t *testing.T, out string, wants ...string) {
+	t.Helper()
+	for _, w := range wants {
+		if !strings.Contains(out, w) {
+			t.Errorf("missing %q in:\n%s", w, out)
+		}
+	}
+}
+
+func TestWrongUse(t *testing.T) {
+	b := newBox(t)
+	for _, args := range [][]string{
+		{"--nope"}, {"extra"}, {"--tools"}, {"--tools", ""}, {"--tools", "compact,x"},
+		{"--clients", "all"}, {"--clients", ""}, {"--yes=maybe"},
+	} {
+		if code, out := b.run(t, args...); code != 2 {
+			t.Errorf("%q: exit %d\n%s", args, code, out)
+		}
+	}
+	b.untouched(t)
+}
+
+func TestHelp(t *testing.T) {
+	b := newBox(t)
+	code, out := b.run(t, "--help")
+	if code != 0 {
+		t.Errorf("exit %d", code)
+	}
+	has(t, out, "--tools", "--clients", "--dry-run", "--yes", "--scripts")
+}
+
+func TestPlanOnly(t *testing.T) {
+	b := newBox(t)
+	for args, want := range map[string]int{"": 2, "--dry-run": 0, "--dry-run --yes": 0} {
+		code, out := b.run(t, strings.Fields(args)...)
+		if code != want {
+			t.Errorf("%q: exit %d, want %d\n%s", args, code, want, out)
+		}
+		has(t, out, "Plan", "Clients: Claude Code", "1. Install Hypercompact", "setup --global --target claude")
+		if strings.Contains(out, "Codex CLI") {
+			t.Errorf("a client that was not found is in the plan:\n%s", out)
+		}
+	}
+	b.untouched(t)
+}
+
+func TestInstall(t *testing.T) {
+	b := newBox(t)
+	code, out := b.run(t, "--yes")
+	if code != 0 {
+		t.Fatalf("exit %d\n%s", code, out)
+	}
+	has(t, out, "Hypercompact: installed", "Claude Code: ready", "is not in PATH",
+		"Restart Claude Code.", "hypercomp update", "hypercoop update")
+	if strings.Index(out, "is not in PATH") > strings.Index(out, "Hypercompact: installed") {
+		t.Error("the PATH warning does not come first in the result")
+	}
+	code, out = b.run(t, "--yes", "--tools", "coop", "--clients", "agy")
+	if code != 0 {
+		t.Fatalf("exit %d\n%s", code, out)
+	}
+	has(t, out, "Hypercoop: already installed, version 2.0.0", "Antigravity: ready", "hypercoop init --target agy")
+	if strings.Contains(out, "Install Hypercoop") || strings.Contains(out, "Hypercompact: already") {
+		t.Errorf("unexpected steps:\n%s", out)
+	}
+}
+
+func TestFailedStepExits1(t *testing.T) {
+	b := newBox(t)
+	if err := os.WriteFile(filepath.Join(b.home, "fail-install-coop"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	code, out := b.run(t, "--yes")
+	if code != 1 {
+		t.Fatalf("exit %d\n%s", code, out)
+	}
+	has(t, out, "| Checksum mismatch", "Hypercoop: not installed", "Claude Code: not set up",
+		"Hypercompact: installed", "Claude Code: ready",
+		"Install Hypercoop: curl -fsSL https://raw.githubusercontent.com/Helix128/hypercoop/main/scripts/install.sh")
+}
+
+func TestInterruptExits130(t *testing.T) {
+	b := newBox(t)
+	if err := os.WriteFile(filepath.Join(b.home, "hang"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cmd := b.command("--yes", "--tools", "coop")
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	lines := bufio.NewScanner(stdout)
+	for lines.Scan() {
+		if strings.Contains(lines.Text(), "running: Install Hypercoop") {
+			break
+		}
+	}
+	if err := cmd.Process.Signal(syscall.SIGINT); err != nil {
+		t.Fatal(err)
+	}
+	for lines.Scan() {
+	}
+	var exit *exec.ExitError
+	if err := cmd.Wait(); !errors.As(err, &exit) || exit.ExitCode() != 130 {
+		t.Fatalf("got %v, want exit 130", err)
+	}
+}
