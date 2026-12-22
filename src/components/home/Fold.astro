@@ -1,10 +1,11 @@
 ---
 // The Hypercompact section. Fold scene hooks (scripts/home/fold.ts, contract in motion.ts):
 //   root [data-scene="fold"] (data-range with {from}/{to}, data-saved: words drawn on the sheet),
-//   canvas [data-canvas], scroll length .track, .pin, .fold-stage, drag handle .grab,
+//   canvas [data-canvas], scroll length .track, .pin (wide) or .reel, .fold-stage (narrow), drag handle .grab,
 //   button .foldbtn (data-show-saved, data-show, data-refold), steps .steps > li,
 //   the 251 lines [data-raw], still sheet .sheet-still. The third step is in a second .steps list.
-// With data-running on the root the canvas takes the still sheet's place.
+// With data-running on the root the canvas takes the still sheet's place; data-pin="wide|tall"
+// (set by the script when it fits the window) adds the scroll length and makes it stick.
 import { EXAMPLE_LINES, strings, type Lang } from '../../i18n';
 
 interface Props {
@@ -26,26 +27,28 @@ const packs = [2, 64, 126, 188].map((from) => ({ from, to: from + 61 }));
       <ol class="steps">
         {t.steps.slice(0, 2).map((step) => <li><h3>{step.h}</h3><p>{step.p}</p></li>)}
       </ol>
-      <div class="fold-stage">
-        <canvas data-canvas aria-hidden="true"></canvas>
-        <div class="grab" aria-hidden="true"></div>
-        <div class="sheet-still" lang="en" translate="no">
-          <p class="leaf"><i>1</i>{line(1).slice(0, -6)}<b>PASSED</b></p>
-          <p class="band">[hypercompact: omitted 248 passing test lines (original lines 2-249); recover: <em>hypercomp show 0123456789ab --lines 2:249</em>]</p>
-          <ol class="packs" lang={lang} aria-label={t.packs}>
-            {packs.map((pack, n) => (
-              <li>
-                <span class="range">{t.range.replace('{from}', String(pack.from)).replace('{to}', String(pack.to))}{n === 0 && <span>{t.saved}</span>}</span>
-                <p lang="en"><i>{pack.from}</i>{line(pack.from).slice(0, -6)}<b>PASSED</b></p>
-              </li>
-            ))}
-          </ol>
-          <div class="leaf">
-            <p><i>250</i>{line(250).slice(0, -6)}<b>PASSED</b></p>
-            <p class="fail"><i>251</i><b>FAILED</b>{line(251).slice(6).split('::')[0]}::<wbr />{line(251).split('::')[1]}</p>
+      <div class="reel">
+        <div class="fold-stage">
+          <canvas data-canvas aria-hidden="true"></canvas>
+          <div class="grab" aria-hidden="true"></div>
+          <div class="sheet-still" lang="en" translate="no">
+            <p class="leaf"><i>1</i>{line(1).slice(0, -6)}<b>PASSED</b></p>
+            <p class="band">[hypercompact: omitted 248 passing test lines (original lines 2-249); recover: <em>hypercomp show 0123456789ab --lines 2:249</em>]</p>
+            <ol class="packs" lang={lang} aria-label={t.packs}>
+              {packs.map((pack, n) => (
+                <li>
+                  <span class="range">{t.range.replace('{from}', String(pack.from)).replace('{to}', String(pack.to))}{n === 0 && <span>{t.saved}</span>}</span>
+                  <p lang="en"><i>{pack.from}</i>{line(pack.from).slice(0, -6)}<b>PASSED</b></p>
+                </li>
+              ))}
+            </ol>
+            <div class="leaf">
+              <p><i>250</i>{line(250).slice(0, -6)}<b>PASSED</b></p>
+              <p class="fail"><i>251</i><b>FAILED</b>{line(251).slice(6).split('::')[0]}::<wbr />{line(251).split('::')[1]}</p>
+            </div>
           </div>
+          <button class="btn foldbtn" type="button" data-show-saved={t.showSaved} data-show={t.show} data-refold={t.refold} hidden>{t.show}</button>
         </div>
-        <button class="btn foldbtn" type="button" data-show-saved={t.showSaved} data-show={t.show} data-refold={t.refold} hidden>{t.show}</button>
       </div>
       <ol class="steps" start="3">
         <li><h3>{t.steps[2].h}</h3><p><code>hypercomp show</code>{' '}{t.steps[2].p}</p></li>
@@ -69,11 +72,34 @@ const packs = [2, 64, 126, 188].map((from) => ({ from, to: from + 61 }));
   .steps p { margin-top: var(--space-1); }
   .steps code { color: var(--cyan); font-size: 0.9em; }
   .example { margin-top: 2.25rem; font-size: 0.875rem; color: var(--muted); }
-  .pin > .fold-stage { grid-column: 2; grid-row: 1 / -1; position: relative; display: flex; flex-direction: column; align-items: center; }
+  .pin > .reel { grid-column: 2; grid-row: 1 / -1; }
+  .fold-stage { position: relative; display: flex; flex-direction: column; align-items: center; }
   canvas, .grab { display: none; }
-  /* Plain running layout; the fold scene refines it. */
-  .compact[data-running] canvas { display: block; width: 100%; height: 36rem; }
-  .compact[data-running] .sheet-still { display: none; }
+  .compact[data-running] canvas { display: block; width: 100%; height: min(46rem, max(520px, 100svh - 5rem)); }
+  /* The words stay for screen readers. */
+  .compact[data-running] .sheet-still { position: absolute; inset: 0; overflow: hidden; opacity: 0; pointer-events: none; }
+  /* A swipe over the sheet always scrolls the page. */
+  .compact[data-running] .grab { display: block; position: absolute; left: 0; top: 0; border-radius: var(--radius); cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+  .compact[data-running] .grab:active { cursor: grabbing; }
+  .foldbtn[hidden] { display: none; }
+  .steps li, .steps h3, .steps p { transition: color 0.5s var(--ease-out-expo); }
+  .steps .quiet h3 { color: #939cac; }
+  .steps .quiet p, .steps .quiet code { color: #828b9b; }
+
+  /* Wide: the whole section holds still while the sheet goes through its states. */
+  .compact[data-pin='wide'] { padding-top: 0; }
+  .compact[data-pin='wide'] .track { height: 400vh; }
+  .compact[data-pin='wide'] .pin { position: sticky; top: var(--header-height); height: calc(100svh - var(--header-height)); grid-template-rows: 1fr repeat(4, auto) 1fr; }
+  .compact[data-pin='wide'] .pin > header { grid-row: 2; }
+  .compact[data-pin='wide'] .steps { grid-row: 3; }
+  .compact[data-pin='wide'] .steps[start] { grid-row: 4; }
+  .compact[data-pin='wide'] .example { grid-row: 5; }
+  .compact[data-pin='wide'] .reel { height: 100%; min-height: 0; }
+  .compact[data-pin='wide'] .fold-stage { height: 100%; box-sizing: border-box; padding: var(--space-4) 0 var(--space-6); }
+  .compact[data-pin] canvas { flex: 1 1 0; height: 0; min-height: 0; }
+  /* Narrow: only the sheet holds still, between the second and the third step. */
+  .compact[data-pin='tall'] .reel { height: 340svh; }
+  .compact[data-pin='tall'] .fold-stage { position: sticky; top: var(--header-height); height: calc(100svh - var(--header-height)); box-sizing: border-box; padding-bottom: var(--space-3); }
   .foldbtn { margin-top: var(--space-3); min-width: min(100%, 18rem); flex: none; white-space: normal; }
 
   .sheet-still { --num: max(min(3.5rem, 12vw), calc(3ch + 1rem)); width: 100%; max-width: 36rem; font: 450 clamp(0.75rem, 1.2vw, 1.0625rem) / 1.65 var(--font-mono); color: #c3d1e2; }
@@ -109,7 +135,8 @@ const packs = [2, 64, 126, 188].map((from) => ({ from, to: from + 61 }));
 
   @container (max-width: 62rem) {
     .pin { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
-    .pin > .fold-stage { grid-column: 1; grid-row: auto; margin-top: var(--space-8); }
+    .pin > .reel { grid-column: 1; grid-row: auto; margin-top: var(--space-8); }
+    .compact[data-running] canvas { width: auto; align-self: stretch; margin-inline: calc(-1 * var(--page-left)); }
     .steps[start] { margin-top: var(--space-8); }
   }
 </style>
