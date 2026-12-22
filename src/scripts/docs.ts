@@ -7,7 +7,6 @@ const btn = document.getElementById('docs-menu-btn') as HTMLButtonElement | null
 const label = document.getElementById('docs-menu-label');
 const sidebar = document.getElementById('docs-sidebar');
 if (btn && sidebar && label) {
-  btn.hidden = false;
   const set = (open: boolean) => {
     btn.setAttribute('aria-expanded', String(open));
     sidebar.classList.toggle('is-open', open);
@@ -24,17 +23,17 @@ if (btn && sidebar && label) {
 
 /* Copy buttons on Markdown code blocks */
 const live = document.getElementById('live-status');
-document.querySelectorAll<HTMLPreElement>('.docs-prose pre').forEach((pre) => {
+document.querySelectorAll<HTMLPreElement>('.docs-main pre').forEach((pre) => {
   const wrap = document.createElement('div');
   wrap.className = 'code-block';
   pre.parentNode?.insertBefore(wrap, pre);
   wrap.appendChild(pre);
   const b = document.createElement('button');
   b.type = 'button';
-  b.className = 'code-copy';
+  b.className = 'header-btn code-copy';
   const idle = body.dataset.copy ?? 'Copy';
   b.textContent = idle;
-  b.setAttribute('aria-label', idle);
+  b.setAttribute('aria-label', body.dataset.copyName ?? idle);
   let timer: number | undefined;
   b.addEventListener('click', async () => {
     let msg = body.dataset.copied ?? 'Copied';
@@ -50,10 +49,13 @@ document.querySelectorAll<HTMLPreElement>('.docs-prose pre').forEach((pre) => {
     }
     b.textContent = msg;
     b.dataset.copied = msg === (body.dataset.copied ?? 'Copied') ? 'true' : 'failed';
+    // The name follows the visible text while the button reports the result.
+    b.setAttribute('aria-label', msg);
     if (live) live.textContent = msg;
     window.clearTimeout(timer);
     timer = window.setTimeout(() => {
       b.textContent = idle;
+      b.setAttribute('aria-label', body.dataset.copyName ?? idle);
       delete b.dataset.copied;
     }, 1800);
   });

@@ -32,7 +32,10 @@ const href = (id: string) => `${root}${id.replace(/^(en|es)\//, '').replace(/\/i
               <p>{t.cards[p].body}</p>
               {first && (
                 <p class="docs-product-steps">
-                  <a class="docs-product-first" href={href(first.id)}>{first.data.title} →</a>
+                  <a class="docs-product-first" href={href(first.id)}>
+                    {first.data.title}
+                    <svg width="16" height="10" viewBox="0 0 16 10" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M0 5h14M10 1l4 4-4 4" /></svg>
+                  </a>
                   {more.map((e) => <a href={href(e.id)}>{e.data.title}</a>)}
                 </p>
               )}

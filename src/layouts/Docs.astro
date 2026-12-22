@@ -72,6 +72,7 @@ const pageTitle = t.htmlTitle(title);
     'data-label-open': t.nav.menu,
     'data-label-close': t.nav.menuClose,
     'data-copy': t.copy.label,
+    'data-copy-name': t.copy.name,
     'data-copied': t.copy.done,
     'data-copy-failed': t.copy.failed,
   }}
@@ -84,12 +85,12 @@ const pageTitle = t.htmlTitle(title);
       current={path === '' ? 'docs' : product ?? undefined}
       labels={t.nav}
     >
-      <button slot="controls" type="button" class="header-btn docs-menu-btn" id="docs-menu-btn" aria-expanded="false" aria-controls="docs-sidebar" hidden>
+      <button slot="controls" type="button" class="header-btn docs-menu-btn" id="docs-menu-btn" aria-expanded="false" aria-controls="docs-sidebar">
         <span id="docs-menu-label">{t.nav.menu}</span>
       </button>
     </Header>
 
-    <div class="wrap docs-shell" data-accent={product ?? 'none'}>
+    <div class="wrap docs-shell">
       <aside class="docs-sidebar" id="docs-sidebar" aria-label={t.sidebar}>
         {products.map((p) => (
           <details class="docs-prod" data-product={p.prod} open={product === null || p.prod === product}>

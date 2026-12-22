@@ -11,7 +11,6 @@ const en = {
   skip: 'Skip to content',
   nav: {
     label: 'Docs primary',
-    home: 'Home',
     docs: 'Docs',
     lang: 'Language',
     menu: 'Menu',
@@ -20,7 +19,7 @@ const en = {
   sidebar: 'Documentation',
   onThisPage: 'On this page',
   pager: { label: 'Previous and next pages', prev: 'Previous', next: 'Next' },
-  copy: { label: 'Copy code', done: 'Copied', failed: 'Copy failed' },
+  copy: { label: 'Copy', name: 'Copy code', done: 'Copied', failed: 'Copy failed' },
   home: {
     title: 'Documentation',
     description:
@@ -44,7 +43,6 @@ const es: typeof en = {
   skip: 'Saltar al contenido',
   nav: {
     label: 'Navegación de las docs',
-    home: 'Inicio',
     docs: 'Docs',
     lang: 'Idioma',
     menu: 'Menú',
@@ -53,7 +51,7 @@ const es: typeof en = {
   sidebar: 'Documentación',
   onThisPage: 'En esta página',
   pager: { label: 'Página anterior y siguiente', prev: 'Anterior', next: 'Siguiente' },
-  copy: { label: 'Copiar código', done: 'Copiado', failed: 'No se pudo copiar' },
+  copy: { label: 'Copiar', name: 'Copiar código', done: 'Copiado', failed: 'No se pudo copiar' },
   home: {
     title: 'Documentación',
     description:
