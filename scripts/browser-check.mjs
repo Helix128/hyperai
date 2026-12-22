@@ -381,9 +381,10 @@ for (const lang of ['en', 'es']) {
             motion: document.querySelector('.compact').hasAttribute('data-motion'),
             over: sheet.scrollHeight - sheet.clientHeight,
             fail: Math.round(document.querySelector('.sheet-still .fail').getBoundingClientRect().bottom - slot.bottom),
+            side: Math.round(Math.max(...[...document.querySelectorAll('.sheet-still .packs li')].map((li) => li.getBoundingClientRect().right)) - innerWidth),
           };
         });
-        assert.ok(cut.motion && cut.over <= 1 && cut.fail <= 0, `${size}: ${JSON.stringify(cut)}`);
+        assert.ok(cut.motion && cut.over <= 1 && cut.fail <= 0 && cut.side <= 0, `${size}: ${JSON.stringify(cut)}`);
       }
     } finally {
       await send('Network.setBlockedURLs', { urls: [] });

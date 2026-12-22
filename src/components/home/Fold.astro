@@ -116,7 +116,7 @@ const packs = [2, 64, 126, 188].map((from) => ({ from, to: from + 61 }));
   .compact[data-motion] .sheet-still .leaf p:not(.fail) i { left: 0.5rem; }
   .compact[data-motion] .leaf { padding-block: 0.4em; }
   .compact[data-motion] .sheet-still .band { padding-block: 0.6em; }
-  .compact[data-motion] .packs { gap: calc(15px + 0.6em); margin-block: calc(15px + 0.6em) 0.6em; }
+  .compact[data-motion] .packs { grid-template-columns: minmax(0, 1fr); gap: calc(15px + 0.6em); margin-block: calc(15px + 0.6em) 0.6em; }
   .compact[data-motion] .range { padding-top: 0.2em; font-size: 1em; }
   .compact[data-motion] .foldbtn { display: inline-flex; visibility: hidden; }
   .compact[data-running] .foldbtn { visibility: visible; }
