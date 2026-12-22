@@ -1,36 +1,31 @@
 ---
-title: Instalación
-description: Instala Hypercompact en Linux o Windows, elige dónde se instalan los hooks, actualiza o compila desde el código fuente.
+title: Instalar Hypercompact
+description: Instala la versión publicada en Linux o Windows, configura tus clientes, actualiza, compila y desinstala.
 order: 2
 group: Inicio
 ---
 
-Hay releases para Linux y Windows en x64 y ARM64. En Linux, el instalador de releases coloca `hypercomp` en `~/.local/bin` y registra los hooks de los clientes que encuentra.
+Instala `hypercomp` y conéctalo con tus clientes de código. Hay versiones para Linux y Windows en x64 y ARM64. No hay versiones para macOS.
 
-## Instalación rápida en Linux
+## Instalar en Linux
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/Helix128/hypercompact/main/scripts/install-release.sh | sh
 export PATH="$HOME/.local/bin:$PATH"
-hypercomp hooks status
+hypercomp status
 ```
 
-Inicia una nueva sesión del cliente y revisa los avisos de hooks que aparezcan. La salida guardada puede contener datos sensibles; consulta [SECURITY.md](https://github.com/Helix128/hypercompact/blob/main/SECURITY.md) antes de usarla con logs privados.
+El script necesita `curl` o `wget`, y `sha256sum` o `shasum`. Deja `hypercomp` en `~/.local/bin` y ejecuta `hypercomp install`. Como el script llega por una tubería, ese paso no pregunta nada y escribe la configuración de los cuatro clientes, incluidos los que no tengas instalados.
 
-### Variables de entorno del instalador
+`hypercomp status` muestra cada cliente con `INSTALLED`, `MCP`, `MODE` y la ruta de configuración. Después abre una sesión nueva del cliente. Si aparece un aviso sobre hooks, revísalo antes de aceptarlo: el comando debe ejecutar tu `hypercomp` con `handle` y el nombre del cliente.
 
-| Variable | Efecto |
-| --- | --- |
-| `HYPERCOMPACT_VERSION` | Tag del release a instalar (por defecto `latest`). |
-| `HYPERCOMPACT_INSTALL_DIR` | Directorio de instalación (por defecto `~/.local/bin`). |
-| `HYPERCOMPACT_BASE_URL` | URL base de los releases (por defecto, los releases de GitHub de `Helix128/hypercompact`). |
-| `HYPERCOMPACT_SKIP_SETUP` | Si está definida, instala el binario y deja intacta la configuración de los clientes. |
+La salida guardada puede contener datos sensibles. Lee la [página de seguridad](/hyperai/es/docs/compact/security/) antes de usarlo en trabajo privado.
 
-El script también acepta `--dry-run` y `--help`.
+El script comprueba la firma de la versión cuando `openssl` puede verificar Ed25519 (OpenSSL 3). Si no puede, avisa, comprueba solo la suma SHA-256 y conviene que ejecutes `hypercomp update`, que siempre verifica la firma.
 
-## Elegir el ámbito manualmente
+## Elegir clientes y ámbito
 
-Instala el binario sin configurar clientes y luego configura solo lo que necesites. Para el ámbito de proyecto, ejecuta el comando desde la raíz del repositorio.
+Instala el binario sin tocar ningún cliente y configura después lo que quieras.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/Helix128/hypercompact/main/scripts/install-release.sh | HYPERCOMPACT_SKIP_SETUP=1 sh
@@ -39,21 +34,32 @@ export PATH="$HOME/.local/bin:$PATH"
 
 | Objetivo | Comando |
 | --- | --- |
-| Configurar todos los clientes instalados | `hypercomp install` |
-| Solo Claude Code | `hypercomp install claude` |
-| Solo OpenCode | `hypercomp install opencode` |
-| Solo Codex en este repositorio | `hypercomp install codex --scope project` |
-| Medir la salida que se puede compactar sin modificarla | `hypercomp install --mode observe` |
+| Elegir en un menú | `hypercomp install` |
+| Los cuatro clientes | `hypercomp install all` |
+| Un cliente | `hypercomp install claude` (o `codex`, `agy`, `opencode`) |
+| Solo este repositorio | `hypercomp install codex --scope project` |
+| Registrar la salida apta sin cambiarla | `hypercomp install claude --mode observe` |
 
-`hypercomp install` sin indicar cliente abre una TUI interactiva en una terminal y, en caso contrario, configura todos los clientes. Ejecuta `hypercomp hooks status` para comprobar el registro y luego reinicia el cliente. Para quitar un registro de proyecto, usa el mismo cliente y ámbito:
+Con `--scope project`, ejecuta el comando desde la raíz del repositorio o pasa `--dir PATH`. Comprueba esa instalación con `hypercomp status --scope project`, porque `hypercomp status` a secas solo muestra la de tu usuario. Sin destino y en una terminal, `hypercomp install` abre un menú con los clientes que encuentra en `PATH`, la skill de respuesta (activada por defecto), el modo y el ámbito. Muévete con las flechas, marca con espacio, confirma con enter y sal con `q`.
 
-```sh
-hypercomp hooks uninstall codex --scope project
-```
+## Qué escribe la instalación
 
-## Windows
+Cada cliente recibe un hook o plugin y el servidor MCP `hypercompact-skills`. Tus hooks y ajustes se conservan.
 
-Ejecuta esto en PowerShell. El instalador usa OpenSSL 3 (también incluido con Git for Windows) para verificar los checksums firmados.
+| Cliente | Hook o plugin (usuario / proyecto) | Entrada del servidor MCP |
+| --- | --- | --- |
+| Claude Code | `~/.claude/settings.json` / `.claude/settings.json` | `~/.claude.json` / `.mcp.json` |
+| Codex CLI | `~/.codex/hooks.json` / `.codex/hooks.json` | `config.toml` en el mismo directorio |
+| Antigravity | `~/.gemini/config/plugins/hypercompact/` / `.agents/plugins/hypercompact/` | `mcp_config.json` dentro del plugin, y `~/.gemini/settings.json` si existe (ámbito de usuario) |
+| OpenCode | `~/.config/opencode/plugins/hypercompact.js` / `.opencode/plugins/hypercompact.js` | La añade el plugin al ejecutarse |
+
+`CLAUDE_CONFIG_DIR`, `CODEX_HOME` y `XDG_CONFIG_HOME` cambian las rutas de usuario de su cliente. El [aviso de sesión](/hyperai/es/docs/compact/reference/hooks-cli/) que añade la instalación cambia además la forma en que el agente carga las skills.
+
+`--skill` instala la skill de respuesta de Hypercompact, que pide al agente respuestas más cortas. Va a `skills/hypercompact/SKILL.md` dentro de `~/.claude`, `~/.agents` (Codex), `~/.gemini/config` (Antigravity) o `~/.config/opencode`. Con ámbito de proyecto va dentro de `.claude`, `.agents` u `.opencode`.
+
+## Instalar en Windows
+
+Ejecuta esto en PowerShell. Necesita OpenSSL 3, que viene con Git for Windows.
 
 ```powershell
 Invoke-WebRequest -UseBasicParsing https://raw.githubusercontent.com/Helix128/hypercompact/main/scripts/install-release.ps1 -OutFile "$env:TEMP\hypercompact-install.ps1"
@@ -62,32 +68,54 @@ $env:Path = "$env:LOCALAPPDATA\Hypercompact\bin;$env:Path"
 hypercomp --version
 ```
 
-Agrega `%LOCALAPPDATA%\Hypercompact\bin` al `Path` de tu usuario para las próximas terminales. Pasa `-Version <tag>` para un release específico o `-SkipSetup` para dejar intacta la configuración de los clientes.
+Añade `%LOCALAPPDATA%\Hypercompact\bin` al `Path` de tu usuario para las terminales nuevas. El script acepta `-Version <tag>`, `-InstallDir <path>` y `-SkipSetup`. Si `hypercomp.exe` ya existe, se detiene: usa `hypercomp update`.
+
+## Variables del instalador (Linux)
+
+| Variable | Efecto |
+| --- | --- |
+| `HYPERCOMPACT_VERSION` | Etiqueta de la versión a instalar. Por defecto `latest`. |
+| `HYPERCOMPACT_INSTALL_DIR` | Directorio de instalación. Por defecto `~/.local/bin`. |
+| `HYPERCOMPACT_BASE_URL` | URL base de las versiones. |
+| `HYPERCOMPACT_SKIP_SETUP` | Con cualquier valor no vacío, no toca la configuración de los clientes. |
+
+El script admite también `--dry-run` y `--help`.
 
 ## Actualizar
 
 ```sh
 hypercomp update
-hypercomp update channel stable
-hypercomp update channel nightly
-hypercomp update --version <tag>
 ```
 
-`hypercomp update` usa por defecto el canal stable. Opciones: `--version TAG`, `--dir PATH`, `--dry-run`. `--version` no se puede combinar con `channel`. El actualizador verifica la firma Ed25519 de la lista de checksums y el SHA-256 del archivo antes de instalar.
+Instala la última versión estable sobre el binario que estás ejecutando. `hypercomp update channel nightly` instala una vez la última versión nightly. La elección no se guarda, así que el siguiente `hypercomp update` vuelve a la estable. Usa `--version TAG` para una versión concreta, `--dir PATH` para otro directorio y `--dry-run` para ver antes las URL de descarga.
 
-## Compilar desde el código fuente
+## Compilar desde el código
 
-Requiere Go 1.24 o superior.
+Necesitas Go 1.24 o posterior.
 
 ```sh
 git clone https://github.com/Helix128/hypercompact.git
 cd hypercompact && ./install.sh
+hypercomp install
 ```
 
-`./install.sh [bin-directory]` compila `hypercomp` en `~/.local/bin` por defecto. Luego ejecuta `hypercomp install`.
+`./install.sh [bin-directory]` compila en `~/.local/bin` por defecto. En Windows:
+
+```powershell
+Set-Location hypercompact
+$bin = "$env:LOCALAPPDATA\Hypercompact\bin"
+New-Item -ItemType Directory -Force -Path $bin | Out-Null
+go build -o "$bin\hypercomp.exe" ./cmd/hypercomp
+$env:Path = "$bin;$env:Path"
+hypercomp install
+```
 
 ## Desinstalar
 
-`hypercomp uninstall <claude|codex|agy|opencode>` elimina la integración de un cliente. Sin destino o con `all`, pide confirmación (`-y` o `--yes` la omite) y además borra el binario `hypercomp`.
+```sh
+hypercomp uninstall claude
+```
 
-Siguiente: [uso](/hyperai/es/docs/compact/usage/).
+Quita los hooks, la entrada MCP y la skill de un cliente. Añade `--scope project` si la instalación era de proyecto. `hypercomp uninstall` sin destino, o con `all`, quita los cuatro clientes y borra el binario después de que confirmes; `-y` o `--yes` omite la pregunta. Los [originales guardados](/hyperai/es/docs/compact/security/) no se borran.
+
+Siguiente: [uso diario](/hyperai/es/docs/compact/usage/).

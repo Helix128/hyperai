@@ -1,51 +1,51 @@
 ---
 title: OpenCode
-description: Install the Hypercompact server plugin for OpenCode, which has no command hooks.
+description: Install the Hypercompact plugin for OpenCode and recover shortened results.
 order: 12
-group: Clients
+group: Guides
 ---
 
-OpenCode has no command hooks, so Hypercompact installs a small plugin file.
+Shorten what OpenCode reads from the shell, search, web and MCP tools. You need `hypercomp` [installed](/hyperai/docs/compact/install/).
+
+## Set it up
 
 ```sh
 hypercomp install opencode
+hypercomp status
 ```
 
-Add `--scope project` for one repository or `--mode observe` to measure without changing output. Restart OpenCode afterward.
+OpenCode has no command hooks, so this writes one plugin file, `hypercompact.js`, in your user or project `plugins/` directory. No OpenCode configuration file is edited. Add `--scope project` or `--mode observe` as needed, then restart OpenCode. For a project setup, check it with `hypercomp status --scope project`.
 
-| Scope | Plugin file |
-| --- | --- |
-| User | `~/.config/opencode/plugins/hypercompact.js` (or `$XDG_CONFIG_HOME/opencode/plugins/`) |
-| Project | `.opencode/plugins/hypercompact.js` |
+## What changes in your sessions
 
-OpenCode discovers both locations itself; no config file is edited.
+- After `shell`, `grep`, `glob`, `webfetch`, `websearch` or an MCP tool finishes, the plugin can replace the text the agent reads with a shorter view. For `shell`, the exit status is kept.
+- Results from `hypercompact-skills` are never shortened. Failed calls only update counters.
+- Calls made inside a Code Mode script are left alone, because the script may parse them.
+- The system instructions gain a note about recovery and skills, and compaction requests gain a note about what the summary must keep.
+- The plugin adds the `hypercompact-skills` MCP server unless you already defined one with that name. Without shell access, the agent recovers output with that server's `artifact_evidence` tool.
 
-## What OpenCode sees
+If you define `hypercompact-skills` yourself, add `--evidence-workspace .` to keep that tool. If `hypercomp` fails or takes more than 10 seconds, the agent reads the original.
 
-After `shell`, `grep`, `glob`, `webfetch`, `websearch` or an MCP tool completes, the plugin sends the result to `hypercomp handle opencode`. Eligible output returns as a shorter view with a `hypercomp show` pointer. For `shell`, only the output part changes; the exit code part stays. Failed calls only update counters. Calls made inside a Code Mode script are left alone. If the binary fails or takes more than 10 seconds, the original output passes through.
-
-Each request also gets a short system note about recovery. Compaction requests get guidance to preserve focus, decisions, constraints and test outcomes.
-
-The plugin registers a local MCP server `hypercompact-skills`, started as `hypercomp skills mcp --evidence-workspace .`, unless your config already defines one with that name. When `shell` is unavailable, the model recovers folded results with that server's `artifact_evidence` tool, passing the recovery ID as `ref`. A server entry you define yourself needs the same `--evidence-workspace` flag to offer that tool.
-
-## Recover and measure
+## Check that it works
 
 ```sh
-hypercomp show 0123456789ab --lines 2:41
 hypercomp opencode stats
 hypercomp opencode sessions
+hypercomp show 0123456789ab --lines 2:41
 ```
 
-## Remove
+After the agent runs a command with long output, `changed_bash_events` above 0 means at least one result was shortened, and `show` with its recovery ID prints the original lines. If it stays at 0, see [troubleshooting](/hyperai/docs/compact/troubleshooting/).
+
+## Limits
+
+- Output is shortened after the command finishes.
+- Installing at both user and project scope runs the plugin twice, so pick one.
+- Only sessions in the directory where OpenCode runs are handled.
+
+## Remove it
 
 ```sh
 hypercomp uninstall opencode
 ```
 
-Uninstall deletes only a `hypercompact.js` that Hypercompact wrote. Reinstalling overwrites it, so keep your own changes in a separate plugin file.
-
-## Limitations
-
-- Compaction applies after the tool runs; nothing wraps the command beforehand.
-- Installing at both user and project scope runs the plugin twice. Pick one.
-- The plugin forwards only sessions started in the workspace where OpenCode runs.
+This deletes `hypercompact.js` only if Hypercompact wrote it. Reinstalling overwrites the file, so keep your own changes in another plugin.

@@ -1,63 +1,56 @@
 ---
-title: CLI de hooks
-description: Comandos, flags, superficies de hooks, rutas de estado y variables de entorno de la CLI hypercomp hooks.
+title: Referencia de comandos
+description: Todos los comandos y opciones de hypercomp, el servidor de skills, el aviso de sesión y las variables de entorno.
 order: 20
 group: Referencia
 ---
 
-`hypercomp hooks` instala y administra las integraciones para Claude Code, Codex CLI, Antigravity y OpenCode. Cada verbo de `hooks` también está disponible en el nivel superior; por ejemplo, `hypercomp status` y `hypercomp hooks status` son el mismo comando.
+Consulta qué admite cada comando de `hypercomp`. Los mismos comandos sirven para los cuatro clientes.
 
-## Comandos de nivel superior
+```sh
+hypercomp status --json
+```
 
-| Comando | Propósito |
+## Comandos
+
+| Comando | Para qué sirve |
 | --- | --- |
-| `install`, `uninstall` | Agregar o quitar integraciones. |
-| `status`, `doctor` | Estado de la instalación y comprobaciones de clientes y estado. |
-| `show`, `search`, `around`, `facts` | Recuperar e inspeccionar los originales guardados. |
+| `install`, `uninstall` | Añadir o quitar la configuración de un cliente. |
+| `status`, `doctor` | Ver qué está instalado y dónde se guarda el estado. |
+| `show`, `search`, `around`, `facts` | Recuperar e inspeccionar originales guardados. |
 | `stats`, `sessions` | Contadores y sesiones registradas. |
-| `skills` | Índice de skills, búsqueda, cargador, vault y servidor MCP por stdio (`sync`, `list`, `search`, `tree`, `open`, `mcp`, `vault`, `unvault`). |
-| `update` | Actualizar desde GitHub Releases. |
-| `claude`, `codex`, `agy`, `opencode` | Lanzar un cliente o administrar su integración. |
-| `proxy` | Subcomandos del relay de Codex. Consulta la [referencia del relay](/hyperai/es/docs/compact/reference/proxy/). |
-| `version` | Imprimir la versión (`-v`, `--version`). |
+| `skills` | Buscar y cargar skills; ejecutar el servidor MCP. |
+| `update`, `version` | Actualizar, o mostrar la versión (`-v`, `--version`). |
+| `claude`, `codex`, `agy`, `opencode` | Iniciar un cliente o ejecutar para él los comandos anteriores. |
+| `proxy` | [Relay de la API de Codex](/hyperai/es/docs/compact/reference/proxy/). |
 
-`handle` y `exec` son piezas internas que llaman los hooks.
+Las integraciones llaman a `handle` y `exec`. `hooks` es un alias que se mantiene por compatibilidad: `hypercomp hooks status` es lo mismo que `hypercomp status`.
 
-## Comandos de hooks
+Sin argumentos, o con `all`, `uninstall` quita todos los clientes y el binario, como se explica en la [instalación](/hyperai/es/docs/compact/install/).
+
+## Instalación y estado
 
 ```text
 hypercomp install [claude|codex|agy|opencode|all] [--scope user|project] [--dir PATH] [--mode observe|compact] [--skill] [--tui]
-hypercomp uninstall <claude|codex|agy|opencode|all> [--scope user|project] [--dir PATH]
+hypercomp uninstall [claude|codex|agy|opencode|all] [--scope user|project] [--dir PATH] [-y|--yes]
 hypercomp status [--scope user|project] [--dir PATH] [--json]
 hypercomp doctor [--json]
 hypercomp stats [--session ID] [--agent AGENT] [--dir PATH]
 hypercomp sessions [--agent AGENT] [--dir PATH] [--json]
 ```
 
-| Flag | Significado |
+| Opción | Significado |
 | --- | --- |
-| `--scope user\|project` | Escribe en la configuración de la cuenta o en el checkout actual. |
-| `--dir PATH` | Apunta a otro checkout. |
-| `--mode observe\|compact` | `observe` registra la salida compactable sin modificarla. El valor por defecto es `compact`. |
-| `--skill` | Instala además el `SKILL.md` de Hypercompact para los agentes de destino. |
-| `--tui` | Instalador interactivo. |
-| `--json` | Salida legible por máquinas. |
-| `--agent` | Uno de `claude`, `codex`, `agy`, `opencode`. |
+| `--scope` | `user` (por defecto) o `project`. |
+| `--dir PATH` | Trabajar sobre otro directorio. |
+| `--mode` | `compact` (por defecto) acorta. `observe` solo cuenta. |
+| `--skill` | Instalar también la skill de respuesta. |
+| `--tui` | Abrir el menú de instalación. |
+| `-y`, `--yes` | Omitir la confirmación al desinstalar todo. |
+| `--json` | Salida para máquinas. |
+| `--agent` | `claude`, `codex`, `agy` u `opencode`. |
 
-Install y uninstall solo modifican las entradas propias de Hypercompact y conservan tus hooks y ajustes existentes.
-
-## Superficies de hooks compatibles
-
-| Agente | Eventos y mecanismos | Configuración de usuario / proyecto |
-| --- | --- | --- |
-| Claude Code (`claude`) | `SessionStart`, `PreToolUse` para `Bash`, `PostToolUse` (`Bash`, `Grep`, `Glob`, `WebFetch`, `WebSearch`, `mcp__*`), `PostToolUseFailure`, `PreCompact`, `PostCompact` | `~/.claude/settings.json` / `.claude/settings.json` |
-| Codex CLI (`codex`) | `SessionStart`, `SubagentStart`, `PreToolUse`, `PreCompact`, `PostCompact` | `~/.codex/hooks.json` (o `$CODEX_HOME/hooks.json`) / `.codex/hooks.json` |
-| Antigravity (`agy`) | `SessionStart`, `PreToolUse`, `PostInvocation` | `~/.gemini/config/plugins/hypercompact/` / `.agents/plugins/hypercompact/` |
-| OpenCode (`opencode`) | herramienta `execute.after`, sesión `context`, sesión `compaction` | `~/.config/opencode/plugins/hypercompact.js` (o `$XDG_CONFIG_HOME/opencode/...`) / `.opencode/plugins/hypercompact.js` |
-
-En OpenCode, install y uninstall se niegan a tocar un `hypercompact.js` que Hypercompact no haya escrito.
-
-## Comandos de recuperación y evidencia
+## Recuperación y búsqueda
 
 ```text
 hypercomp show <REF_ID> [--lines FIRST:LAST] [--session ID] [--agent AGENT] [--dir PATH]
@@ -66,22 +59,50 @@ hypercomp search <REF_ID> [--dir PATH] [--regex|--related] [--kind diagnostics|p
 hypercomp around <REF_ID> [--dir PATH] [--context N] [search options] [--] [QUERY]
 ```
 
-- `show` devuelve el original exacto o un rango de líneas inclusivo basado en 1. `REF_ID` puede ser cualquier prefijo único de al menos 8 dígitos hexadecimales; los IDs antiguos de 32 dígitos hexadecimales siguen funcionando. Un prefijo ambiguo falla; indica más dígitos o usa `--session`.
-- `facts` informa los conteos de bytes y líneas y los conteos heurísticos de evidencia, sin texto fuente.
-- `search` encuentra líneas originales exactas con una consulta literal, o RE2 con `--regex`. `--related` ordena las líneas según las palabras de una pregunta en lenguaje natural. `--kind` por sí solo explora la evidencia candidata. Las búsquedas distinguen mayúsculas de minúsculas; usa `--` antes de una consulta que empiece con guion.
-- `around` devuelve las coincidencias con su contexto (por defecto, dos líneas a cada lado).
+- `search` busca texto literal y distingue mayúsculas. `--regex` usa RE2. `--related` ordena las líneas según las palabras de una pregunta. `--kind` sin consulta lista las líneas candidatas de ese tipo.
+- `around` añade 2 líneas a cada lado; `--context` admite de 0 a 20.
+- Una página tiene hasta 10 coincidencias (`--limit` de 1 a 50) y 8 KiB de texto. Pasa el `next_after` devuelto a `--after` para continuar.
+- Si un rango de líneas no cabe en una página, se indican sus límites; léelo con `show --lines`.
+- Pon `--` antes de una consulta que empiece por guion.
 
-Los resultados son JSON con rangos de líneas basados en 1. Cada página devuelve hasta 10 coincidencias y hasta 8 KiB de texto fuente; pasa el `next_after` devuelto como `--after` para continuar. Los clasificadores heurísticos indexan solo líneas candidatas, así que usa búsqueda literal o regex para identificadores exactos.
+## El servidor de skills
 
-Cuando `hypercomp exec` imprime una vista plegada de una salida distinta de cero, termina con `[hypercompact: exit=N]`; los códigos de 128 o más añaden `terminated by signal; output may be partial`.
+La instalación registra `hypercompact-skills`, un servidor MCP con `skill_search` y `skill_open`. Carga solo las partes de una skill que pide el agente.
 
-## Evidencia por MCP
+```text
+hypercomp skills <sync|list|search|tree|open> [--roots CSV] [--db PATH] [--json]
+hypercomp skills mcp [--roots CSV] [--db PATH] [--evidence-workspace DIR]
+hypercomp skills vault [--roots CSV] [--keep CSV] [--vault-dir PATH] [--dry-run]
+hypercomp skills unvault [--vault-dir PATH]
+```
+
+Por defecto lee `.claude/skills`, `.agents/skills`, `.gemini/skills` y `skills` en el proyecto, y `.claude/skills`, `.agents/skills`, `.gemini/skills` y `.gemini/config/skills` en tu directorio personal. `search` admite `--limit` (por defecto 5); `open` admite `--nodes` y `--max-tokens`.
+
+`skills vault` **mueve** los directorios de skills de esos lugares a `~/.hypercompact/skills-vault`, de modo que los clientes dejan de listarlas y el servidor las sigue encontrando. Ejecútalo antes con `--dry-run`. `skills unvault` las devuelve a su sitio.
+
+Con `--evidence-workspace`, el servidor ofrece además una herramienta `artifact_evidence` de solo lectura para ese proyecto. Pasa el ID de recuperación como `ref`, y opcionalmente `query`, `regex`, `related`, `kind`, `context` o `after`.
 
 ```sh
 hypercomp skills mcp --evidence-workspace /absolute/path/to/project
 ```
 
-Esto añade una herramienta `artifact_evidence` de solo lectura, fijada a ese workspace. La ruta puede ser relativa y se resuelve respecto al directorio de trabajo del servidor. Pasa el ID de recuperación como `ref`; usa `query`, `regex: true`, `kind`, `context` y `after` para replicar la CLI. Omite `query` y `kind` para obtener los conteos del artefacto. Lee el almacén de hooks; los artefactos del relay se leen con `hypercomp proxy`.
+## El aviso de sesión
+
+Al empezar una sesión se indica al agente cómo recuperar salida y que use `skill_search` y `skill_open` para las skills, también las que nombres, en lugar de la lista de skills del cliente o de leer `SKILL.md`. A los agentes de Claude Code y Codex CLI se les pide además que empiecen por el resultado y respondan con concisión.
+
+## Variables de entorno
+
+| Variable | Efecto |
+| --- | --- |
+| `HC_HOOKS_STATE_DIR` | Dónde van los originales guardados. Ruta absoluta. |
+| `HC_CODEX_STATE_DIR` | Lo mismo para el relay. Ruta absoluta. |
+| `XDG_STATE_HOME` | Base de la ruta de estado por defecto. |
+| `HC_ROUTER` | `1` activa el router experimental, como `--router`. |
+| `HC_AI_FALLBACK` | `1` permite el [respaldo con Haiku](/hyperai/es/docs/compact/usage/). |
+| `HYPERCOMP_SKILLS_DB` | Archivo del índice de skills. Por defecto `hypercompact/skills-index.json` en tu directorio de caché de usuario. |
+| `HYPERCOMP_SKILLS_VAULT` | Directorio al que `skills vault` mueve las skills. |
+| `HYPERCOMPACT_VERSION`, `HYPERCOMPACT_INSTALL_DIR`, `HYPERCOMPACT_BASE_URL` | Valores por defecto de `update`, como en la [instalación](/hyperai/es/docs/compact/install/). |
+| `HYPERCOMPACT_RELEASES_API_URL` | API de versiones que usa `update`. |
 
 ## Actualizar
 
@@ -89,17 +110,4 @@ Esto añade una herramienta `artifact_evidence` de solo lectura, fijada a ese wo
 hypercomp update [--version TAG | channel stable|nightly] [--dir PATH] [--dry-run]
 ```
 
-## Estado local
-
-Ejecuta los comandos de recuperación desde el mismo workspace. El almacén de hooks es `$HC_HOOKS_STATE_DIR` si está definida; si no, `$XDG_STATE_HOME/hypercompact/hooks` (por defecto `~/.local/state/hypercompact/hooks`). El estado se separa por agente y workspace. Los directorios usan modo `0700`, los archivos `0600`, y las sesiones cerradas expiran a las 24 horas.
-
-## Variables de entorno
-
-| Variable | Efecto |
-| --- | --- |
-| `HC_HOOKS_STATE_DIR` | Directorio de estado de los hooks. |
-| `XDG_STATE_HOME` | Base de la ruta de estado por defecto. |
-| `HC_ROUTER` | `1` activa el router experimental consciente del costo. Equivale a `--router` en `handle` y `exec`. |
-| `HC_AI_FALLBACK` | Junto con `ANTHROPIC_API_KEY`, permite que la salida literal compactable vaya a Anthropic en modo compact con el router activado. |
-| `HC_CODEX_STATE_DIR` | Directorio de estado del relay (ruta absoluta). Consulta la [referencia del relay](/hyperai/es/docs/compact/reference/proxy/). |
-| `CODEX_HOME` | Reemplaza el directorio de configuración de usuario de Codex. |
+`--version` y `channel` no se pueden combinar.
