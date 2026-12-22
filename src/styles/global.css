@@ -191,7 +191,9 @@ pre,
 /* Skip link */
 .skip-link {
   position: fixed;
-  top: -120px;
+  top: var(--space-3);
+  /* Off screen by its own height, so large text cannot make it peek in. */
+  transform: translateY(calc(-100% - var(--space-4)));
   left: var(--edge);
   z-index: 100;
   padding: var(--space-2) var(--space-3);
@@ -203,7 +205,7 @@ pre,
 }
 
 .skip-link:focus {
-  top: var(--space-3);
+  transform: none;
 }
 
 /* Buttons */
@@ -281,8 +283,10 @@ summary {
 .header-bar {
   display: flex;
   align-items: center;
-  gap: var(--space-6);
-  height: var(--header-height);
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
+  min-height: var(--header-min);
+  padding-block: var(--space-2);
 }
 
 .brand {
@@ -301,8 +305,9 @@ summary {
 
 .site-nav {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-6);
+  gap: var(--space-2) var(--space-6);
   margin-left: auto;
   font-size: var(--size-small);
 }
@@ -330,8 +335,8 @@ summary {
 .header-controls {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: var(--space-2);
-  flex-shrink: 0;
 }
 
 .lang-switch {

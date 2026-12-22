@@ -60,3 +60,12 @@ const repos = [
     </div>
   </div>
 </header>
+<script is:inline>
+  // Sticky offsets and anchor positions follow the header's real height.
+  (() => {
+    const header = document.currentScript.previousElementSibling;
+    const set = () => document.documentElement.style.setProperty('--header-height', `${header.offsetHeight}px`);
+    set();
+    new ResizeObserver(set).observe(header);
+  })();
+</script>

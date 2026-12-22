@@ -52,7 +52,9 @@
   --edge: clamp(1.25rem, 4.5vw, 4rem);
   --page-max: 80rem;
   --page-left: max(var(--edge), (100% - var(--page-max)) / 2);
-  --header-height: 4rem;
+  --header-min: 4rem;
+  /* Header.astro replaces this with the measured height, which grows when the header wraps. */
+  --header-height: var(--header-min);
 
   /* Motion */
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
@@ -94,6 +96,8 @@
   --scrollbar-thumb: var(--line2);
   --scrollbar-track: var(--ground);
   --header-height-mobile: var(--header-height);
+  --container-max: var(--page-max);
+  --container-gutter: var(--edge);
   --radius-slab: var(--radius-box);
   --radius-pill: var(--radius);
 }
