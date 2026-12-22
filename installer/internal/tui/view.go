@@ -535,6 +535,9 @@ func (m *Model) review(width int) content {
 			if len(s.Removes) > 0 {
 				list = append(list, wrap("removes "+m.short(strings.Join(s.Removes, ", ")), "   ", width, m.theme.dim)...)
 			}
+			if s.Also != "" {
+				list = append(list, wrap(s.Also, "   ", width, m.theme.dim)...)
+			}
 		}
 	}
 	group := func(name string, any bool) {

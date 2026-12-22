@@ -85,6 +85,9 @@ type Env struct {
 	Vars    []string // environment passed to commands, as KEY=value
 	Scripts string   // directory with the tool scripts; empty downloads them
 	Run     Runner   // nil runs real processes
+
+	newVersion bool // set by Plan: a tool is installed or updated first
+	setUp      bool // set by Plan: Claude Code may already have that tool
 }
 
 func (e Env) getenv(key string) string {

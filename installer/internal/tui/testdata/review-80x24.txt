@@ -17,8 +17,8 @@
      writes ~/.local/bin/hypercoop
    • Set up Hypercompact for Claude Code
      hypercomp install claude --scope user
-     writes ~/.claude/settings.json, ~/.claude.json
-    ↓ 25 more
+     writes ~/.claude/skills/hypercompact/
+    ↓ 29 more
 
   enter install   ↑↓ scroll   esc back   q quit
 

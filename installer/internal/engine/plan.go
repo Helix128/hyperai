@@ -49,6 +49,8 @@ type Step struct {
 	Removes []string // what the step deletes
 	Note    string   // shown with the result when the step is done
 
+	Also string // said in the plan, after the files
+
 	download bool      // may run while other downloads run
 	kept     *[]string // filled by run: what an uninstall said it kept
 	run      func(ctx context.Context, line func(string)) (note string, err error)
@@ -118,6 +120,9 @@ func Plan(s State, c Choice) []Step {
 
 		var deps []string
 		clients := c.Clients
+		setupEnv := env
+		setupEnv.newVersion = action == Update || !ts.Installed
+		setupEnv.setUp = ts.Clients[Claude] || ts.ClientsUnknown
 		switch {
 		case action == Update:
 			steps = append(steps, update)
@@ -141,7 +146,7 @@ func Plan(s State, c Choice) []Step {
 		for _, cl := range Clients {
 			if slices.Contains(clients, cl) && !slices.Contains(remove, cl) {
 				verified = true
-				steps = append(steps, setupSteps(env, t, cl, own, deps)...)
+				steps = append(steps, setupSteps(setupEnv, t, cl, own, deps)...)
 			}
 		}
 		if !verified {
@@ -196,6 +201,7 @@ func setupSteps(env Env, t Tool, cl Client, own func(...string) Command, deps []
 		setup.Command = show(t, args)
 		setup.Writes = compactWrites(env, cl)
 		setup.run = commandRun(env, own(args...), "")
+		setup.Also = sharedInstead(env, t, cl)
 		verify.Command = "hypercomp status --scope user"
 		verify.Depends = []string{setup.ID}
 		verify.run = verifyCompact(env, own, cl)
@@ -208,6 +214,7 @@ func setupSteps(env Env, t Tool, cl Client, own func(...string) Command, deps []
 	verify.Command = "hypercoop doctor --target " + string(cl)
 	verify.Depends = []string{setup.ID}
 	verify.run = verifyCoop(env, own, cl)
+	setup.Also = sharedInstead(env, t, cl)
 	if cl == Agy {
 		setup.Note = "Antigravity has no global init. In each project, run: hypercoop init --target agy"
 		return []Step{setup, verify}
@@ -233,7 +240,7 @@ func removal(env Env, t Tool, ts ToolState, cl Client, gone []Client) (writes, r
 	if t == Compact {
 		for _, f := range compactWrites(env, cl) {
 			// The plugin is Hypercompact's own; the other files are the client's.
-			if (cl == OpenCode || cl == Agy) && filepath.Base(f) != "settings.json" {
+			if isFolder(f) || (cl == OpenCode || cl == Agy) && filepath.Base(f) != "settings.json" {
 				removes = append(removes, f)
 			} else {
 				writes = append(writes, f)
@@ -241,7 +248,13 @@ func removal(env Env, t Tool, ts ToolState, cl Client, gone []Client) (writes, r
 		}
 		return writes, removes
 	}
-	writes = coopSetupWrites(env, cl)
+	for _, f := range coopSetupWrites(env, cl) {
+		if isFolder(f) {
+			removes = append(removes, f)
+		} else {
+			writes = append(writes, f)
+		}
+	}
 	if cl == Agy {
 		return writes, nil
 	}
@@ -637,11 +650,14 @@ func (e Env) dirOr(key string, parts ...string) string {
 func compactWrites(e Env, cl Client) []string {
 	switch cl {
 	case Claude:
-		mcp := e.in(".claude.json")
-		if dir := e.getenv("CLAUDE_CONFIG_DIR"); dir != "" {
-			mcp = filepath.Join(dir, ".claude.json")
+		dir := e.dirOr("CLAUDE_CONFIG_DIR", ".claude")
+		if folder := skillFolder(dir, "hypercompact"); e.usesFolder(folder) {
+			if !e.cleans(folder) {
+				return []string{folder}
+			}
+			return []string{folder, filepath.Join(dir, "settings.json"), e.compactMCP()}
 		}
-		return []string{filepath.Join(e.dirOr("CLAUDE_CONFIG_DIR", ".claude"), "settings.json"), mcp}
+		return []string{filepath.Join(dir, "settings.json"), e.compactMCP()}
 	case Codex:
 		dir := e.dirOr("CODEX_HOME", ".codex")
 		return []string{filepath.Join(dir, "hooks.json"), filepath.Join(dir, "config.toml")}
@@ -668,7 +684,15 @@ func coopSetupWrites(e Env, cl Client) []string {
 	e = coopHome(e)
 	switch cl {
 	case Claude:
-		return []string{e.in(".claude.json"), e.in(".claude", "settings.json")}
+		settings := e.in(".claude", "settings.json")
+		// One line stays in settings.json either way.
+		if folder := skillFolder(e.in(".claude"), "hypercoop"); e.usesFolder(folder) {
+			if !e.cleans(folder) {
+				return []string{folder, settings}
+			}
+			return []string{folder, settings, e.in(".claude.json")}
+		}
+		return []string{e.in(".claude.json"), settings}
 	case Codex:
 		return []string{e.in(".codex", "config.toml")}
 	case OpenCode:
@@ -695,8 +719,13 @@ func coopInitWrites(e Env, cl Client) []string {
 	shared := []string{e.in(".agents", "rules", "workflow.md"), e.in(".agents", "skills", "hypercoop-discovery", "SKILL.md")}
 	switch cl {
 	case Claude:
-		return []string{e.in(".claude", "CLAUDE.md"), e.in(".claude", "rules", "workflow.md"),
+		files := []string{e.in(".claude", "rules", "workflow.md"),
 			e.in(".claude", "skills", "hypercoop-discovery", "SKILL.md"), e.in(".claude", "agents")}
+		md := e.in(".claude", "CLAUDE.md")
+		if !e.usesFolder(skillFolder(e.in(".claude"), "hypercoop")) || hasBlock(md) {
+			files = append([]string{md}, files...)
+		}
+		return files
 	case Codex:
 		return append([]string{e.in(".codex", "AGENTS.md"), e.in(".codex", "agents")}, shared...)
 	}

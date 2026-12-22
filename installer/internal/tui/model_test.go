@@ -617,3 +617,17 @@ func TestRestingMarkIsConnected(t *testing.T) {
 		}
 	}
 }
+
+// Further down the review, the Claude Code steps say which files stand in for
+// the tools' folders.
+func TestGoldenReviewClaude(t *testing.T) {
+	for _, size := range [][2]int{{60, 18}, {80, 24}, {120, 40}} {
+		h := newHarness(t, false, size[0], size[1])
+		h.send(foundMsg(state()))
+		h.press("enter", "enter")
+		for range 12 {
+			h.press("down")
+		}
+		h.golden(size)("review-claude")
+	}
+}

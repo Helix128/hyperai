@@ -1,0 +1,24 @@
+
+    ▄██▀ ▄██▀
+   ▄███▄▄██▀   HyperAI
+   ███▀▀▀██    Tools › Clients › Review › Install › Result
+  ███  ███
+
+  Review
+  Nothing is downloaded or written until you press enter.
+
+    ↑ 13 more
+   • Check Hypercompact for Claude Code
+     hypercomp status --scope user
+   • Set up Hypercompact for Codex CLI
+     hypercomp install codex --scope user
+     writes ~/.codex/hooks.json, ~/.codex/config.toml
+   • Check Hypercompact for Codex CLI
+     hypercomp status --scope user
+   • Set up Hypercoop for Claude Code
+     hypercoop setup --global --target claude
+     writes ~/.claude/skills/hypercoop/, ~/.claude/settings.json
+    ↓ 17 more
+
+  enter install   ↑↓ scroll   esc back   q quit
+

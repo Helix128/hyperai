@@ -93,6 +93,9 @@ func Run(ctx context.Context, s engine.State, o Options, out io.Writer) Outcome 
 		if len(st.Removes) > 0 {
 			say("     Removes: %s", strings.Join(st.Removes, ", "))
 		}
+		if st.Also != "" {
+			say("     %s", st.Also)
+		}
 		if st.Note != "" && (strings.HasPrefix(st.ID, "remove:") || strings.HasPrefix(st.ID, "uninstall:")) {
 			say("     Note: %s", st.Note)
 		}
