@@ -1,14 +1,19 @@
 // Home page checks in an installed Chrome, over its debugging port (no dependency).
 // Run after `pnpm build`: node scripts/browser-check.mjs [--shots <dir>]
-// CHROME=<path> picks the browser.
-import { spawn } from 'node:child_process';
+// CHROME=<path> picks the browser. BROWSER_CHECK_TMP=<dir> holds its profile and the
+// test-scene build (default: the system temp directory).
+import { execFileSync, spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import assert from 'node:assert/strict';
 
-const DIST = new URL('../dist/', import.meta.url).pathname;
+const ROOT = new URL('../', import.meta.url).pathname;
+const DIST = join(ROOT, 'dist/');
+const TMP = process.env.BROWSER_CHECK_TMP ?? tmpdir();
+// What the server serves; the scene cases swap in the test build.
+let site = DIST;
 const shotsAt = process.argv.indexOf('--shots');
 const SHOTS = shotsAt > 0 ? process.argv[shotsAt + 1] : null;
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
@@ -19,14 +24,14 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 
 const server = createServer((req, res) => {
   let path = new URL(req.url, 'http://x').pathname.replace(/^\/hyperai\//, '');
   if (path === '' || path.endsWith('/')) path += 'index.html';
-  const file = join(DIST, path);
-  if (!file.startsWith(DIST) || !existsSync(file)) return void res.writeHead(404).end();
+  const file = join(site, path);
+  if (!file.startsWith(site) || !existsSync(file)) return void res.writeHead(404).end();
   res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' }).end(readFileSync(file));
 });
 await new Promise((done) => server.listen(0, '127.0.0.1', done));
 const ORIGIN = `http://127.0.0.1:${server.address().port}`;
 
-const profile = mkdtempSync(join(tmpdir(), 'hyperai-chrome-'));
+const profile = mkdtempSync(join(TMP, 'hyperai-chrome-'));
 const chrome = spawn(CHROME, ['--headless=new', '--hide-scrollbars', '--enable-unsafe-swiftshader', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
 const exited = new Promise((done) => chrome.on('exit', done));
 const browserUrl = await new Promise((done, fail) => {
@@ -77,7 +82,7 @@ async function evaluate(expression) {
 const run = (fn, ...args) => evaluate(`(${fn})(...${JSON.stringify(args)})`);
 
 const HOME = { en: `${ORIGIN}/hyperai/`, es: `${ORIGIN}/hyperai/es/` };
-const SIZES = [[320, 700], [390, 844], [768, 1024], [1280, 800], [1440, 900]];
+const SIZES = [[320, 700], [390, 844], [768, 1024], [900, 700], [1024, 768], [1280, 800], [1440, 900]];
 
 async function open(lang, [width, height] = [1280, 800], { reduced = false, js = true } = {}) {
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
@@ -111,7 +116,19 @@ async function shot(name, full = true) {
 const overflow = () => {
   const root = document.documentElement;
   const wide = root.scrollWidth - root.clientWidth;
-  const culprits = wide > 0 ? [...document.querySelectorAll('body *')].filter((e) => e.getBoundingClientRect().right > root.clientWidth + 1).slice(0, 6).map((e) => e.tagName + '.' + e.className) : [];
+  const name = (e) => `${e.tagName}.${e.getAttribute('class') ?? ''}`;
+  // Past the viewport, even where an ancestor clips it; text only scrolls inside its own box.
+  const culprits = [...document.querySelectorAll('main *')]
+    .filter((e) => e.checkVisibility() && !e.closest('pre, .sr-only'))
+    .filter((e) => e.getBoundingClientRect().right > root.clientWidth + 1 || e.getBoundingClientRect().left < -1)
+    .slice(0, 6)
+    .map(name);
+  for (const box of document.querySelectorAll('[data-term], .cmd, .sheet-still p, .btn'))
+    if (box.checkVisibility() && box.scrollWidth > box.clientWidth + 1) culprits.push(`${name(box)} content sticks out`);
+  const labels = [...document.querySelectorAll('.graph p')].map((e) => [e.textContent, e.getBoundingClientRect()]);
+  for (const [i, [text, a]] of labels.entries())
+    for (const [other, b] of labels.slice(i + 1))
+      if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) culprits.push(`labels overlap: ${text} / ${other}`);
   const cut = [];
   for (const heading of document.querySelectorAll('main h1, main h2, main h3')) {
     const walk = document.createTreeWalker(heading, NodeFilter.SHOW_TEXT);
@@ -123,8 +140,6 @@ const overflow = () => {
         if (new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size > 1) cut.push(word[0]);
       }
   }
-  for (const box of document.querySelectorAll('[data-term], .cmd, .sheet-still p'))
-    if (box.scrollWidth > box.clientWidth + 1) culprits.push(`${box.tagName}.${box.className} content sticks out`);
   return { wide, culprits, cut };
 };
 
@@ -178,7 +193,7 @@ for (const lang of ['en', 'es']) {
         assert.deepEqual(out, [], 'not fully in the first view');
       });
   }
-  for (const size of SIZES.slice(0, 2))
+  for (const size of SIZES)
     await test(`${lang} ${size[0]}: 200% text`, async () => {
       await open(lang, size);
       await evaluate(`document.documentElement.style.fontSize = '32px'`);
@@ -187,11 +202,13 @@ for (const lang of ['en', 'es']) {
       await shot(`${lang}-${size[0]}-text200`);
       assert.equal(wide, 0, `horizontal scroll of ${wide}px: ${culprits}`);
       assert.deepEqual(culprits, []);
+      assert.deepEqual(culprits, []);
       assert.deepEqual(cut, [], 'words cut across lines');
     });
 
-  await test(`${lang}: keyboard order, visible focus and the omitted lines`, async () => {
-    await open(lang);
+  for (const width of [390, 1280])
+  await test(`${lang} ${width}: keyboard order, visible focus and the omitted lines`, async () => {
+    await open(lang, [width, 800]);
     const seen = [];
     for (let i = 0; i < 80; i++) {
       await key('Tab', 'Tab', 9);
@@ -200,7 +217,8 @@ for (const lang of ['en', 'es']) {
         if (!e || e === document.body) return null;
         const s = getComputedStyle(e);
         const all = [...document.querySelectorAll('*')];
-        return { index: all.indexOf(e), tag: e.tagName, outline: s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2, visible: e.checkVisibility(), match: ['.skip-link', '[data-pause]', '.cta .sh [data-copy]', '[data-recall]', '[data-original] summary', '#install [data-copy]'].filter((q) => e.matches(q)) };
+        const r = e.getBoundingClientRect();
+        return { top: r.top + scrollY, main: !!e.closest('main'), index: all.indexOf(e), tag: e.tagName, outline: s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2, visible: e.checkVisibility(), match: ['.skip-link', '[data-pause]', '.cta .sh [data-copy]', '[data-recall]', '[data-original] summary', '#install [data-copy]'].filter((q) => e.matches(q)) };
       });
       if (!at || seen.some((s) => s.index === at.index)) break;
       seen.push(at);
@@ -208,6 +226,10 @@ for (const lang of ['en', 'es']) {
     assert.ok(seen.every((s) => s.outline && s.visible), `no visible focus: ${JSON.stringify(seen.filter((s) => !s.outline || !s.visible))}`);
     const order = seen.map((s) => s.index);
     assert.deepEqual(order, [...order].sort((a, b) => a - b), 'tab order differs from reading order');
+    if (width < 1000) {
+      const tops = seen.filter((s) => s.main).map((s) => s.top);
+      assert.ok(tops.every((top, i) => i === 0 || top >= tops[i - 1] - 8), `Tab jumps back up: ${tops.map(Math.round)}`);
+    }
     const reached = new Set(seen.flatMap((s) => s.match));
     for (const q of ['.skip-link', '[data-pause]', '.cta .sh [data-copy]', '[data-recall]', '[data-original] summary', '#install [data-copy]']) assert.ok(reached.has(q), `Tab never reached ${q}`);
     await evaluate(`document.querySelector('[data-original] summary').focus()`);
@@ -219,6 +241,47 @@ for (const lang of ['en', 'es']) {
     await evaluate(`document.querySelector('[data-recall]').click()`);
     assert.equal(await evaluate(`document.querySelector('[data-original]').open`), true, 'button does not open the original');
   });
+
+  for (const size of SIZES)
+    await test(`${lang} ${size[0]}: text contrast over the water`, async () => {
+      await open(lang, size, { reduced: true });
+      const texts = await run(() => {
+        const found = [];
+        const walk = document.createTreeWalker(document.querySelector('.hero'), NodeFilter.SHOW_TEXT);
+        for (let node; (node = walk.nextNode()); ) {
+          const parent = node.parentElement;
+          if (!node.data.trim() || !parent.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          const rects = [...range.getClientRects()].map((r) => [r.left, r.top + scrollY, r.width, r.height]);
+          found.push({ text: node.data.trim().slice(0, 40), color: getComputedStyle(parent).color.match(/[\d.]+/g).map(Number), rects });
+        }
+        const bare = document.createElement('style');
+        bare.textContent = '.hero *, .hero *::before { color: transparent !important; text-shadow: none !important; text-decoration-color: transparent !important; transition: none !important }';
+        document.head.append(bare);
+        return found;
+      });
+      const height = await evaluate(`Math.ceil(document.querySelector('.hero').getBoundingClientRect().bottom + scrollY)`);
+      const { data } = await send('Page.captureScreenshot', { captureBeyondViewport: true, clip: { x: 0, y: 0, width: size[0], height, scale: 1 } });
+      const low = await evaluate(`(async () => {
+        const image = await createImageBitmap(await (await fetch('data:image/png;base64,${data}')).blob());
+        const canvas = new OffscreenCanvas(image.width, image.height).getContext('2d');
+        canvas.drawImage(image, 0, 0);
+        const light = (c) => [0.2126, 0.7152, 0.0722].reduce((sum, w, i) => sum + w * (c[i] / 255 <= 0.04045 ? c[i] / 255 / 12.92 : ((c[i] / 255 + 0.055) / 1.055) ** 2.4), 0);
+        return ${JSON.stringify(texts)}.flatMap(({ text, color, rects }) => {
+          let worst = 21;
+          for (const [x, y, w, h] of rects) {
+            const pixels = canvas.getImageData(x, y, Math.max(1, w), Math.max(1, h)).data;
+            for (let i = 0; i < pixels.length; i += 4) {
+              const a = light(color), b = light(pixels.subarray(i, i + 3));
+              worst = Math.min(worst, (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05));
+            }
+          }
+          return worst < 4.5 ? [text + ' ' + worst.toFixed(2)] : [];
+        });
+      })()`);
+      assert.deepEqual(low, [], 'contrast under 4.5:1');
+    });
 
   await test(`${lang}: command choice and copy`, async () => {
     await open(lang);
@@ -304,11 +367,167 @@ for (const lang of ['en', 'es']) {
   });
 }
 
+// ---------- the scene life cycle, on a build with stand-in scenes ----------
+const testSite = mkdtempSync(join(TMP, 'hyperai-scenes-'));
+execFileSync(join(ROOT, 'node_modules/.bin/astro'), ['build', '--outDir', testSite], { cwd: ROOT, env: { ...process.env, PUBLIC_SCENE_TEST: '1' }, stdio: 'pipe' });
+site = `${testSite}/`;
+
+const scenes = () => evaluate(`Object.fromEntries(Object.entries(window.sceneTest).map(([name, s]) => [name, { log: s.log, draws: s.draws, size: s.size, running: s.host.root.hasAttribute('data-running') }]))`);
+async function load(config = {}, size = [1280, 800]) {
+  await open('en', size);
+  await evaluate(`localStorage.clear(); sessionStorage.setItem('sceneTest', ${JSON.stringify(JSON.stringify(config))})`);
+  await open('en', size);
+  await sleep(300);
+}
+/** Draws of each scene during the next `ms`. */
+async function drawn(ms = 400) {
+  const before = await scenes();
+  await sleep(ms);
+  const after = await scenes();
+  return Object.fromEntries(Object.keys(after).map((n) => [n, after[n].draws - before[n].draws]));
+}
+const motion = (value) => send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value }] });
+const scrollToScene = (name, offset = 0) => evaluate(`scrollTo({ top: document.querySelector('[data-scene="${name}"]').getBoundingClientRect().top + scrollY + ${offset}, behavior: 'instant' })`);
+const loseContext = () => evaluate(`window.lose = window.sceneTest.water.gl.getExtension('WEBGL_lose_context'); window.lose.loseContext()`);
+const only = (counts) => Object.keys(counts).filter((n) => counts[n] > 0);
+
+await test('scenes: start sized and only one draws', async () => {
+  await load();
+  const state = await scenes();
+  for (const s of Object.values(state)) assert.ok(s.running && !s.log.includes('draw before resize'), JSON.stringify(state));
+  assert.deepEqual(only(await drawn()), ['water']);
+  await scrollToScene('fold', -350);
+  await sleep(400);
+  assert.equal(only(await drawn()).length, 1, 'two scenes in view, one animates');
+  noErrors('scenes');
+});
+
+await test('scenes: off screen and hidden tab', async () => {
+  await load();
+  await evaluate(`document.querySelector('#install').scrollIntoView({ behavior: 'instant' })`);
+  await sleep(400);
+  assert.deepEqual(only(await drawn()), [], 'drawing off screen');
+  await evaluate(`scrollTo({ top: 0, behavior: 'instant' })`);
+  await evaluate(`Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange'))`);
+  await sleep(200);
+  assert.deepEqual(only(await drawn()), [], 'drawing in a hidden tab');
+  await evaluate(`delete document.hidden; document.dispatchEvent(new Event('visibilitychange'))`);
+  assert.deepEqual(only(await drawn()), ['water']);
+});
+
+await test('scenes: pause stops everything, a resize redraws each visible canvas once', async () => {
+  await load({}, [1280, 800]);
+  await scrollToScene('fold', -350);
+  await sleep(400);
+  await evaluate(`document.querySelector('[data-pause]').click()`);
+  await sleep(300);
+  assert.deepEqual(only(await drawn()), [], 'drawing while paused');
+  for (const s of Object.values(await scenes())) assert.ok(s.log.includes('finish'), 'finish() not called');
+  const before = await scenes();
+  await send('Emulation.setDeviceMetricsOverride', { width: 1200, height: 800, deviceScaleFactor: 1, mobile: false });
+  await sleep(500);
+  const after = await scenes();
+  for (const name of ['water', 'fold']) assert.equal(after[name].draws - before[name].draws, 1, `${name}: not redrawn once after the resize`);
+  await evaluate(`document.querySelector('[data-pause]').click()`);
+  assert.equal(only(await drawn()).length, 1, 'does not resume');
+  await evaluate('localStorage.clear()');
+});
+
+await test('scenes: loading paused finishes and draws once', async () => {
+  await load();
+  await evaluate(`localStorage.setItem('hyperai-paused', '1')`);
+  await open('en');
+  await sleep(300);
+  const { water } = await scenes();
+  assert.ok(water.log.includes('finish') && water.draws >= 1, JSON.stringify(water));
+  assert.deepEqual(only(await drawn()), []);
+  await evaluate('localStorage.clear()');
+});
+
+await test('scenes: context loss and return', async () => {
+  await load();
+  await loseContext();
+  await sleep(300);
+  let { water } = await scenes();
+  assert.ok(!water.running && water.log.includes('lost'), JSON.stringify(water));
+  await evaluate('window.lose.restoreContext()');
+  await sleep(500);
+  ({ water } = await scenes());
+  assert.ok(water.running && water.log.filter((l) => l === 'init').length === 2, JSON.stringify(water));
+});
+
+await test('scenes: reduced motion toggled live', async () => {
+  await load();
+  await motion('reduce');
+  await sleep(300);
+  for (const s of Object.values(await scenes())) assert.ok(!s.running && s.log.includes('lost'), JSON.stringify(s));
+  assert.deepEqual(only(await drawn()), []);
+  await motion('no-preference');
+  await sleep(300);
+  for (const s of Object.values(await scenes())) assert.ok(s.running, 'does not restart');
+});
+
+await test('scenes: changes while init is pending', async () => {
+  const config = { water: { ms: 1200 } };
+  await load(config);
+  await motion('reduce');
+  await sleep(1500);
+  let { water } = await scenes();
+  assert.ok(!water.running && water.log.includes('lost') && water.draws === 0, `reduced: ${JSON.stringify(water)}`);
+
+  await load(config);
+  await motion('reduce');
+  await motion('no-preference');
+  await sleep(1500);
+  ({ water } = await scenes());
+  assert.ok(water.running && water.log.filter((l) => l === 'init').length === 1, `toggled: ${JSON.stringify(water)}`);
+
+  await load(config);
+  await loseContext();
+  await sleep(1500);
+  ({ water } = await scenes());
+  assert.ok(!water.running && water.draws === 0, `lost: ${JSON.stringify(water)}`);
+});
+
+await test('scenes: a failing scene stays alone', async () => {
+  await load({ water: { throwIn: 'draw' }, fold: { throwIn: 'init' } });
+  await scrollToScene('streams');
+  await sleep(400);
+  const state = await scenes();
+  assert.ok(!state.water.running && !state.fold.running && state.streams.running, JSON.stringify(state));
+  assert.ok(state.water.log.includes('lost') && state.fold.log.includes('lost'));
+  assert.deepEqual(only(await drawn()), ['streams']);
+});
+
+await test('scenes: wake() inside draw is kept', async () => {
+  await load({ water: { wakeInDraw: 5 } });
+  assert.ok((await scenes()).water.draws >= 6);
+});
+
+await test('scenes: a new pixel ratio resizes', async () => {
+  await load();
+  await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1.5, mobile: false });
+  await sleep(500);
+  assert.equal((await scenes()).water.size.dpr, 1.5);
+});
+
+await test('scenes: resolution steps down for slow frames, at most 10% at a time', async () => {
+  for (const busy of [35, 130]) {
+    await load({ water: { busy } });
+    await evaluate(`window.seen = []; const r = window.sceneTest.water; let last; setInterval(() => { if (r.size && r.size.quality !== last) window.seen.push((last = r.size.quality)); }, 50)`);
+    await sleep(busy === 35 ? 4000 : 9000);
+    const seen = await evaluate('window.seen');
+    assert.ok(seen.length >= 3, `${busy} ms frames: ${seen}`);
+    assert.ok(seen.every((q, i) => q >= 0.5 && (i === 0 || (q < seen[i - 1] && q >= seen[i - 1] * 0.9 - 1e-9))), `${busy} ms frames: ${seen}`);
+  }
+});
+
 page.close();
 browser.close();
 chrome.kill();
 await exited;
 server.close();
 rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
+rmSync(testSite, { recursive: true, force: true });
 console.log(failures.length ? `browser-check: ${failures.length} failed` : 'browser-check: ok');
 process.exit(failures.length ? 1 : 0);
