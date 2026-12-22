@@ -1,4 +1,4 @@
-// Checks of the streams scene (AC-034, AC-035), run by scripts/browser-check.mjs.
+// Checks of the streams scene, run by scripts/browser-check.mjs.
 export default async function ({ test, assert, open, evaluate, run, send, sleep, motion, scrollToScene, noErrors, shot }) {
   const state = () => evaluate('window.sceneTest.streams.state()');
   const running = () => evaluate(`document.querySelector('[data-scene="streams"]').hasAttribute('data-running')`);

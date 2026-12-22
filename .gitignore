@@ -1,7 +1,3 @@
 node_modules/
 dist/
 .astro/
-.hypercoop/worktrees/
-.hypercoop/runtime/
-.impeccable/config.local.json
-.impeccable/review/

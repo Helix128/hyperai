@@ -32,13 +32,13 @@ export function scan(body) {
   for (const m of body.matchAll(SRCSET)) for (const part of value(m).split(',')) urls.push(part.trim().split(/\s+/)[0]);
   for (const m of body.matchAll(CSS_URL)) urls.push(value(m));
 
-  // AC-002: internal URLs stay under the base path.
+  // Internal URLs stay under the base path.
   for (const u of urls) {
     if (u.startsWith('/') && !u.startsWith('//') && !u.startsWith(BASE)) errors.push(`root-relative URL outside base: ${u}`);
     if (isOwnSite(u) && !u.replace(/^(https?:)?\/\//, 'https://').startsWith(SITE)) errors.push(`same-site URL outside base: ${u}`);
   }
 
-  // AC-007: nothing third-party is fetched at runtime. Links people click (<a href>,
+  // Nothing third-party is fetched at runtime. Links people click (<a href>,
   // canonical and alternate <link>s, meta content) are exempt; anything a browser loads is not.
   const tags = body.match(/<[a-z][^>]*>/gi) ?? [];
   for (const tag of tags) {
@@ -52,7 +52,7 @@ export function scan(body) {
   for (const m of body.matchAll(CSS_URL)) if (isRemote(value(m))) errors.push(`remote CSS resource: ${value(m)}`);
   if (/@import\s+["']https?:/i.test(body)) errors.push('remote CSS @import');
 
-  // AC-009: the direction contract never ships.
+  // The direction contract never ships.
   for (const marker of CONTRACT_MARKERS) if (body.includes(marker)) errors.push(`contract text "${marker}"`);
   return errors;
 }
@@ -66,7 +66,7 @@ export function emDashes(html) {
   return text.includes('\u2014') ? ['visible text contains an em dash (U+2014)'] : [];
 }
 
-// AC-007: built scripts fetch and import nothing from another origin.
+// Built scripts fetch and import nothing from another origin.
 const SCRIPT_BODY = /<script\b[^>]*>([\s\S]*?)<\/script>/gi;
 const inlineScripts = (html) => [...html.matchAll(SCRIPT_BODY)].map((m) => m[1]).join('\n');
 export function remoteCalls(js) {
@@ -90,7 +90,7 @@ export function undefinedVars(css, js) {
   return [...read].filter((name) => !defined.has(name)).map((name) => `var(${name}) is read but never defined`);
 }
 
-// AC-014: the detector must still catch what it exists to catch.
+// The detector must still catch what it exists to catch.
 function selfTest() {
   const bad = [
     `<a href='/foo/'>x</a>`,
@@ -130,7 +130,7 @@ function selfTest() {
   for (const sample of [`<pre>a \u2014 b</pre>`, `<p>use <code>a \u2014 b</code></p>`, `<meta content="a \u2014 b">`, `<p>a \u2013 b</p>`]) assert.deepEqual(emDashes(sample), [], `self-test: em dash false alarm on ${sample}`);
 }
 
-// AC-018 / AC-020: docs pages. Pure over a {relPath: html} map so the self-test can feed bad samples.
+// Docs pages. Pure over a {relPath: html} map so the self-test can feed bad samples.
 const idsOf = (html) => new Set([...html.matchAll(/\bid\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi)].map(value));
 
 export function checkLinks(k, html, pages, assets) {
@@ -153,7 +153,7 @@ export function checkLinks(k, html, pages, assets) {
   return errors;
 }
 
-// AC-003 and the anchors the docs link to, on one home page.
+// The anchors the docs link to, on one home page.
 export function checkHome(rel, html, pages, assets) {
   const errors = [];
   const text = html.replace(/<wbr\s*\/?>/g, '');
@@ -228,7 +228,7 @@ function docsSelfTest() {
   assert.deepEqual(checkDocs(goodLink, new Set([...Object.keys(goodLink), 'favicon.svg'])), [], 'self-test: docs good link flagged');
 }
 
-// AC-030: the pages of the documentation, one list for both languages. Each entry is "slug:order".
+// The pages of the documentation, one list for both languages. Each entry is "slug:order".
 const DOC_GROUPS = [
   { en: 'Start', es: 'Inicio', compact: 'index:1 install:2 usage:3', coop: 'index:1 install:2 usage:3' },
   { en: 'Guides', es: 'Guías', compact: 'clients/claude:10 clients/codex:11 clients/opencode:12 clients/antigravity:13', coop: 'workflows:10 dashboard:11 sessions:12 hosting:13' },
@@ -363,7 +363,7 @@ function sourcesSelfTest() {
   }
 }
 
-// AC-007: the three families, one OFL text each, and no font file that the CSS does not load.
+// The three families, one OFL text each, and no font file that the CSS does not load.
 const FAMILIES = ['unbounded', 'hanken-grotesk', 'spline-sans-mono'];
 const FONT_SET = FAMILIES.flatMap((f) => [`fonts/${f}-var.woff2`, `fonts/OFL-${f}.txt`]);
 const isLicense = (rel) => /^fonts\/OFL[^/]*\.txt$/.test(rel);
@@ -379,7 +379,7 @@ export function checkFonts(rels, css) {
   ];
 }
 
-// AC-036: gzip bytes, except the fonts, which are already compressed.
+// Gzip bytes, except the fonts, which are already compressed.
 export const BUDGET = { homeTextGzip: 44_000, homeImages: 150_000, fontsTotal: 135_000, docsPageTextGzip: 14_700 };
 
 // Every built script and stylesheet a page loads, following static and dynamic imports.
@@ -472,7 +472,7 @@ assert.deepEqual(sourceErrors, [], `docs sources:\n  ${sourceErrors.join('\n  ')
 const all = files(DIST);
 const text = all.filter((f) => /\.(html|css|m?js|svg|xml|txt)$/.test(f));
 
-// AC-001: both languages with reciprocal alternates.
+// Both languages with reciprocal alternates.
 const pages = { en: 'index.html', es: 'es/index.html' };
 for (const [lang, rel] of Object.entries(pages)) {
   const html = readFileSync(join(DIST, rel), 'utf8');
