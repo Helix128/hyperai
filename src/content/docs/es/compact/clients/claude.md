@@ -29,7 +29,7 @@ Inicia Claude Code con hooks temporales que recibe por `--settings` y no modific
 - Antes de ejecutar un comando de shell, el hook lo reescribe para que pase por `hypercomp exec`, así que el comando que se ejecuta es más largo que el que escribió el agente. Conserva su estado de salida.
 - Después de `Grep`, `Glob`, `WebFetch`, `WebSearch` y las herramientas `mcp__*`, el hook puede sustituir el resultado por una vista más corta.
 - Al empezar la sesión, el agente recibe un [aviso breve](/hyperai/es/docs/compact/reference/hooks-cli/) sobre recuperación, skills y respuestas concisas.
-- Cuando Claude Code compacta su contexto, los hooks piden que el resumen conserve tus decisiones y los resultados de los tests, y después entregan al agente los últimos IDs de recuperación.
+- Cuando Claude Code compacta su contexto, los hooks piden que el resumen conserve tus decisiones y los resultados de los tests, y después entregan al agente hasta 8 IDs de recuperación de la sesión.
 
 Claude Code sigue decidiendo los permisos y ejecutando los comandos. Cada evento está descrito en [eventos de hooks de Claude Code](/hyperai/es/docs/compact/reference/claude-hooks/).
 

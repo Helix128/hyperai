@@ -51,9 +51,9 @@ Una línea de tarea en `docs/TASKS.md` tiene un ID, `depends:`, `accepts:` y nor
 | `class: research` | Investigación de solo lectura. |
 | `milestone: app/auth` | Rama del árbol de áreas del proyecto. |
 | `boost: 2` | Hasta ese número de rondas de reto, de 1 a 3. Solo implementación. |
-| `subtasks: a; b` | Hasta 20 pasos, usados para el avance en sesiones de equipo. |
+| `subtasks: a; b` | Hasta 20 pasos de 200 caracteres como máximo, sin `\|`, usados para el avance en sesiones de equipo. |
 
-Cada tarea debe dar un resultado que puedas probar, con los mínimos archivos y su propia comprobación. Añade una tarea de investigación cuando una incógnita pueda cambiar una decisión, y haz que otras dependan de ella solo si deben esperar.
+Cada tarea debe dar un resultado que puedas probar, con los mínimos archivos y su propia comprobación. Añade una tarea de investigación cuando una incógnita pueda cambiar una decisión, y haz que otras dependan de ella solo si deben esperar. Deja los cambios muy acoplados en manos de un solo agente.
 
 `hypercoop validate` comprueba las dependencias, las referencias a criterios y que cada criterio tenga una tarea. En modo `auto`, el predeterminado, los contratos válidos avanzan una vez que has confirmado la petición. En modo `strict` una persona debe además ejecutar `hypercoop approve` cuando cambian los contratos. Los agentes no deben aprobar por ti. Cambia con `hypercoop mode strict` o `hypercoop mode auto`.
 
@@ -85,9 +85,9 @@ flowchart LR
     Gate -- "conflicto o rojo" --> Work
 ```
 
-`hypercoop qa-packet T001` da al revisor los criterios y las pistas de test. Añade el diff real o el archivo de investigación, el comando de tests y su salida, y usa un contexto limpio sin la conversación de quien implementó. Las comprobaciones omitidas o simuladas necesitan una justificación en el PRD.
+`hypercoop qa-packet T001` da al revisor los criterios y las pistas de test. Añade el diff real o el archivo de investigación, el comando de tests y su salida, y usa un contexto limpio sin la conversación de quien implementó. Las comprobaciones omitidas o simuladas necesitan una justificación en el PRD. Si no hay un revisor independiente, la tarea queda abierta.
 
-`record-qa` registra el veredicto. Un fallo devuelve los hallazgos a quien implementa. Tras `max_qa_retries` fallos (3 por defecto) la tarea se escala a ti y las tareas independientes siguen.
+`record-qa` registra el veredicto. Si falla, el agente principal reanuda la misma sesión de quien implementó con los hallazgos, salvo que la revisión pida [subir un escalón](#modelo-y-esfuerzo). Tras `max_qa_retries` fallos (3 por defecto) la tarea se escala a ti y las tareas independientes siguen.
 
 `hypercoop complete T001 --test-cmd 'cargo test'` comprueba la integración con `git merge-tree`, ejecuta el comando en un worktree temporal y solo entonces actualiza `main`. Sin `--test-cmd` ni `integration_test_cmd`, no se ejecuta ningún test.
 
@@ -118,7 +118,7 @@ Pide una habilidad por su nombre completo.
 
 | Habilidad | Para qué |
 | --- | --- |
-| `hypercoop-discovery` | Hacer la entrevista y escribir los contratos. |
+| `hypercoop-discovery` | Hacer la entrevista y escribir los contratos. Pide el modo grill para ir pregunta a pregunta. |
 | `hypercoop-grill-me` | Cerrar un diseño pregunta a pregunta. |
 | `hypercoop-teamwork` | Llevar una función desde los requisitos hasta la revisión. |
 | `hypercoop-swarm` | Ejecutar en paralelo un plan validado. |

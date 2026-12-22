@@ -15,12 +15,12 @@ hypercomp handle claude --mode compact
 
 | Event | What happens |
 | --- | --- |
-| `SessionStart` | Adds the [session hint](/hyperai/docs/compact/reference/hooks-cli/). After compaction it adds only the last 8 recovery IDs and recorded failed exit codes. |
+| `SessionStart` | Adds the [session hint](/hyperai/docs/compact/reference/hooks-cli/). After compaction it adds only up to 8 recovery IDs from the session and recorded failed exit codes. |
 | `PreToolUse` (`Bash`) | Rewrites an allowed foreground command to run through `hypercomp exec`. |
 | `PostToolUse` (`Bash`) | Shortens `stdout` of an allowed command that was not rewritten. `stderr` and other fields stay. A non-zero exit code adds a `[hypercompact: exit=N]` line first; from 128 up, that line also says `terminated by signal; output may be partial`. |
 | `PostToolUse` (`Grep`, `Glob`, `WebFetch`, `WebSearch`, `mcp__*`) | Shortens the text result in the same shape. |
 | `PostToolUseFailure` | Records the failure and, for `Bash`, the exit code. No command or output text is stored. |
-| `PreCompact` | Asks the summary to keep your goal, decisions, constraints, files, next steps and test results. |
+| `PreCompact` | Asks the summary to keep your goal, decisions, constraints, files, next steps and test results. Any focus you give the compaction takes priority. |
 | `PostCompact` | Records the event. |
 
 The `--settings` launcher uses the same events, with `SessionStart` only after compaction.

@@ -15,12 +15,12 @@ hypercomp handle claude --mode compact
 
 | Evento | Qué ocurre |
 | --- | --- |
-| `SessionStart` | Añade el [aviso de sesión](/hyperai/es/docs/compact/reference/hooks-cli/). Tras compactar añade solo los últimos 8 IDs de recuperación y los códigos de salida fallidos registrados. |
+| `SessionStart` | Añade el [aviso de sesión](/hyperai/es/docs/compact/reference/hooks-cli/). Tras compactar añade solo hasta 8 IDs de recuperación de la sesión y los códigos de salida fallidos registrados. |
 | `PreToolUse` (`Bash`) | Reescribe un comando permitido en primer plano para que pase por `hypercomp exec`. |
 | `PostToolUse` (`Bash`) | Acorta `stdout` de un comando permitido que no se reescribió. `stderr` y los demás campos se quedan. Un código de salida distinto de cero añade primero la línea `[hypercompact: exit=N]`; a partir de 128, esa línea dice además `terminated by signal; output may be partial`. |
 | `PostToolUse` (`Grep`, `Glob`, `WebFetch`, `WebSearch`, `mcp__*`) | Acorta el resultado de texto sin cambiar su forma. |
 | `PostToolUseFailure` | Registra el fallo y, en `Bash`, el código de salida. No se guarda el texto del comando ni de la salida. |
-| `PreCompact` | Pide que el resumen conserve tu objetivo, decisiones, restricciones, archivos, próximos pasos y resultados de tests. |
+| `PreCompact` | Pide que el resumen conserve tu objetivo, decisiones, restricciones, archivos, próximos pasos y resultados de tests. El enfoque que indiques al compactar tiene prioridad. |
 | `PostCompact` | Registra el evento. |
 
 El arranque con `--settings` usa los mismos eventos, con `SessionStart` solo después de compactar.

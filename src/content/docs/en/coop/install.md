@@ -66,7 +66,9 @@ hypercoop setup --target opencode
 hypercoop doctor --target opencode
 ```
 
-`setup` writes to the project `opencode.jsonc`, or to an existing `opencode.json`. With `--global` it writes under `~/.config/opencode/`. It keeps a different `hypercoop` entry unless you pass `--force`. Global setup also adds `~/.agents/rules/workflow.md` to `instructions`, and global `init` writes that rule and the skills under `~/.agents/`.
+`setup` writes to the project `opencode.jsonc`, or to an existing `opencode.json`. With `--global` it writes under `~/.config/opencode/`. It keeps your comments and other entries, and a different `hypercoop` entry unless you pass `--force`. Global setup also adds `~/.agents/rules/workflow.md` to `instructions`, and global `init` writes that rule and the skills under `~/.agents/`. Global `init` writes no `AGENTS.md`.
+
+Project `init` writes the [OpenCode files](/hyperai/docs/coop/reference/cli-mcp/#files), with one agent per role. No role can start subagents. The worker is the only role that can edit your code, and only the worker and the reviewer can use the shell. `doctor --target opencode` also reports whether the Hypercompact plugin is present.
 
 ## Check that it worked
 
@@ -98,7 +100,7 @@ hypercoop update
 hypercoop update --version <TAG>
 ```
 
-`update` replaces the binary and leaves your client setup alone. Run `hypercoop init` again afterwards to get new rules and skills. With team sessions, follow [Upgrade](/hyperai/docs/coop/hosting/#upgrade).
+`update` replaces the binary and leaves your client setup alone. Run `hypercoop init` again afterwards to get new rules and skills. The interview skill is now called `hypercoop-discovery`: `hypercoop init --force` removes the old `discovery` skill if you never edited it, and without `--force` `init` tells you it is there. With team sessions, follow [Upgrade](/hyperai/docs/coop/hosting/#upgrade).
 
 ## Next step
 

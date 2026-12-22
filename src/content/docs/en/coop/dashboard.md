@@ -22,17 +22,20 @@ This prints the address without opening a tab. To use one browser program, set `
 
 - **Needs you:** tasks that deserve attention, each with its reason, such as a stalled claim or ready work on the critical path.
 - **Tree:** areas from `milestone:` paths and their tasks, with counts per area. Arrow keys, Home, End and Enter work.
-- **Map:** the task graph from left to right, with the critical path drawn thick.
+- **Map:** the task graph from left to right, with the critical path drawn thick. Select a task to dim everything except what it waits on and what it unlocks. The team dashboard also marks tasks added or changed in the latest plan revision.
 - **Board:** Ready, In progress, Blocked and Integrated columns, with search and filters. The local dashboard adds Ready to integrate for tasks that passed review.
 - **Inspector:** a task's description, state, owner, dependencies, acceptance criteria and files.
 
 It opens on Tree when a task has an area and on Board otherwise, then remembers your choice. Each start of `hypercoop dashboard` uses a new address, so choices and moved tasks reset.
+
+A value of `n/d` means the data is not available. Changes appear on their own, and changed tasks stay marked until you hover, focus or select them. Animations follow your reduced-motion setting.
 
 ## Move around the map
 
 - Drag the background to pan and a task to move it. Zoom with the wheel from 25% to 400%.
 - **Fit** shows the whole graph. **Reset layout** undoes your moves.
 - With the map focused, arrow keys pan, `+` and `-` zoom and `0` fits.
+- There is no pinch gesture on touch screens.
 
 Moved tasks are stored in your browser only, per address. The team dashboard keeps them while its server address stays the same.
 

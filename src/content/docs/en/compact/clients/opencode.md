@@ -41,6 +41,7 @@ After the agent runs a command with long output, `changed_bash_events` above 0 m
 - Output is shortened after the command finishes.
 - Installing at both user and project scope runs the plugin twice, so pick one.
 - Only sessions in the directory where OpenCode runs are handled.
+- MCP servers that OpenCode adds after the plugin starts are not shortened.
 
 ## Remove it
 
