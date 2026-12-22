@@ -1,11 +1,11 @@
 /* Docs shell and prose: the home page's tokens on a quiet dark surface. */
 
-/* Cyan and mint for Hypercompact, lilac and violet for Hypercoop. */
+/* Mint, then cyan, for Hypercompact; lilac, then violet, for Hypercoop. */
 .docs-body,
 .docs-product[data-product='compact'],
 .docs-prod[data-product='compact'] {
-  --accent: var(--cyan);
-  --accent-2: var(--mint);
+  --accent: var(--mint);
+  --accent-2: var(--cyan);
 }
 :root[data-product='coop'] .docs-body,
 .docs-product[data-product='coop'],
@@ -13,10 +13,7 @@
   --accent: var(--lilac);
   --accent-2: var(--violet);
 }
-.docs-body .lang-switch a[aria-current='page'] { color: var(--accent); }
 .docs-body { container: docs / inline-size; }
-/* Large text on a phone needs the width for words, not for the page edge. */
-:root[data-product] { --edge: clamp(min(1.25rem, 6.25vw), 4.5vw, 4rem); }
 
 .docs-shell {
   display: grid;
@@ -182,14 +179,21 @@
   transition: border-color var(--dur-state) var(--ease-swiss);
 }
 .docs-main .code-block pre { flex: 1 1 20rem; min-width: 0; margin: 0; border: 0; }
-.docs-main .code-block:has([data-copied='true']) { border-color: var(--accent-2); }
+.docs-main .code-block:has([data-copied='true']) { border-color: var(--accent); }
 .code-copy { margin: var(--space-2) var(--space-2) var(--space-2) auto; min-width: 6rem; font-size: var(--size-caption); }
-.code-copy[data-copied='true'] { border-color: var(--accent-2); color: var(--accent-2); }
+.code-copy[data-copied='true'] { border-color: var(--accent); color: var(--accent); }
 .code-copy[data-copied='failed'] { border-color: var(--coral); color: var(--coral); }
 
 /* Shiki github-dark: its comment grey is too faint here, and its red keywords read as a failure. */
 .docs-main pre span[style*='6A737D' i] { color: var(--muted) !important; }
 .docs-main pre span[style*='F97583' i] { color: var(--accent) !important; }
+/* On Hypercompact pages and the docs home its blue and purple give way to mint and cyan. */
+:root:not([data-product='coop']) .docs-main pre span[style*='B392F0' i] { color: var(--accent) !important; }
+:root:not([data-product='coop']) .docs-main pre span[style*='9ECBFF' i] { color: #b4f3dc !important; }
+:root:not([data-product='coop']) .docs-main pre span[style*='79B8FF' i] { color: var(--accent-2) !important; }
+/* On Hypercoop pages its blues give way to lilac and violet. */
+:root[data-product='coop'] .docs-main pre span[style*='9ECBFF' i] { color: #ddd2ff !important; }
+:root[data-product='coop'] .docs-main pre span[style*='79B8FF' i] { color: var(--accent) !important; }
 
 /* Pager: plain links under a rule */
 .docs-pager { display: flex; justify-content: space-between; gap: var(--space-6); margin-top: 3.5rem; padding-top: var(--space-4); border-top: 1px solid var(--line); max-width: 44rem; }
@@ -230,6 +234,8 @@
 .flow-text { fill: var(--ink); font-family: var(--font-mono); }
 .flow-edge { fill: none; stroke: var(--accent-2); stroke-width: 1.5; stroke-linejoin: round; }
 .flow-head { fill: var(--accent-2); }
+:root:not([data-product='coop']) .flow-edge { stroke: var(--accent); }
+:root:not([data-product='coop']) .flow-head { fill: var(--accent); }
 .flow-lbl-bg { fill: var(--surface-deep); }
 .flow-lbl { fill: var(--muted); font-family: var(--font-mono); font-size: 12px; }
 .flow-edges { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; list-style: none; }

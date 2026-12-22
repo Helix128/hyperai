@@ -642,12 +642,11 @@ const scene: SceneFactory = (host) => {
     wakeUp();
   }
   function label(on: boolean) {
-    recall.setAttribute('aria-pressed', String(on));
     recall.textContent = on ? recall.dataset.hide! : recall.dataset.show!;
   }
   recall.addEventListener('click', () => {
     if (!running()) return;
-    if (recall.getAttribute('aria-pressed') === 'true') {
+    if (recall.textContent === recall.dataset.hide) {
       for (const r of rings) {
         r.open = false;
         if (host.paused) r.r.x = 0;
@@ -817,7 +816,6 @@ const scene: SceneFactory = (host) => {
       for (const el of [summary, resultHead, hint]) el.style.maskImage = el.style.maskComposite = '';
       h1.style.removeProperty('--own');
       swap.x = swap.v = 0;
-      recall.removeAttribute('aria-pressed');
       recall.textContent = recall.dataset.show!;
     },
   };

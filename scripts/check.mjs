@@ -380,7 +380,7 @@ export function checkFonts(rels, css) {
 }
 
 // AC-036: gzip bytes, except the fonts, which are already compressed.
-export const BUDGET = { homeTextGzip: 48_000, homeImages: 150_000, fontsTotal: 135_000, docsPageTextGzip: 14_700 };
+export const BUDGET = { homeTextGzip: 44_000, homeImages: 150_000, fontsTotal: 135_000, docsPageTextGzip: 14_700 };
 
 // Every built script and stylesheet a page loads, following static and dynamic imports.
 // `read(rel)` returns the file's text, or undefined when there is no such file.

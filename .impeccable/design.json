@@ -1,112 +1,66 @@
 {
   "schemaVersion": 2,
-  "title": "Design System: HyperAI V2 (Linear × Editorial Fusion)",
+  "title": "Design System: HyperAI",
   "colors": {
-    "void": "#050608",
-    "ground": "#0a0c10",
-    "slab": "rgba(11, 13, 19, 0.92)",
-    "slabDeep": "rgba(7, 9, 14, 0.96)",
-    "raised": "#161a24",
-    "raisedHover": "#1e2331",
-    "mintActive": "rgba(10, 22, 22, 0.96)",
-    "line": "rgba(255, 255, 255, 0.085)",
-    "lineStrong": "rgba(255, 255, 255, 0.2)",
-    "ink": "#f3f6fb",
-    "silver": "#c5cfdf",
-    "secondary": "#a8b3c4",
-    "muted": "#8692a6",
+    "ground": "#050608",
+    "surface": "#0a0c11",
+    "surfaceDeep": "#07090d",
+    "surfaceRaised": "#161b24",
+    "line": "#1f232c",
+    "line2": "#3a4150",
+    "ink": "#eef1f6",
+    "inkSoft": "#cbd1dc",
+    "muted": "#a3abba",
+    "cyan": "#6cc4ff",
     "mint": "#1ee5a8",
+    "lilac": "#c4a7ff",
     "violet": "#9074ff",
-    "violetBright": "#b8a5ff",
-    "vermilion": "#ff5349",
-    "vermilionBright": "#ff857d"
+    "coral": "#ff8a75",
+    "focus": "#ffd66b"
+  },
+  "colorRoles": {
+    "hypercompact": "mint leads, cyan second; also the docs home and shared controls",
+    "hypercoop": "lilac leads, violet second",
+    "failure": "coral only",
+    "bluesKept": "PASSED, the water and the folding sheet, drawn and still"
   },
   "typography": {
     "display": {
-      "fontFamily": "'Bricolage Grotesque', system-ui, -apple-system, sans-serif",
-      "fontWeights": [
-        600,
-        700
-      ],
-      "letterSpacing": "-0.03em",
-      "selfHosted": [
-        "/hyperai/fonts/Bricolage_Grotesque_SemiBold.woff2",
-        "/hyperai/fonts/Bricolage_Grotesque_Bold.woff2"
-      ]
+      "fontFamily": "'Unbounded', 'Unbounded Fallback', 'Hanken Grotesk', system-ui, sans-serif",
+      "selfHosted": ["/hyperai/fonts/unbounded-var.woff2"]
     },
     "sans": {
-      "fontFamily": "'Figtree', system-ui, -apple-system, sans-serif",
-      "fontWeights": [
-        400,
-        500,
-        600
-      ],
+      "fontFamily": "'Hanken Grotesk', 'Hanken Fallback', system-ui, -apple-system, sans-serif",
       "measure": "54ch",
-      "selfHosted": [
-        "/hyperai/fonts/Figtree-Regular.woff2",
-        "/hyperai/fonts/Figtree-Medium.woff2",
-        "/hyperai/fonts/Figtree-SemiBold.woff2"
-      ]
+      "selfHosted": ["/hyperai/fonts/hanken-grotesk-var.woff2"]
     },
     "mono": {
-      "fontFamily": "'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace",
-      "fontWeights": [
-        400,
-        500
-      ],
+      "fontFamily": "'Spline Sans Mono', 'Spline Fallback', ui-monospace, 'SFMono-Regular', Menlo, monospace",
       "fontVariantNumeric": "tabular-nums",
-      "selfHosted": [
-        "/hyperai/fonts/IBM_Plex_Mono.woff2",
-        "/hyperai/fonts/IBM_Plex_Mono_Medium.woff2"
-      ]
+      "selfHosted": ["/hyperai/fonts/spline-sans-mono-var.woff2"]
     }
   },
   "motion": {
-    "gate": "html.has-motion",
-    "pauseToggle": "#motion-toggle (visible text label toggle without aria-pressed)",
+    "pauseToggle": "header icon button with a changing label, no aria-pressed; choice kept in localStorage",
     "easings": {
       "outExpo": "cubic-bezier(0.16, 1, 0.3, 1)",
       "swiss": "cubic-bezier(0.22, 1, 0.36, 1)"
     },
     "mechanisms": [
-      "Fixed WebGL2 6-octave rotated FBM domain-warped dark silk shader with analytic normals and Canvas2D fallback; off at <=820px and under reduced motion",
-      "High-DPI 60fps Canvas2D optical compressor funnel synchronized with native <details> WAAPI disclosure",
-      "Scatter-gather SVG Bézier DAG with flat packets, inactive-node staging (opacity 0.32)",
-      "Cross-document EN <-> ES @view-transition under prefers-reduced-motion: no-preference",
-      "Static-first safe [data-reveal] IntersectionObserver + passive scroll sweep"
+      "Three WebGL2 scenes (water, fold, streams) on one loop; only the most visible animates",
+      "HTML installer picture",
+      "Cross-document EN <-> ES view transition without reduced motion"
     ]
   },
   "components": {
-    "header": "Minimal sticky architectural rail with HyperAI mark, 4 anchors, EN/ES switch, GitHub native popover, and Pause motion toggle",
-    "heroInstall": "12-col 7/5 asymmetric spread with Bricolage Grotesque headline and Matte Dual-Install Console (2px mint & violet top role rules, <wbr> URL wrapping, 1-click copy)",
-    "compact": "12-col 5/7 asymmetric spread pairing single local benchmark ledger (-74.98%) with fused Optical Compressor Funnel + native <details> Agent Terminal",
-    "coop": "Full-width scatter-gather worktree pipeline chamber with 3 clickable CLI phase tabs (validate, dispatch, ready)",
-    "together": "12-col 5/7 ledger with vermilion-topped AC-002 review packet and copyable hypercomp recovery command",
-    "docs": "Docs shell: header + 3-column grid (15rem product sidebar / 74ch prose / 13rem outline; 2 columns <1100px, 1 + Menu disclosure <820px); accent mint for Hypercompact, violet-bright for Hypercoop; 3px radius on sidebar links, inline code and copy button; Shiki github-dark code blocks on slab-deep with comment grey lifted to muted ink (6.2:1); JS-injected .code-copy buttons; every page twinned at /es/docs with lang and reciprocal hreflang; shares landing tokens, 3px radius, type scale and 320px-fit header; copy buttons 28px (32px coarse) with ink-muted 3:1 border, :active, accent success state and whole-block tint, vermilion only on failure; hover border lifts only under (hover: hover); transitions gated by prefers-reduced-motion: no-preference; .flow figure strokes in ink-muted; docs home as ruled rows; docs page weight budget 14.7 KB gzip HTML+CSS+JS"
+    "header": "one sticky header for home and docs; scrolls away when it would cover more than a fifth of the window",
+    "footer": "credit and three links",
+    "command": "install command box with copy button",
+    "home": "water first view, folding sheet, review streams, install section",
+    "docs": "sidebar, article, outline, pager, code blocks with copy, build-time SVG flowcharts",
+    "stillPictures": "home/water.webp and home/streams-{wide,narrow}.webp, captured from the running scenes"
   },
   "performanceBudget": {
-    "landingHtmlCssJsGzipBytesMax": 23700,
-    "fontsWoff2TotalBytesMax": 116000,
-    "ttfAllowed": false,
-    "fontFormat": "woff2 Latin+Latin-1 subset",
-    "measuredEnLandingBytes": {
-      "before": 289655,
-      "after": 107209
-    },
-    "enforcedBy": "scripts/check.mjs"
-  },
-  "humanize": {
-    "headlineInk": "flat --ink, no gradient text",
-    "terminalDots": "none; console and terminal use a plain text title",
-    "rules": "neutral 1px --line; 2px role top rule only on install console and QA packet",
-    "glowAndBlur": "none; no backdrop-filter, no filter blur, no glow shadows (only --specular 1px inset)",
-    "countersAndCards": "removed; docs home uses ruled rows",
-    "mobileDag": "compact layout on narrow screens",
-    "mobileHeader": "<=820px: brand and controls row plus scrolling section strip (87px on landing)",
-    "shader": "off at <=820px and under prefers-reduced-motion",
-    "emDashGuard": "scripts/check.mjs fails on U+2014 in visible HTML text outside code/pre",
-    "labelFloor": "primary labels, console bar and badges >= 0.8rem; secondary text in global.css, Landing.astro and Details.astro still goes lower (known exceptions)",
-    "labelMinRem": 0.64,
-    "labelMinNote": "smallest is .node-state in Details.astro (0.64rem); docs .flow-lbl is 12px; mobile .motion-btn 0.7rem, 0.65rem at narrowest"
+    "source": "BUDGET in scripts/check.mjs"
   }
 }

@@ -12,7 +12,7 @@ Astro, static output, deployed to GitHub Pages from the `Helix128/hyperai` repos
 
 ## Users
 
-Developers who already run coding agents (Claude Code, Codex CLI, Antigravity) in Git repositories. They arrive from a README, a post, or a search, want to understand what the two tools do in under a minute, and leave with an install command in their clipboard.
+Developers who already run coding agents (Claude Code, Codex CLI, OpenCode, Antigravity) in Git repositories. They arrive from a README, a post, or a search, want to understand what the two tools do in under a minute, and leave with an install command in their clipboard.
 
 ## Product Purpose
 
@@ -33,23 +33,25 @@ Terminal and Git. Linux is the primary platform (Hypercompact: Linux and Windows
 
 ## Capabilities and Constraints
 
-- Install commands (verbatim from the READMEs):
+- Install commands. The HyperAI installer, for either tool or both:
+  - Linux: `curl -fsSL https://helix128.github.io/hyperai/install.sh | sh`
+  - Windows: `irm https://helix128.github.io/hyperai/install.ps1 | iex`
+- Each tool alone (verbatim from the READMEs):
   - Hypercompact: `curl -fsSL https://raw.githubusercontent.com/Helix128/hypercompact/main/scripts/install-release.sh | sh`
   - Hypercoop: `curl -fsSL https://raw.githubusercontent.com/Helix128/hypercoop/main/scripts/install.sh | sh`
 - Both licensed GPL-3.0.
-- Page available in English and Spanish.
+- Home page and documentation available in English and Spanish.
 - No pricing, no accounts, no pilot offer on this page.
 
 ## Brand Commitments
 
 - Names: HyperAI, Hypercompact, Hypercoop. Command names `hypercomp` and `hypercoop`.
-- Hypercompact identity: mint "HC" monogram, text lines shrinking (`hypercompact/docs/assets/hc-hero.png`, `hc-mark.png`).
-- Hypercoop identity: violet branching octagon mark (`hypercoop/docs/assets/hypercoop-mark.svg`), Barlow Condensed 700 display face.
+- On the site, Hypercompact is mint (turquoise) with cyan second; Hypercoop is lilac and violet. One HyperAI mark, a slanted H (see DESIGN.md).
 - Voice: plain, factual, short sentences; no hype, no unverifiable savings claims.
 
 ## Evidence on Hand
 
-- Local recovery benchmark (Hypercompact README): 27 Claude Code and Codex fixtures went from 221,953 to 55,534 bytes combined (74.98% smaller); all 27 originals recovered exactly; four controls untouched; five iterations per case; no model calls; measures tool output size only.
+- Local recovery benchmark (Hypercompact README, shown in the docs): 27 Claude Code and Codex fixtures went from 221,953 to 55,534 bytes combined (74.98% smaller); all 27 originals recovered exactly; four controls untouched; five iterations per case; no model calls; measures tool output size only.
 - Illustrative compaction example (250 passing test lines, one failure) from the Hypercompact README.
 - Illustrative Hypercoop rate-limit planning example from the Hypercoop README.
 - No testimonials, customers, users counts, or cost savings exist. Do not fabricate them.

@@ -22,6 +22,48 @@
   src: url('/hyperai/fonts/spline-sans-mono-var.woff2') format('woff2');
 }
 
+/* Stand-ins until the fonts above arrive: local faces scaled to the same widths and line
+   boxes, so a late font does not move the page. Measured against Arial's metric twins. */
+@font-face {
+  font-family: 'Unbounded Fallback';
+  font-weight: 600 900;
+  src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold');
+  size-adjust: 130.8%;
+  ascent-override: 76.5%;
+  descent-override: 19.2%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Hanken Fallback';
+  font-weight: 100 500;
+  src: local('Arial'), local('ArialMT'), local('Liberation Sans');
+  size-adjust: 100.4%;
+  ascent-override: 99.6%;
+  descent-override: 29.9%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Hanken Fallback';
+  font-weight: 600 900;
+  src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold');
+  size-adjust: 94.5%;
+  ascent-override: 105.8%;
+  descent-override: 31.7%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Spline Fallback';
+  font-weight: 300 700;
+  src: local('Courier New'), local('CourierNewPSMT'), local('Liberation Mono');
+  size-adjust: 100%;
+  ascent-override: 96%;
+  descent-override: 24%;
+  line-gap-override: 0%;
+}
+
 /* Cross-document EN <-> ES View Transitions */
 @media (prefers-reduced-motion: no-preference) {
   @view-transition {
@@ -92,7 +134,7 @@ body {
 }
 
 ::selection {
-  background-color: rgba(108, 196, 255, 0.28);
+  background-color: color-mix(in srgb, var(--accent, var(--mint)) 28%, transparent);
   color: var(--ink);
 }
 
@@ -164,8 +206,7 @@ p {
 }
 
 code,
-pre,
-.mono {
+pre {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
@@ -252,8 +293,8 @@ pre,
 }
 
 .btn-primary:hover {
-  background: var(--cyan);
-  border-color: var(--cyan);
+  background: var(--accent, var(--mint));
+  border-color: var(--accent, var(--mint));
 }
 
 /* Disclosure */
@@ -278,6 +319,11 @@ summary {
   z-index: 40;
   background: var(--ground);
   border-bottom: 1px solid var(--line);
+}
+
+/* Set by Header.astro when, stuck, it would cover much of the window. */
+.site-header[data-loose] {
+  position: static;
 }
 
 .header-bar {
@@ -360,13 +406,13 @@ summary {
 
 .lang-switch a[aria-current='page'] {
   background: var(--surface-raised);
-  color: var(--cyan);
+  color: var(--accent, var(--mint));
 }
 
 /* GitHub repositories popover */
 #repos {
   position: fixed;
-  inset: calc(var(--header-height) + 4px) max(var(--edge), (100% - var(--page-max)) / 2) auto auto;
+  inset: calc(var(--header-box, var(--header-height)) + 4px) max(var(--edge), (100% - var(--page-max)) / 2) auto auto;
   margin: 0;
   padding: var(--space-2);
   min-width: 14rem;
@@ -386,7 +432,7 @@ summary {
 
 #repos a:hover {
   background: var(--surface-raised);
-  color: var(--cyan);
+  color: var(--accent, var(--mint));
 }
 
 /* Footer */
@@ -421,10 +467,11 @@ summary {
 .footer-links a {
   display: inline-flex;
   align-items: center;
+  min-height: 1.5rem;
 }
 
 .footer-links a:hover {
-  color: var(--cyan);
+  color: var(--accent, var(--mint));
 }
 
 /* Narrow: Docs, the language switch and the page's control stay; the rest is in the footer. */

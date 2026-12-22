@@ -306,18 +306,19 @@ export default async function ({ test, assert, open, evaluate, run, send, sleep,
 
     const button = () => run(() => {
       const b = document.querySelector('[data-recall]');
-      return [b.getAttribute('aria-pressed'), b.textContent === b.dataset.hide, document.querySelector('[data-status]').textContent];
+      // The label is the only signal of the state.
+      return [b.hasAttribute('aria-pressed'), b.textContent === b.dataset.hide, document.querySelector('[data-status]').textContent];
     });
     await evaluate(`document.querySelector('[data-recall]').click()`);
     await sleep(5000);
     ({ rings } = await state());
     assert.ok(rings[0]?.full && rings[0].open, `gone by itself: ${JSON.stringify(rings)}`);
     const [pressed, label, said] = await button();
-    assert.ok(pressed === 'true' && label && said.length > 20, `${pressed} ${label} ${said}`);
+    assert.ok(!pressed && label && said.length > 20, `${pressed} ${label} ${said}`);
     await shot('water-all', false);
     await evaluate(`document.querySelector('[data-recall]').click()`);
     assert.ok(await until('window.sceneTest.water.state().rings.length === 0', 6000), 'they did not leave');
-    assert.equal((await button())[0], 'false');
+    assert.deepEqual((await button()).slice(0, 2), [false, false]);
     noErrors('recall');
   });
 

@@ -64,8 +64,16 @@ const repos = [
   // Sticky offsets and anchor positions follow the header's real height.
   (() => {
     const header = document.currentScript.previousElementSibling;
-    const set = () => document.documentElement.style.setProperty('--header-height', `${header.offsetHeight}px`);
+    const root = document.documentElement.style;
+    const set = () => {
+      // Large text in a short window: stuck, the header would cover more than a fifth of it.
+      const loose = header.offsetHeight > document.documentElement.clientHeight / 5;
+      header.toggleAttribute('data-loose', loose);
+      root.setProperty('--header-height', `${loose ? 0 : header.offsetHeight}px`);
+      root.setProperty('--header-box', `${header.offsetHeight}px`);
+    };
     set();
     new ResizeObserver(set).observe(header);
+    addEventListener('resize', set);
   })();
 </script>

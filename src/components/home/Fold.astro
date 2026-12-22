@@ -16,6 +16,8 @@ interface Props {
 const { lang } = Astro.props;
 const t = strings[lang].compact;
 const line = (n: number) => EXAMPLE_LINES[n - 1];
+// File and test name of a passing line, so a narrow sheet can break between them.
+const name = (n: number) => line(n).slice(0, -6).split('::');
 const packs = [2, 64, 126, 188].map((from) => ({ from, to: from + 61 }));
 ---
 <section class="compact" id="compact" aria-labelledby="h-compact" data-scene="fold" data-range={t.range} data-saved={t.saved}>
@@ -55,18 +57,18 @@ const packs = [2, 64, 126, 188].map((from) => ({ from, to: from + 61 }));
             <canvas data-canvas aria-hidden="true"></canvas>
             <div class="grab" aria-hidden="true"></div>
             <div class="sheet-still" lang="en" translate="no">
-              <p class="leaf"><i>1</i>{line(1).slice(0, -6)}<b>PASSED</b></p>
+              <p class="leaf"><i>1</i>{name(1)[0]}::<wbr />{name(1)[1]}<b>PASSED</b></p>
               <p class="band">[hypercompact: omitted 248 passing test lines (original lines 2-249); recover: <em>hypercomp show 0123456789ab --lines 2:249</em>]</p>
               <ol class="packs" lang={lang} aria-label={t.packs}>
                 {packs.map((pack, n) => (
                   <li>
                     <span class="range">{t.range.replace('{from}', String(pack.from)).replace('{to}', String(pack.to))}{n === 0 && <span>{t.saved}</span>}</span>
-                    <p lang="en"><i>{pack.from}</i>{line(pack.from).slice(0, -6)}<b>PASSED</b></p>
+                    <p lang="en"><i>{pack.from}</i>{name(pack.from)[0]}::<wbr />{name(pack.from)[1]}<b>PASSED</b></p>
                   </li>
                 ))}
               </ol>
               <div class="leaf">
-                <p><i>250</i>{line(250).slice(0, -6)}<b>PASSED</b></p>
+                <p><i>250</i>{name(250)[0]}::<wbr />{name(250)[1]}<b>PASSED</b></p>
                 <p class="fail"><i>251</i><b>FAILED</b>{line(251).slice(6).split('::')[0]}::<wbr />{line(251).split('::')[1]}</p>
               </div>
             </div>
@@ -94,7 +96,7 @@ const packs = [2, 64, 126, 188].map((from) => ({ from, to: from + 61 }));
   .steps { display: grid; gap: 1.75rem; margin: 2.25rem 0 0; padding: 0; list-style: none; }
   .steps[start] { margin-top: 1.75rem; }
   .steps p { margin-top: var(--space-1); }
-  .steps code { color: var(--cyan); font-size: 0.9em; }
+  .steps code { color: var(--mint); font-size: 0.9em; }
   .example { margin-top: 2.25rem; font-size: 0.875rem; color: var(--muted); }
   .pin > .reel { grid-column: 2; grid-row: 1 / -1; }
   .fold-stage { display: flex; flex-direction: column; align-items: center; }
@@ -103,7 +105,19 @@ const packs = [2, 64, 126, 188].map((from) => ({ from, to: from + 61 }));
 
   /* The final size, from the first paint: the still sheet stands in the canvas' slot until the scene takes over. */
   .compact[data-motion] canvas { display: block; width: 100%; height: min(46rem, max(520px, 100svh - 5rem)); }
-  .compact[data-motion] .sheet-still { position: absolute; inset: 0; overflow: hidden; }
+  .compact[data-motion] .sheet-still { position: absolute; inset: 0; overflow: hidden; container-type: size; }
+  /* Until the scene draws, the still sheet has to show all of itself in the slot, failure line included:
+     type follows the slot's height, long passing lines are cut short and the gaps close up. */
+  .compact[data-motion] .sheet-still > * { font-size: min(1em, 2.3cqh); line-height: 1.4; }
+  .compact[data-motion] .sheet-still :is(.leaf p:not(.fail), .packs p) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* wbr breaks a line even under nowrap. */
+  .compact[data-motion] .sheet-still :is(.leaf p:not(.fail), .packs p) wbr { display: none; }
+  .compact[data-motion] .sheet-still .leaf p:not(.fail) { margin-left: calc(-1 * var(--num)); padding-left: var(--num); }
+  .compact[data-motion] .sheet-still .leaf p:not(.fail) i { left: 0.5rem; }
+  .compact[data-motion] .leaf { padding-block: 0.4em; }
+  .compact[data-motion] .sheet-still .band { padding-block: 0.6em; }
+  .compact[data-motion] .packs { grid-template-columns: minmax(0, 1fr); gap: calc(15px + 0.6em); margin-block: calc(15px + 0.6em) 0.6em; }
+  .compact[data-motion] .range { padding-top: 0.2em; font-size: 1em; }
   .compact[data-motion] .foldbtn { display: inline-flex; visibility: hidden; }
   .compact[data-running] .foldbtn { visibility: visible; }
   /* The words stay for screen readers. */
@@ -143,6 +157,10 @@ const packs = [2, 64, 126, 188].map((from) => ({ from, to: from + 61 }));
   .sheet-still .leaf p i { left: calc(0.5rem - var(--num)); }
   .sheet-still .band { margin-top: var(--space-1); padding: var(--space-4) 1.25rem; background: #1b2c47; color: #e4f2ff; }
   .sheet-still em { font-style: normal; color: #8fd2ff; }
+  /* Where it fits, the command moves to a new line whole, as on the drawn sheet, instead of splitting a flag. */
+  @container (min-width: 40rem) {
+    .sheet-still em { display: inline-block; }
+  }
   /* Each pack is a block with sheet edges behind it, up and to the right. */
   .packs { display: grid; gap: 2.75rem; margin: 2.75rem 0 1.5rem; padding: 0; list-style: none; }
   .packs li {

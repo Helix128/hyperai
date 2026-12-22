@@ -16,6 +16,8 @@ const DIST = join(ROOT, 'dist/');
 const TMP = process.env.BROWSER_CHECK_TMP ?? tmpdir();
 // What the server serves; the scene cases swap in the test build.
 let site = DIST;
+// Milliseconds a font is held back, to see what a late one does to the page.
+let fontDelay = 0;
 const shotsAt = process.argv.indexOf('--shots');
 const SHOTS = shotsAt > 0 ? process.argv[shotsAt + 1] : null;
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
@@ -30,7 +32,10 @@ const server = createServer((req, res) => {
   if (path === '' || path.endsWith('/')) path += 'index.html';
   const file = join(site, path);
   if (!file.startsWith(site) || !existsSync(file)) return void res.writeHead(404).end();
-  res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' }).end(readFileSync(file));
+  setTimeout(
+    () => res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' }).end(readFileSync(file)),
+    extname(file) === '.woff2' ? fontDelay : 0,
+  );
 });
 await new Promise((done) => server.listen(0, '127.0.0.1', done));
 const ORIGIN = `http://127.0.0.1:${server.address().port}`;
@@ -88,16 +93,17 @@ const run = (fn, ...args) => evaluate(`(${fn})(...${JSON.stringify(args)})`);
 const HOME = { en: `${ORIGIN}/hyperai/`, es: `${ORIGIN}/hyperai/es/` };
 const SIZES = [[320, 700], [390, 844], [768, 1024], [900, 700], [1024, 768], [1280, 800], [1440, 900]];
 
-async function open(lang, [width, height] = [1280, 800], { reduced = false, js = true } = {}) {
+async function open(lang, [width, height] = [1280, 800], { reduced = false, js = true, path = '' } = {}) {
+  const url = HOME[lang] + path;
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: reduced ? 'reduce' : 'no-preference' }] });
   await send('Emulation.setScriptExecutionDisabled', { value: !js });
   await send('Page.navigate', { url: 'about:blank' });
   events.length = 0;
-  await send('Page.navigate', { url: HOME[lang] });
+  await send('Page.navigate', { url });
   for (let i = 0; i < 100; i++) {
     await sleep(50);
-    if (await evaluate(`location.href === ${JSON.stringify(HOME[lang])} && document.readyState === 'complete'`)) break;
+    if (await evaluate(`location.href === ${JSON.stringify(url)} && document.readyState === 'complete'`)) break;
   }
   await evaluate('document.fonts.ready.then(() => {})');
   await sleep(250);
@@ -249,7 +255,7 @@ for (const lang of ['en', 'es']) {
     // With the water running the button brings the lines back there; without it, the text opens.
     const inWater = await evaluate(`document.querySelector('.hero').hasAttribute('data-running')`);
     assert.equal(await evaluate(`document.querySelector('[data-original]').open`), !inWater, 'button and original text');
-    if (inWater) assert.equal(await evaluate(`document.querySelector('[data-recall]').getAttribute('aria-pressed')`), 'true', 'button does not bring the lines back');
+    if (inWater) assert.deepEqual(await run(() => { const b = document.querySelector('[data-recall]'); return [b.textContent === b.dataset.hide, b.hasAttribute('aria-pressed')]; }), [true, false], 'button does not bring the lines back, or signals it twice');
   });
 
   for (const size of SIZES)
@@ -331,6 +337,85 @@ for (const lang of ['en', 'es']) {
     await open(lang, [1440, 900]);
     const shift = await evaluate(`new Promise((done) => { let sum = 0; new PerformanceObserver((list) => list.getEntries().forEach((e) => (sum += e.hadRecentInput ? 0 : e.value))).observe({ type: 'layout-shift', buffered: true }); setTimeout(() => done(sum), 1500); })`);
     assert.ok(shift < 0.05, `layout shift ${shift}`);
+  });
+
+  await test(`${lang}: late fonts do not move the page`, async () => {
+    await send('Network.setCacheDisabled', { cacheDisabled: true });
+    fontDelay = 600;
+    try {
+      for (const size of [[390, 844], [1024, 768], [1280, 800]])
+        for (const path of ['', '#coop']) {
+          await open(lang, size, { reduced: true, path });
+          await sleep(500);
+          const shift = await evaluate(`new Promise((done) => { let sum = 0; new PerformanceObserver((list) => list.getEntries().forEach((e) => (sum += e.hadRecentInput ? 0 : e.value))).observe({ type: 'layout-shift', buffered: true }); setTimeout(() => done(sum), 500); })`);
+          assert.ok(shift < 0.05, `layout shift ${shift.toFixed(3)} at ${size[0]} ${path}`);
+          console.log(`     shift ${lang} ${size[0]} ${path || '#'}: ${shift.toFixed(3)}`);
+        }
+    } finally {
+      fontDelay = 0;
+      await send('Network.setCacheDisabled', { cacheDisabled: false });
+    }
+  });
+
+  await test(`${lang}: pausing during the opening ends the installer picture`, async () => {
+    await open(lang);
+    await evaluate('localStorage.clear(); sessionStorage.clear()');
+    await open(lang);
+    assert.ok(await evaluate(`document.querySelectorAll('[data-term] .off').length > 0`), 'the installer picture was not playing');
+    assert.ok(await evaluate(`document.documentElement.classList.contains('opening')`), 'no opening to pause');
+    await evaluate(`document.querySelector('[data-pause]').click()`);
+    await sleep(200);
+    assert.deepEqual(await run(() => [document.querySelectorAll('[data-term] .off, [data-term] .busy').length, document.querySelector('[data-done]').textContent]), [0, '2']);
+    await evaluate('localStorage.clear()');
+  });
+
+  await test(`${lang}: the sheet fits its slot while the fold's script is missing`, async () => {
+    await send('Network.setBlockedURLs', { urls: ['*/_astro/fold.*'] });
+    try {
+      for (const size of [...SIZES, [375, 667]]) {
+        await open(lang, size);
+        const cut = await run(() => {
+          const slot = document.querySelector('.compact .slot').getBoundingClientRect();
+          const sheet = document.querySelector('.sheet-still');
+          return {
+            motion: document.querySelector('.compact').hasAttribute('data-motion'),
+            over: sheet.scrollHeight - sheet.clientHeight,
+            fail: Math.round(document.querySelector('.sheet-still .fail').getBoundingClientRect().bottom - slot.bottom),
+            side: Math.round(Math.max(...[...document.querySelectorAll('.sheet-still .packs li')].map((li) => li.getBoundingClientRect().right)) - innerWidth),
+          };
+        });
+        assert.ok(cut.motion && cut.over <= 1 && cut.fail <= 0 && cut.side <= 0, `${size}: ${JSON.stringify(cut)}`);
+      }
+    } finally {
+      await send('Network.setBlockedURLs', { urls: [] });
+    }
+  });
+
+  await test(`${lang}: large text in a short window, and the footer links`, async () => {
+    const header = () => run(() => [getComputedStyle(document.querySelector('.site-header')).position, getComputedStyle(document.documentElement).getPropertyValue('--header-height')]);
+    await open(lang, [320, 700]);
+    assert.equal((await header())[0], 'sticky');
+    const short = await run(() => [...document.querySelectorAll('.footer-links a')].map((a) => a.getBoundingClientRect().height).filter((h) => h < 24));
+    assert.deepEqual(short, [], 'footer links under 24px');
+    await evaluate(`document.documentElement.style.fontSize = '32px'`);
+    await sleep(200);
+    assert.deepEqual(await header(), ['static', '0px']);
+    const spill = await run(() => {
+      const edge = parseFloat(getComputedStyle(document.querySelector('.hero')).paddingLeft);
+      return [...document.querySelectorAll('.cta, .cta *, .under *')]
+        .filter((e) => e.checkVisibility() && e.getBoundingClientRect().right > innerWidth - edge + 1)
+        .map((e) => `${e.tagName}.${e.className} ${Math.round(e.getBoundingClientRect().right)}`);
+    });
+    assert.deepEqual(spill, [], 'spills into the padding');
+  });
+
+  await test(`${lang}: docs colors per product`, async () => {
+    const root = `${HOME[lang]}docs/`;
+    for (const [path, color] of [['', 'rgb(30, 229, 168)'], ['compact/usage/', 'rgb(30, 229, 168)'], ['coop/usage/', 'rgb(196, 167, 255)']]) {
+      await send('Page.navigate', { url: root + path });
+      await sleep(400);
+      assert.equal(await evaluate(`getComputedStyle(document.querySelector('.lang-switch a[aria-current]')).color`), color, path);
+    }
   });
 
   const still = async (where) => {

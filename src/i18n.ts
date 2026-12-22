@@ -74,7 +74,7 @@ const en = {
     packs: 'Lines 2 to 249, saved on disk',
     show: 'Show the hidden lines',
     showSaved: 'Show where the lines are saved',
-    refold: 'Fold the lines again',
+    refold: 'Fold the lines',
     original: 'Read the original run as text (illustrative)',
   },
   coop: {
@@ -166,7 +166,7 @@ const es: typeof en = {
     packs: 'Líneas 2 a 249, guardadas en disco',
     show: 'Mostrar las líneas ocultas',
     showSaved: 'Ver dónde se guardan las líneas',
-    refold: 'Volver a plegar las líneas',
+    refold: 'Plegar las líneas',
     original: 'Leer la ejecución original como texto (ilustrativo)',
   },
   coop: {

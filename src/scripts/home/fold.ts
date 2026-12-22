@@ -158,7 +158,7 @@ const scene: SceneFactory = (host) => {
   function measure() {
     sy = scrollY;
     vh = html.clientHeight; // the small viewport, which a phone's address bar does not change
-    geo.head = header?.offsetHeight ?? 64;
+    geo.head = header && !header.hasAttribute('data-loose') ? header.offsetHeight : 0;
     geo.tall = getComputedStyle(pin).position !== 'sticky';
     const outer = geo.tall ? reel : track, inner = geo.tall ? stage : pin;
     geo.top = outer.getBoundingClientRect().top + sy - geo.head;
@@ -223,7 +223,7 @@ const scene: SceneFactory = (host) => {
     measure();
     if (pin0 !== root.dataset.pin || tall !== geo.tall || Math.abs(top - geo.top) > 1 || Math.abs(travel - geo.travel) > 1) keep(was, () => {});
     else place = locate();
-    rebuild();
+    if (rebuild()) render();
     host.wake();
   }
 
@@ -333,10 +333,11 @@ const scene: SceneFactory = (host) => {
   /** Rebuilds the sheet when something it depends on changed: the canvas, the text size, or a window height that makes it short. */
   function rebuild() {
     const key = `${W} ${H} ${scale} ${getComputedStyle(html).fontSize} ${isShort()}`;
-    if (key === built) return;
+    if (key === built) return false;
     sizes();
     textures();
     built = key;
+    return true;
   }
   function sizes() {
     const narrow = W < 500;
