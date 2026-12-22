@@ -1,0 +1,40 @@
+
+
+
+
+
+
+                        ██   ██
+                       ██▄▄▄▀█    HyperAI
+                       ██▀▀▀▀█    Tools › Clients › Review › Install › Result
+                      ██   ██
+
+                      ✓ Everything is ready
+
+                      ! ~/.local/bin is not in PATH. Add it, then restart your clients.
+                        Clients start hypercoop by name and cannot find it until you do.
+
+                      ✓ Hypercompact                        ✓ Hypercoop
+                        installed                             installed
+                        ✓ Claude Code  ready                  ✓ Claude Code  ready
+                        ✓ Codex CLI    ready                  ✓ Codex CLI    ready
+
+                      Next
+                        Restart Claude Code, Codex CLI.
+                        Update Hypercompact with hypercomp update
+                        Update Hypercoop with hypercoop update
+
+
+
+
+
+
+
+
+                      enter close
+
+
+
+
+
+

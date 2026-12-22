@@ -1,0 +1,628 @@
+package tui
+
+import (
+	"fmt"
+	"math"
+	"slices"
+	"strings"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
+
+	"github.com/Helix128/hyperai/installer/internal/engine"
+)
+
+const (
+	maxContent = 76
+	maxRows    = 30
+
+	smallMark  = 9 // width in pixels of the mark in the header
+	headerRows = 4 // rows the mark takes
+)
+
+func (m *Model) tooSmall() bool {
+	return m.width > 0 && (m.width < minWidth || m.height < minHeight)
+}
+
+// layout is where things go: the content column and the frame's top row.
+type layout struct{ left, width, top, rows int }
+
+func (m *Model) layout() layout {
+	w := min(m.width-4, maxContent)
+	rows := min(m.height, maxRows)
+	return layout{left: (m.width - w) / 2, width: w, top: (m.height - rows) / 2, rows: rows}
+}
+
+// bodyRows is the height between the header and the footer.
+func (l layout) bodyRows() int {
+	n := l.rows - headerRows - 3 // a gap, another one and the footer
+	if l.rows >= 22 {
+		n -= 2 // room above and below
+	}
+	return n
+}
+
+func (l layout) markTop() int {
+	if l.rows >= 22 {
+		return l.top + 1
+	}
+	return l.top
+}
+
+func (m *Model) View() tea.View {
+	v := tea.NewView(m.render())
+	v.AltScreen = true
+	v.WindowTitle = "HyperAI"
+	return v
+}
+
+func (m *Model) render() string {
+	switch {
+	case m.width <= 0 || m.height <= 0:
+		return ""
+	case m.tooSmall():
+		return m.small()
+	case m.introducing():
+		return m.opening()
+	}
+	return strings.Join(m.frame(), "\n")
+}
+
+func (m *Model) small() string {
+	lines := []string{
+		m.theme.strong("HyperAI"),
+		fmt.Sprintf("Needs %dx%d. Now %dx%d.", minWidth, minHeight, m.width, m.height),
+		m.theme.dim("Make the window larger, or press q."),
+	}
+	if m.confirm {
+		lines[2] = "Stop the installation? y stop, n go on."
+	}
+	for i := range lines {
+		lines[i] = lipgloss.NewStyle().MaxWidth(m.width).Render(lines[i])
+	}
+	return strings.Join(lines[:min(len(lines), m.height)], "\n")
+}
+
+// frame is the screen once the opening is over, one string per row.
+func (m *Model) frame() []string {
+	l := m.layout()
+	out := make([]string, m.height)
+	cut := lipgloss.NewStyle().MaxWidth(m.width)
+	put := func(row, col int, s string) {
+		if row >= 0 && row < m.height && s != "" {
+			out[row] = cut.Render(strings.Repeat(" ", max(col, 0)) + s)
+		}
+	}
+	top := l.markTop()
+	for i, s := range m.header() {
+		put(top+i, l.left, s)
+	}
+
+	// A new screen slides in from the side it comes from.
+	shift, shown := 0, 1.0
+	if m.since(m.slide, slideFor) {
+		k := float64(m.now.Sub(m.slide)) / float64(slideFor)
+		shift = int(math.Round((1 - easeOut(k)) * float64(6*m.direction)))
+		shift = max(shift, -l.left)
+		shown = easeOut(k * 1.3)
+	}
+	body := m.body(l)
+	for i, s := range body[:min(len(body), int(math.Ceil(shown*float64(len(body)))))] {
+		put(top+headerRows+1+i, l.left+shift, s)
+	}
+	put(top+headerRows+2+l.bodyRows(), l.left, m.footer(l))
+	return out
+}
+
+func (m *Model) header() []string {
+	c := newCanvas(smallMark, headerRows)
+	glint := -1.0
+	if m.screen == resultScreen && m.since(m.seen, glintFor) && m.report().OK {
+		glint = float64(m.now.Sub(m.seen)) / float64(glintFor)
+	}
+	c.drawMark(0, 0, smallMark, m.theme.markColors(glint))
+	rows := c.lines(m.theme.plain())
+	rows[1] += "   " + m.theme.strong("HyperAI")
+
+	names := []string{"Tools", "Clients", "Review", "Install", "Result"}
+	for i, n := range names {
+		switch {
+		case screen(i) == m.screen:
+			names[i] = m.theme.style(bright).Bold(true).Underline(true).Render(n)
+		case screen(i) < m.screen:
+			names[i] = m.theme.fg(mint, n)
+		default:
+			names[i] = m.theme.dim(n)
+		}
+	}
+	rows[2] += "   " + strings.Join(names, m.theme.dim(" › "))
+	return rows
+}
+
+func (m *Model) footer(l layout) string {
+	key := func(k, what string) string { return m.theme.fg(bright, k) + " " + m.theme.dim(what) }
+	join := func(s ...string) string { return strings.Join(s, "   ") }
+	switch {
+	case m.leaving:
+		return m.theme.fg(amber, "Stopping the running steps…")
+	case m.confirm:
+		return m.theme.style(amber).Bold(true).Render("Stop the installation?") + "  " +
+			join(key("y", "stop"), key("n", "keep going"))
+	}
+	hints := func(before []string, after ...string) string {
+		if m.maxScroll() > 0 {
+			before = append(before, key("↑↓", "scroll"))
+		}
+		return join(append(before, after...)...)
+	}
+	switch m.screen {
+	case toolsScreen:
+		return join(key("↑↓", "move"), key("space", "select"), key("enter", "continue"), key("q", "quit"))
+	case clientsScreen:
+		return join(key("space", "select"), key("enter", "continue"), key("esc", "back"), key("q", "quit"))
+	case reviewScreen:
+		return hints([]string{key("enter", "install")}, key("esc", "back"), key("q", "quit"))
+	case progressScreen:
+		return hints(nil, key("q", "stop"))
+	}
+	if !m.report().OK {
+		return hints([]string{key("r", "retry")}, key("q", "quit"))
+	}
+	return hints([]string{key("enter", "close")})
+}
+
+// content is a screen's text: rows that stay, then rows that scroll.
+type content struct {
+	head, list []string
+	focus      int // row of list to keep in view, or -1
+}
+
+func (m *Model) content(width int) content {
+	switch m.screen {
+	case toolsScreen:
+		return m.toolList()
+	case clientsScreen:
+		return m.clientList()
+	case reviewScreen:
+		return m.review(width)
+	case progressScreen:
+		return m.progress(width)
+	}
+	return m.outcome(width)
+}
+
+// offset is the first list row shown.
+func (m *Model) offset(c content, rows int) int {
+	most := max(len(c.list)-rows, 0)
+	at := m.scroll
+	if m.screen == progressScreen && m.follow && c.focus >= 0 {
+		at = c.focus - rows*2/3
+	}
+	return max(min(at, most), 0)
+}
+
+func (m *Model) body(l layout) []string {
+	c := m.content(l.width)
+	rows := l.bodyRows() - len(c.head)
+	at := m.offset(c, rows)
+	list := c.list[at:min(at+rows, len(c.list))]
+	if len(c.list) > rows {
+		list = append([]string(nil), list...)
+		if at > 0 {
+			list[0] = m.theme.dim(fmt.Sprintf("  ↑ %d more", at+1))
+		}
+		if below := len(c.list) - at - len(list); below > 0 {
+			list[len(list)-1] = m.theme.dim(fmt.Sprintf("  ↓ %d more", below+1))
+		}
+		// The progress list scrolls from where it is followed.
+		if m.follow {
+			m.scroll = at
+		}
+	}
+	out := append(c.head, list...)
+	cut := lipgloss.NewStyle().MaxWidth(l.width)
+	for i := range out {
+		out[i] = cut.Render(out[i])
+	}
+	return out
+}
+
+func (m *Model) maxScroll() int {
+	l := m.layout()
+	c := m.content(l.width)
+	return max(len(c.list)-(l.bodyRows()-len(c.head)), 0)
+}
+
+// cursorCell draws one row of the cursor bar, in half cells so that it glides.
+func (m *Model) cursorCell(row int, rowOf func(int) int, height int, p paint) string {
+	at := float64(rowOf(m.cursor))
+	if m.since(m.glide, glideFor) {
+		k := easeOut(float64(m.now.Sub(m.glide)) / float64(glideFor))
+		at = float64(rowOf(m.from)) + (at-float64(rowOf(m.from)))*k
+	}
+	from := int(math.Round(at * 2))
+	upper := row*2 >= from && row*2 < from+height*2
+	lower := row*2+1 >= from && row*2+1 < from+height*2
+	switch {
+	case upper && lower:
+		return m.theme.fg(p, "▌")
+	case upper:
+		return m.theme.fg(p, "▘")
+	case lower:
+		return m.theme.fg(p, "▖")
+	}
+	return " "
+}
+
+func toolPaint(t engine.Tool) (paint, paint) {
+	if t == engine.Compact {
+		return mint, cyan
+	}
+	return violet, lilac
+}
+
+func (m *Model) box(on bool, p paint) string {
+	if on {
+		return m.theme.fg(p, "◉")
+	}
+	return m.theme.dim("○")
+}
+
+func (m *Model) spinner() string {
+	if !m.cfg.Motion {
+		return "◆"
+	}
+	return string([]rune("⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏")[m.now.UnixMilli()/90%10])
+}
+
+func pad(s string, n int) string { return s + strings.Repeat(" ", max(n-lipgloss.Width(s), 0)) }
+
+func (m *Model) toolList() content {
+	what := map[engine.Tool]string{
+		engine.Compact: "Shortens tool output and saves the original.",
+		engine.Coop:    "Splits work into reviewed tasks in Git worktrees.",
+	}
+	rowOf := func(i int) int { return i * 3 }
+	a, _ := toolPaint(engine.Tools[m.cursor])
+	var list []string
+	for i, t := range engine.Tools {
+		p, q := toolPaint(t)
+		status := m.spinner() + " looking"
+		if m.found != nil {
+			switch ts := m.found.Tools[t]; {
+			case ts.Installed && ts.Version != "unknown":
+				status = "installed " + ts.Version
+			case ts.Installed:
+				status = "installed"
+			default:
+				status = "not installed"
+			}
+		}
+		box := m.box(m.tools[t], p)
+		about := what[t]
+		if why := m.unavailable(t); why != "" {
+			box, status, about = m.theme.dim("–"), "unavailable", why
+		}
+		name := m.theme.gradient(t.Name(), p, q)
+		list = append(list,
+			m.cursorCell(rowOf(i), rowOf, 2, a)+" "+box+" "+pad(name, 16)+m.theme.dim(status),
+			m.cursorCell(rowOf(i)+1, rowOf, 2, a)+"   "+m.theme.dim(about),
+			m.cursorCell(rowOf(i)+2, rowOf, 2, a))
+	}
+	if m.notice != "" {
+		list = append(list, m.theme.fg(amber, "! "+m.notice))
+	}
+	return content{head: []string{m.theme.strong("Choose tools"), m.theme.dim("Use both together, or one alone."), ""}, list: list, focus: -1}
+}
+
+func (m *Model) clientList() content {
+	rowOf := func(i int) int { return i }
+	var list []string
+	for i, c := range engine.Clients {
+		status := m.spinner() + " looking"
+		if m.found != nil {
+			status = "not found"
+			if m.found.Clients[c] {
+				status = "found"
+			}
+		}
+		name := pad(c.Name(), 16)
+		if i == m.cursor {
+			name = m.theme.strong(name)
+		}
+		list = append(list, m.cursorCell(i, rowOf, 1, cyan)+" "+m.box(m.clients[c], mint)+" "+name+m.theme.dim(status))
+	}
+	if m.found != nil && len(m.choice().Clients) == 0 {
+		list = append(list, "", m.theme.fg(amber, "! No client chosen: the tools are installed only."))
+	}
+	return content{head: []string{m.theme.strong("Choose clients"), m.theme.dim("The clients found here are already selected."), ""}, list: list, focus: -1}
+}
+
+// wrap breaks s into indented rows of at most width columns.
+func wrap(s, indent string, width int, style func(string) string) []string {
+	var out []string
+	for _, line := range strings.Split(lipgloss.Wrap(s, width-lipgloss.Width(indent), " /"), "\n") {
+		out = append(out, indent+style(line))
+	}
+	return out
+}
+
+// short writes paths under the home directory with a tilde.
+func (m *Model) short(s string) string {
+	if m.found == nil || m.found.Env.Home == "" {
+		return s
+	}
+	home := strings.TrimRight(m.found.Env.Home, `/\`)
+	s = strings.ReplaceAll(s, home+"/", "~/")
+	return strings.ReplaceAll(s, home+`\`, `~\`)
+}
+
+func (m *Model) review(width int) content {
+	head := []string{m.theme.strong("Review"), m.theme.dim("Nothing is downloaded or written until you press enter."), ""}
+	if m.found != nil && len(m.steps) == 0 {
+		// Detection can take away a tool that was the only one chosen.
+		return content{head: head, list: []string{m.theme.fg(amber, "! Nothing to install. Press esc and choose a tool.")}, focus: -1}
+	}
+	if len(m.steps) == 0 {
+		return content{head: head, list: []string{m.spinner() + " " + m.theme.dim("Looking for what is installed…")}, focus: -1}
+	}
+	var list []string
+	for i, s := range m.steps {
+		p, _ := toolPaint(s.Tool)
+		list = append(list, m.theme.fg(p, fmt.Sprintf("%2d ", i+1))+m.theme.fg(bright, s.Title))
+		list = append(list, wrap(s.Command, "   ", width, m.theme.dim)...)
+		if len(s.Writes) > 0 {
+			list = append(list, wrap("writes "+m.short(strings.Join(s.Writes, ", ")), "   ", width, m.theme.dim)...)
+		}
+	}
+	return content{head: head, list: list, focus: -1}
+}
+
+func clock(d time.Duration) string {
+	switch {
+	case d < 10*time.Second:
+		return fmt.Sprintf("%.1fs", d.Seconds())
+	case d < time.Minute:
+		return fmt.Sprintf("%ds", int(d/time.Second))
+	}
+	s := int(d / time.Second)
+	return fmt.Sprintf("%dm%02ds", s/60, s%60)
+}
+
+// eighths fill a cell from the left.
+var eighths = []string{"", "▏", "▎", "▍", "▌", "▋", "▊", "▉", "█"}
+
+// bar draws the part from a to b, in cells, of a bar of width w. The edges are
+// drawn to an eighth of a cell; a cell filled from the right is the reverse of a
+// cell filled from the left, which leaves the terminal's background unpainted.
+func (m *Model) bar(a, b float64, w int, p, q paint, track string) string {
+	var out strings.Builder
+	for i := range w {
+		from, to := clamp01(a-float64(i)), clamp01(b-float64(i))
+		cell := lipgloss.NewStyle().Foreground(m.theme.mix(p, q, float64(i)/float64(w-1)))
+		start, end := int(math.Round(from*8)), int(math.Round(to*8))
+		switch {
+		case end <= start:
+			out.WriteString(m.theme.dim(track))
+		case start == 0:
+			out.WriteString(cell.Render(eighths[end]))
+		case end == 8:
+			out.WriteString(cell.Reverse(true).Render(eighths[start]))
+		default:
+			out.WriteString(cell.Render("▌"))
+		}
+	}
+	return out.String()
+}
+
+func (m *Model) stepBar(s engine.Step, r *stepRun, w int) string {
+	p, q := toolPaint(s.Tool)
+	line := func() string {
+		var out strings.Builder
+		for i := range w {
+			out.WriteString(lipgloss.NewStyle().Foreground(m.theme.mix(p, q, float64(i)/float64(w-1))).Render("━"))
+		}
+		return out.String()
+	}
+	switch r.status {
+	case engine.Running:
+		if !m.cfg.Motion {
+			return lipgloss.NewStyle().Foreground(m.theme.color(p)).Render(strings.Repeat("▒", w))
+		}
+		// The engine reports no amount of work, so the bar only says "busy".
+		size := float64(w) * 0.35
+		k := float64(m.now.Sub(r.start)%(1300*time.Millisecond)) / float64(1300*time.Millisecond)
+		at := easeInOut(k)*(float64(w)+size) - size
+		return m.bar(at, at+size, w, p, q, "─")
+	case engine.Done:
+		if m.cfg.Motion && m.since(r.end, fillFor) {
+			return m.bar(0, easeOut(float64(m.now.Sub(r.end))/float64(fillFor))*float64(w), w, p, q, "─")
+		}
+		return line()
+	case engine.Failed:
+		return m.theme.fg(coral, strings.Repeat("╌", w))
+	}
+	return "" // waiting and skipped steps have only their mark
+}
+
+func (m *Model) stateMark(s engine.Status) string {
+	switch s {
+	case engine.Running:
+		return m.theme.fg(cyan, m.spinner())
+	case engine.Done:
+		return m.theme.fg(mint, "✓")
+	case engine.Failed:
+		return m.theme.fg(coral, "✕")
+	case engine.Skipped:
+		return m.theme.dim("–")
+	}
+	return m.theme.dim("○")
+}
+
+func (m *Model) progress(width int) content {
+	barW := max(min(width-46, 24), 10)
+	titleW := min(width-2-barW-7, 44)
+	done, focus := 0, -1
+	var list []string
+	air := len(m.steps)*2+4 <= m.layout().bodyRows()
+	for _, s := range m.steps {
+		r := m.runs[s.ID]
+		title := lipgloss.NewStyle().MaxWidth(titleW).Render(s.Title)
+		elapsed := ""
+		switch r.status {
+		case engine.Done:
+			done++
+			elapsed = clock(r.end.Sub(r.start))
+		case engine.Failed:
+			if !r.start.IsZero() {
+				elapsed = clock(r.end.Sub(r.start))
+			}
+		case engine.Running:
+			title = m.theme.strong(title)
+			elapsed = clock(m.now.Sub(r.start))
+		case engine.Waiting:
+			title = m.theme.dim(title)
+		case engine.Skipped:
+			title = m.theme.dim(title)
+		}
+		list = append(list, m.stateMark(r.status)+" "+pad(title, titleW)+" "+
+			pad(m.stepBar(s, r, barW), barW)+" "+m.theme.dim(fmt.Sprintf("%5s", elapsed)))
+		text := ""
+		switch {
+		case r.status == engine.Running:
+			focus = len(list)
+			if n := len(r.lines); n > 0 {
+				text = r.lines[n-1]
+			}
+		case r.status == engine.Failed:
+			text = r.message
+			if focus < 0 && !m.running {
+				focus = len(list)
+			}
+		}
+		if text != "" || r.status == engine.Running {
+			list = append(list, "  "+m.theme.dim(lipgloss.NewStyle().MaxWidth(width-2).Render(clean(m.short(text)))))
+			if r.status == engine.Running {
+				focus = len(list) - 1
+			}
+		} else if air {
+			list = append(list, "")
+		}
+	}
+	title := "Installing"
+	switch {
+	case m.leaving:
+		title = "Stopping"
+	case !m.running:
+		title = "Finished"
+	}
+	end := m.now
+	if !m.running {
+		end = m.ended
+	}
+	right := m.theme.dim(fmt.Sprintf("%d of %d done   %s", done, len(m.steps), clock(end.Sub(m.began))))
+	left := m.theme.strong(title)
+	// The total ends where the step times end.
+	full := 2 + titleW + 1 + barW + 1 + 5
+	return content{head: []string{pad(left, full-lipgloss.Width(right)) + right, ""}, list: list, focus: focus}
+}
+
+func clean(s string) string { return strings.ReplaceAll(s, "\t", "  ") }
+
+func (m *Model) outcome(width int) content {
+	r := m.report()
+	head := []string{m.theme.fg(mint, "✓ ") + m.theme.gradient("Everything is ready", mint, lilac), ""}
+	if !r.OK {
+		head[0] = m.theme.fg(coral, "✕ ") + m.theme.strong("Some steps did not finish")
+	}
+	var list []string
+	text := func(s string) string { return m.theme.fg(bright, s) }
+	// A missing PATH entry breaks the clients, so it comes first.
+	for _, dir := range r.MissingPath {
+		warn := wrap(m.short(dir)+" is not in PATH. Add it, then restart your clients.", "  ", width,
+			func(s string) string { return m.theme.fg(amber, s) })
+		warn[0] = m.theme.fg(amber, "! ") + strings.TrimPrefix(warn[0], "  ")
+		list = append(list, warn...)
+		list = append(list, wrap("Clients start hypercoop by name and cannot find it until you do.", "  ", width, m.theme.dim)...)
+		list = append(list, "")
+	}
+	for _, f := range r.Failures {
+		list = append(list, m.theme.fg(coral, "✕ ")+m.theme.strong(f.Title))
+		lines := m.runs[f.ID].lines
+		for _, line := range lines[max(len(lines)-5, 0):] {
+			list = append(list, m.theme.dim("  │ "+clean(m.short(line))))
+		}
+		if f.Message != "" {
+			list = append(list, wrap(clean(f.Message), "  ", width, text)...)
+		}
+		list = append(list, "  "+m.theme.dim("Run it by hand:"))
+		list = append(list, wrap(f.Command, "  ", width, func(s string) string { return m.theme.fg(cyan, s) })...)
+		list = append(list, "")
+	}
+	// The tools stand side by side, so the result fits a small window.
+	column := width / 2
+	var blocks [][]string
+	for _, t := range r.Tools {
+		p, q := toolPaint(t.Tool)
+		name := m.theme.gradient(t.Tool.Name(), p, q)
+		var b []string
+		switch {
+		case t.Unavailable != "":
+			b = append(b, m.theme.dim("– ")+name)
+			b = append(b, wrap("unavailable. "+t.Unavailable, "  ", column-1, m.theme.dim)...)
+		default:
+			mark := m.theme.fg(mint, "✓ ")
+			unfinished := slices.ContainsFunc(t.Clients, func(c engine.ClientReport) bool { return c.Status != engine.Done })
+			if t.State == "not installed" || unfinished {
+				mark = m.theme.fg(coral, "✕ ")
+			}
+			b = append(b, mark+name)
+			b = append(b, wrap(t.State, "  ", column-1, m.theme.dim)...)
+		}
+		for _, c := range t.Clients {
+			state, mark := "not set up", m.theme.dim("–")
+			switch c.Status {
+			case engine.Done:
+				state, mark = "ready", m.theme.fg(mint, "✓")
+			case engine.Failed:
+				state, mark = "failed", m.theme.fg(coral, "✕")
+			}
+			b = append(b, "  "+mark+" "+pad(c.Client.Name(), 13)+m.theme.dim(state))
+		}
+		blocks = append(blocks, b)
+	}
+	for i := 0; ; i++ {
+		row, more := "", false
+		for n, b := range blocks {
+			if i < len(b) {
+				more = true
+				row += strings.Repeat(" ", max(n*column-lipgloss.Width(row), 0)) + b[i]
+			}
+		}
+		if !more {
+			break
+		}
+		list = append(list, row)
+	}
+	if len(r.Notes) > 0 {
+		list = append(list, "", m.theme.strong("Notes"))
+		for _, n := range r.Notes {
+			list = append(list, wrap(n, "  ", width, m.theme.dim)...)
+		}
+	}
+	list = append(list, "", m.theme.strong("Next"))
+	if len(r.Restart) > 0 {
+		names := make([]string, len(r.Restart))
+		for i, c := range r.Restart {
+			names[i] = c.Name()
+		}
+		list = append(list, wrap("Restart "+strings.Join(names, ", ")+".", "  ", width, text)...)
+	}
+	for _, t := range r.Tools {
+		if t.Unavailable == "" {
+			list = append(list, "  "+m.theme.dim("Update "+t.Tool.Name()+" with ")+m.theme.fg(cyan, t.Tool.Update()))
+		}
+	}
+	return content{head: head, list: list, focus: -1}
+}

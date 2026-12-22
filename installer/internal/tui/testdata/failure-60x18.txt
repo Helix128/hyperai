@@ -1,0 +1,18 @@
+    ██   ██
+   ██▄▄▄▀█    HyperAI
+   ██▀▀▀▀█    Tools › Clients › Review › Install › Result
+  ██   ██
+
+  ✕ Some steps did not finish
+
+  ! ~/.local/bin is not in PATH. Add it, then restart your
+    clients.
+    Clients start hypercoop by name and cannot find it
+    until you do.
+
+  ✕ Install Hypercoop
+    │ Downloading hypercoop
+    │ Checksum mismatch
+    ↓ 15 more
+
+  r retry   ↑↓ scroll   q quit

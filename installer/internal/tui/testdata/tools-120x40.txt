@@ -1,0 +1,40 @@
+
+
+
+
+
+
+                        ██   ██
+                       ██▄▄▄▀█    HyperAI
+                       ██▀▀▀▀█    Tools › Clients › Review › Install › Result
+                      ██   ██
+
+                      Choose tools
+                      Use both together, or one alone.
+
+                      ▌ ◉ Hypercompact    not installed
+                      ▌   Shortens tool output and saves the original.
+
+                        ◉ Hypercoop       not installed
+                          Splits work into reviewed tasks in Git worktrees.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                      ↑↓ move   space select   enter continue   q quit
+
+
+
+
+
+

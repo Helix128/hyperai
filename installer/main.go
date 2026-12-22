@@ -17,6 +17,7 @@ import (
 
 	"github.com/Helix128/hyperai/installer/internal/engine"
 	"github.com/Helix128/hyperai/installer/internal/plain"
+	"github.com/Helix128/hyperai/installer/internal/tui"
 )
 
 const usage = `Usage: hyperai [flags]
@@ -30,6 +31,9 @@ Installs Hypercompact, Hypercoop or both, and sets them up for your clients.
   --scripts DIR                         read the tool install scripts from DIR
                                         instead of downloading them
   --help                                print this help
+
+In a terminal, without --yes and --dry-run, a screen asks what to install.
+HYPERAI_NO_MOTION=1 turns its animation off and NO_COLOR its colors.
 
 Exit codes: 0 all done, 1 a step failed, 2 wrong use or --yes missing,
 130 interrupted or output closed.
@@ -102,10 +106,19 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) int {
 	if !filepath.IsAbs(home) {
 		return wrong("the home directory %q is not an absolute path.", home)
 	}
-	s := engine.Detect(ctx, engine.Env{
+	env := engine.Env{
 		Home: home, Path: os.Getenv("PATH"), OS: runtime.GOOS, Arch: runtime.GOARCH,
 		Vars: os.Environ(), Scripts: *scripts,
-	})
+	}
+	// The screen needs a person at a terminal; the flags that answer for them
+	// keep the plain lines.
+	if !*yes && !*dryRun && os.Getenv("TERM") != "dumb" && isTerminal(os.Stdin) && isTerminal(os.Stdout) {
+		return tui.Run(ctx, tui.Options{
+			Env: env, Tools: chosenTools, Clients: chosenClients,
+			Motion: os.Getenv("HYPERAI_NO_MOTION") != "1",
+		}, os.Stdin, os.Stdout, errOut)
+	}
+	s := engine.Detect(ctx, env)
 	if ctx.Err() != nil {
 		return 130
 	}

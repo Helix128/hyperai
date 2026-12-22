@@ -1,0 +1,40 @@
+
+
+
+
+
+
+                        ██   ██
+                       ██▄▄▄▀█    HyperAI
+                       ██▀▀▀▀█    Tools › Clients › Review › Install › Result
+                      ██   ██
+
+                      Installing                                               1 of 12 done   0.0s
+
+                      ✓ Install Hypercompact                        ━━━━━━━━━━━━━━━━━━━━━━━━  0.0s
+                      ◆ Install Hypercoop                           ▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒  0.0s
+                        Downloading hypercoop
+                      ○ Set up Hypercompact for Claude Code
+                      ○ Check Hypercompact for Claude Code
+                      ○ Set up Hypercompact for Codex CLI
+                      ○ Check Hypercompact for Codex CLI
+                      ○ Set up Hypercoop for Claude Code
+                      ○ Add Hypercoop rules for Claude Code
+                      ○ Check Hypercoop for Claude Code
+                      ○ Set up Hypercoop for Codex CLI
+                      ○ Add Hypercoop rules for Codex CLI
+                      ○ Check Hypercoop for Codex CLI
+
+
+
+
+
+
+
+                      q stop
+
+
+
+
+
+

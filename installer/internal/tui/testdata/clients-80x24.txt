@@ -1,0 +1,24 @@
+
+    ██   ██
+   ██▄▄▄▀█    HyperAI
+   ██▀▀▀▀█    Tools › Clients › Review › Install › Result
+  ██   ██
+
+  Choose clients
+  The clients found here are already selected.
+
+  ▌ ◉ Claude Code     found
+    ◉ Codex CLI       found
+    ○ OpenCode        not found
+    ○ Antigravity     not found
+
+
+
+
+
+
+
+
+
+  space select   enter continue   esc back   q quit
+
