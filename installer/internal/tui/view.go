@@ -79,7 +79,7 @@ func (m *Model) small() string {
 	case m.leaving:
 		lines = []string{"Stopping the running steps…"}
 	case m.confirm:
-		lines = []string{"Stop the installation?", "y stop   n keep going"}
+		lines = []string{"Stop the " + m.words().stop + "?", "y stop   n keep going"}
 	}
 	for i := range lines {
 		lines[i] = fit(lines[i], m.width)
@@ -127,12 +127,12 @@ func (m *Model) header() []string {
 	rows := c.lines(m.theme.plain())
 	rows[1] += "  " + m.theme.strong("HyperAI")
 
-	names := []string{"Tools", "Clients", "Review", "Install", "Result"}
+	names := []string{"Tools", "Clients", "Review", m.words().step, "Result"}
 	for i, n := range names {
 		switch {
 		case screen(i) == m.screen:
 			names[i] = look{fg: m.theme.color(bright), bold: true, underline: true}.render(n)
-		case screen(i) < m.screen:
+		case screen(i) < m.screen && (screen(i) != clientsScreen || m.needsClients()):
 			names[i] = m.theme.fg(mint, n)
 		default:
 			names[i] = m.theme.dim(n)
@@ -149,7 +149,7 @@ func (m *Model) footer(scrollable bool) string {
 	case m.leaving:
 		return m.theme.fg(amber, "Stopping the running steps…")
 	case m.confirm:
-		return look{fg: m.theme.color(amber), bold: true}.render("Stop the installation?") + "  " +
+		return look{fg: m.theme.color(amber), bold: true}.render("Stop the "+m.words().stop+"?") + "  " +
 			join(key("y", "stop"), key("n", "keep going"))
 	}
 	hints := func(before []string, after ...string) string {
@@ -160,11 +160,22 @@ func (m *Model) footer(scrollable bool) string {
 	}
 	switch m.screen {
 	case toolsScreen:
-		return join(key("↑↓", "move"), key("space", "select"), key("enter", "continue"), key("q", "quit"))
+		change := key("space", "select")
+		if m.installed(engine.Tools[m.cursor]) {
+			change = key("←→", "change")
+		}
+		return join(key("↑↓", "move"), change, key("enter", "continue"), key("q", "quit"))
 	case clientsScreen:
 		return join(key("space", "select"), key("enter", "continue"), key("esc", "back"), key("q", "quit"))
 	case reviewScreen:
-		return hints([]string{key("enter", "install")}, key("esc", "back"), key("q", "quit"))
+		accept := key("enter", strings.ToLower(m.words().step))
+		switch {
+		case m.removes():
+			accept = key("y", "confirm")
+		case m.words() == wording[""]:
+			accept = key("enter", "continue")
+		}
+		return hints([]string{accept}, key("esc", "back"), key("q", "quit"))
 	case progressScreen:
 		return hints(nil, key("q", "stop"))
 	}
@@ -281,46 +292,107 @@ func (m *Model) spinner() string {
 
 func pad(s string, n int) string { return s + strings.Repeat(" ", max(n-lipgloss.Width(s), 0)) }
 
+// status is what is known about a tool.
+func (m *Model) status(t engine.Tool) string {
+	if m.found == nil {
+		return m.spinner() + " looking"
+	}
+	switch ts := m.found.Tools[t]; {
+	case ts.Unavailable != "":
+		return "unavailable"
+	case ts.Installed && ts.Version != "unknown":
+		return "installed " + ts.Version
+	case ts.Installed:
+		return "installed"
+	}
+	return "not installed"
+}
+
+// actions lists what an installed tool offers, the current one in brackets.
+func (m *Model) actions(t engine.Tool, p paint) string {
+	var out strings.Builder
+	for i, o := range offers {
+		if i == m.pick[t] {
+			out.WriteString(m.theme.dim("[") + look{fg: m.theme.color(p), bold: true}.render(o.name) + m.theme.dim("]"))
+		} else {
+			out.WriteString(" " + m.theme.dim(o.name) + " ")
+		}
+	}
+	return out.String()
+}
+
+// setUpFor says which clients an installed tool is set up for.
+func (m *Model) setUpFor(t engine.Tool, width int) string {
+	var on []engine.Client
+	for _, c := range engine.Clients {
+		if m.found.Tools[t].Clients[c] {
+			on = append(on, c)
+		}
+	}
+	if len(on) == 0 {
+		return "Not set up for any client"
+	}
+	s := "Set up for " + names(on)
+	if lipgloss.Width(s) > width {
+		s = "For " + names(on)
+	}
+	return s
+}
+
 func (m *Model) toolList() content {
 	what := map[engine.Tool]string{
 		engine.Compact: "Shortens tool output and saves the original.",
 		engine.Coop:    "Splits work into reviewed tasks in Git worktrees.",
 	}
-	rowOf := func(i int) int { return i * 3 }
-	a, _ := toolPaint(engine.Tools[m.cursor])
-	var list []string
+	width := m.layout().width - 6
+	// A block is a tool's rows without the cursor bar; a blank row follows it.
+	blocks, starts, at := make([][]string, len(engine.Tools)), make([]int, len(engine.Tools)), 0
 	for i, t := range engine.Tools {
 		p, q := toolPaint(t)
-		status := m.spinner() + " looking"
-		if m.found != nil {
-			switch ts := m.found.Tools[t]; {
-			case ts.Installed && ts.Version != "unknown":
-				status = "installed " + ts.Version
-			case ts.Installed:
-				status = "installed"
-			default:
-				status = "not installed"
+		name := pad(m.theme.gradient(t.Name(), p, q), 16) + m.theme.dim(m.status(t))
+		if m.installed(t) {
+			blocks[i] = []string{"    " + name, "    " + m.theme.dim(m.setUpFor(t, width)), "    " + m.actions(t, p)}
+			if i == m.cursor {
+				blocks[i] = append(blocks[i], "    "+m.theme.fg(bright, offers[m.pick[t]].about))
 			}
+		} else {
+			box, about := m.box(m.tools[t], p), what[t]
+			if why := m.unavailable(t); why != "" {
+				box, about = m.theme.dim("[-]"), why
+			}
+			blocks[i] = []string{box + " " + name, "    " + m.theme.dim(about)}
 		}
-		box := m.box(m.tools[t], p)
-		about := what[t]
-		if why := m.unavailable(t); why != "" {
-			box, status, about = m.theme.dim("[-]"), "unavailable", why
-		}
-		name := m.theme.gradient(t.Name(), p, q)
-		list = append(list,
-			m.cursorCell(rowOf(i), rowOf, 2, a)+" "+box+" "+pad(name, 16)+m.theme.dim(status),
-			m.cursorCell(rowOf(i)+1, rowOf, 2, a)+"     "+m.theme.dim(about),
-			m.cursorCell(rowOf(i)+2, rowOf, 2, a))
+		starts[i], at = at, at+len(blocks[i])+1
 	}
+	rowOf := func(i int) int { return starts[i] }
+	a, _ := toolPaint(engine.Tools[m.cursor])
+	height := len(blocks[m.cursor])
+	var list []string
+	for i, b := range blocks {
+		for _, row := range append(b, "") {
+			line := m.cursorCell(len(list), rowOf, height, a)
+			if row != "" {
+				line += " " + row
+			}
+			list = append(list, line)
+		}
+		if i == len(blocks)-1 {
+			list = list[:len(list)-1]
+		}
+	}
+	about := m.theme.dim("Use both together, or one alone.")
 	if m.notice != "" {
-		list = append(list, m.theme.fg(amber, "! "+m.notice))
+		about = m.theme.fg(amber, "! "+m.notice)
 	}
-	return content{head: []string{m.theme.strong("Choose tools"), m.theme.dim("Use both together, or one alone."), ""}, list: list, focus: -1}
+	return content{head: []string{m.theme.strong("Choose tools"), about, ""}, list: list, focus: -1}
 }
 
 func (m *Model) clientList() content {
 	rowOf := func(i int) int { return i }
+	var setUp map[engine.Client]bool
+	if m.found != nil {
+		setUp = m.setUp()
+	}
 	var list []string
 	for i, c := range engine.Clients {
 		status := m.spinner() + " looking"
@@ -330,16 +402,27 @@ func (m *Model) clientList() content {
 				status = "found"
 			}
 		}
+		status = m.theme.dim(status)
+		switch {
+		case setUp[c] && m.clients[c]:
+			status += m.theme.dim(", set up")
+		case setUp[c]:
+			status += m.theme.dim(", ") + m.theme.fg(amber, "will be removed")
+		}
 		name := pad(c.Name(), 16)
 		if i == m.cursor {
 			name = m.theme.strong(name)
 		}
-		list = append(list, m.cursorCell(i, rowOf, 1, cyan)+" "+m.box(m.clients[c], mint)+" "+name+m.theme.dim(status))
+		list = append(list, m.cursorCell(i, rowOf, 1, cyan)+" "+m.box(m.clients[c], mint)+" "+name+status)
 	}
-	if m.found != nil && len(m.choice().Clients) == 0 {
-		list = append(list, "", m.theme.fg(amber, "! No client chosen: the tools are installed only."))
+	if c := m.choice(); m.found != nil && len(c.Clients) == 0 && len(c.Remove) == 0 {
+		list = append(list, "", m.theme.fg(amber, "! No client chosen: no client is set up."))
 	}
-	return content{head: []string{m.theme.strong("Choose clients"), m.theme.dim("The clients found here are already selected."), ""}, list: list, focus: -1}
+	about := "The clients found here are already selected."
+	if len(setUp) > 0 {
+		about = "The clients already set up are selected."
+	}
+	return content{head: []string{m.theme.strong("Choose clients"), m.theme.dim(about), ""}, list: list, focus: -1}
 }
 
 // wrap breaks s into indented rows of at most width columns.
@@ -362,23 +445,76 @@ func (m *Model) short(s string) string {
 }
 
 func (m *Model) review(width int) content {
-	head := []string{m.theme.strong("Review"), m.theme.dim("Nothing is downloaded or written until you press enter."), ""}
-	if m.found != nil && len(m.steps) == 0 {
-		// Detection can take away a tool that was the only one chosen.
-		return content{head: head, list: []string{m.theme.fg(amber, "! Nothing to install. Press esc and choose a tool.")}, focus: -1}
-	}
+	title := m.theme.strong("Review")
+	head := []string{title, m.theme.dim("Nothing is downloaded or written until you press enter."), ""}
 	if len(m.steps) == 0 {
-		return content{head: head, list: []string{m.spinner() + " " + m.theme.dim("Looking for what is installed…")}, focus: -1}
+		return content{head: head, list: []string{m.theme.fg(amber, "! Nothing to do. Press esc and change a choice.")}, focus: -1}
 	}
-	var list []string
-	for i, s := range m.steps {
-		p, _ := toolPaint(s.Tool)
-		list = append(list, m.theme.fg(p, fmt.Sprintf("%2d ", i+1))+m.theme.fg(bright, s.Title))
-		list = append(list, wrap(s.Command, "   ", width, m.theme.dim)...)
-		if len(s.Writes) > 0 {
-			list = append(list, wrap("writes "+m.short(strings.Join(s.Writes, ", ")), "   ", width, m.theme.dim)...)
+	removing := m.removes()
+	if removing {
+		head = []string{title}
+		head = append(head, wrap(m.question(), "", width, func(s string) string {
+			return look{fg: m.theme.color(amber), bold: true}.render(s)
+		})...)
+		head = append(head, m.theme.dim("Press y to go ahead. Nothing changes before that."), "")
+	}
+
+	var change, remove []engine.Step
+	for _, s := range m.steps {
+		if len(s.Removes) > 0 || slices.Contains(m.choice().Remove, s.Client) {
+			remove = append(remove, s)
+		} else {
+			change = append(change, s)
 		}
 	}
+
+	var list, stays []string
+	stay := func(s string) { stays = append(stays, wrap(s, "   ", width, m.theme.dim)...) }
+	chosen := m.choice().Tools
+	for _, t := range engine.Tools {
+		if !m.installed(t) {
+			continue
+		}
+		ts := m.found.Tools[t]
+		switch {
+		case !slices.Contains(chosen, t):
+			stay(t.Name() + " " + strings.TrimPrefix(ts.Version, "unknown") + ", left as it is.")
+		case m.action(t) == engine.Uninstall && ts.UpdateFirst:
+			list = append(list, wrap(t.Name()+" is updated first: this version cannot uninstall itself.", "", width,
+				func(s string) string { return m.theme.fg(amber, s) })...)
+		case m.action(t) == engine.Repair && slices.ContainsFunc(m.choice().Remove, func(c engine.Client) bool { return ts.Clients[c] }):
+			stay(t.Name() + " itself stays installed.")
+		}
+	}
+	if m.has(engine.Uninstall) {
+		stay("Saved data, edited files and your projects.")
+	}
+	number := 0 // steps are numbered as they are shown
+	show := func(steps []engine.Step) {
+		for _, s := range steps {
+			number++
+			p, _ := toolPaint(s.Tool)
+			list = append(list, m.theme.fg(p, fmt.Sprintf("%2d ", number))+m.theme.fg(bright, s.Title))
+			list = append(list, wrap(s.Command, "   ", width, m.theme.dim)...)
+			if len(s.Writes) > 0 {
+				list = append(list, wrap("writes "+m.short(strings.Join(s.Writes, ", ")), "   ", width, m.theme.dim)...)
+			}
+			if len(s.Removes) > 0 {
+				list = append(list, wrap("removes "+m.short(strings.Join(s.Removes, ", ")), "   ", width, m.theme.dim)...)
+			}
+		}
+	}
+	group := func(name string, any bool) {
+		if any && (removing || len(stays) > 0) {
+			list = append(list, m.theme.strong(name))
+		}
+	}
+	group("Install or change", len(change) > 0)
+	show(change)
+	group("Remove", len(remove) > 0)
+	show(remove)
+	group("Stays", len(stays) > 0)
+	list = append(list, stays...)
 	return content{head: head, list: list, focus: -1}
 }
 
@@ -514,7 +650,7 @@ func (m *Model) progress(width int) content {
 			list = append(list, "")
 		}
 	}
-	title := "Installing"
+	title := m.words().doing
 	switch {
 	case m.leaving:
 		title = "Stopping"
@@ -536,14 +672,18 @@ func clean(s string) string { return strings.ReplaceAll(s, "\t", "  ") }
 
 func (m *Model) outcome(width int) content {
 	r := m.report()
-	head := []string{m.theme.fg(mint, "✓ ") + m.theme.gradient("Everything is ready", mint, lilac), ""}
+	head := []string{m.theme.fg(mint, "✓ ") + m.theme.gradient(m.words().done, mint, lilac), ""}
 	if !r.OK {
 		head[0] = m.theme.fg(coral, "✕ ") + m.theme.strong("Some steps did not finish")
 	}
 	var list []string
 	text := func(s string) string { return m.theme.fg(bright, s) }
 	// A missing PATH entry breaks the clients, so it comes first.
-	for _, dir := range r.MissingPath {
+	missing := r.MissingPath
+	if !m.has(engine.Install, engine.Update, engine.Repair) {
+		missing = nil // nothing is left to find in PATH
+	}
+	for _, dir := range missing {
 		warn := wrap(m.short(dir)+" is not in PATH. Add it, then restart your clients.", "  ", width,
 			func(s string) string { return m.theme.fg(amber, s) })
 		warn[0] = m.theme.fg(amber, "! ") + strings.TrimPrefix(warn[0], "  ")
@@ -576,19 +716,26 @@ func (m *Model) outcome(width int) content {
 			b = append(b, m.theme.dim("– ")+name)
 			b = append(b, wrap("unavailable. "+t.Unavailable, "  ", column-1, m.theme.dim)...)
 		default:
+			said, done := m.said(t)
 			mark := m.theme.fg(mint, "✓ ")
-			unfinished := slices.ContainsFunc(t.Clients, func(c engine.ClientReport) bool { return c.Status != engine.Done })
-			if t.State == "not installed" || unfinished {
+			if !done {
 				mark = m.theme.fg(coral, "✕ ")
 			}
 			b = append(b, mark+name)
-			b = append(b, wrap(t.State, "  ", column-1, m.theme.dim)...)
+			b = append(b, wrap(said, "  ", column-1, m.theme.dim)...)
 		}
 		for _, c := range t.Clients {
+			gone := m.action(t.Tool) == engine.Uninstall || slices.Contains(m.choice().Remove, c.Client)
 			state, mark := "not set up", m.theme.dim("–")
+			if gone {
+				state = "not removed"
+			}
 			switch c.Status {
 			case engine.Done:
 				state, mark = "ready", m.theme.fg(mint, "✓")
+				if gone {
+					state = "removed"
+				}
 			case engine.Failed:
 				state, mark = "failed", m.theme.fg(coral, "✕")
 			}
@@ -609,24 +756,59 @@ func (m *Model) outcome(width int) content {
 		}
 		list = append(list, row)
 	}
+	if m.has(engine.Uninstall) {
+		list = append(list, "")
+		list = append(list, wrap("Saved data, edited files and your projects are kept.", "", width, text)...)
+	}
 	if len(r.Notes) > 0 {
 		list = append(list, "", m.theme.strong("Notes"))
 		for _, n := range r.Notes {
 			list = append(list, wrap(n, "  ", width, m.theme.dim)...)
 		}
 	}
-	list = append(list, "", m.theme.strong("Next"))
-	if len(r.Restart) > 0 {
-		names := make([]string, len(r.Restart))
-		for i, c := range r.Restart {
-			names[i] = c.Name()
-		}
-		list = append(list, wrap("Restart "+strings.Join(names, ", ")+".", "  ", width, text)...)
+	var next []string
+	if restart := restarts(r, m.action); len(restart) > 0 {
+		next = append(next, wrap("Restart "+names(restart)+".", "  ", width, text)...)
 	}
 	for _, t := range r.Tools {
-		if t.Unavailable == "" {
-			list = append(list, "  "+m.theme.dim("Update "+t.Tool.Name()+" with ")+m.theme.fg(cyan, t.Tool.Update()))
+		if t.Unavailable == "" && m.action(t.Tool) != engine.Uninstall {
+			next = append(next, "  "+m.theme.dim("Update "+t.Tool.Name()+" with ")+m.theme.fg(cyan, t.Tool.Update()))
 		}
 	}
+	if len(next) > 0 {
+		list = append(append(list, "", m.theme.strong("Next")), next...)
+	}
 	return content{head: head, list: list, focus: -1}
+}
+
+// said is what happened to a tool, and whether all of it did.
+func (m *Model) said(t engine.ToolReport) (string, bool) {
+	done := true
+	for _, s := range m.steps {
+		if s.Tool == t.Tool && m.runs[s.ID].status != engine.Done {
+			done = false
+		}
+	}
+	a := m.action(t.Tool)
+	switch {
+	case a == engine.Install:
+		unfinished := slices.ContainsFunc(t.Clients, func(c engine.ClientReport) bool { return c.Status != engine.Done })
+		return t.State, t.State != "not installed" && !unfinished
+	case !done:
+		return strings.ToLower(wording[a].step) + " not finished", false
+	case a == engine.Repair && slices.ContainsFunc(m.choice().Remove, func(c engine.Client) bool { return m.found.Tools[t.Tool].Clients[c] }):
+		return "changes made", true
+	}
+	return strings.ToLower(wording[a].done), true
+}
+
+// restarts is the clients to restart, without those that only lost a tool that
+// was uninstalled.
+func restarts(r engine.Report, action func(engine.Tool) engine.Action) []engine.Client {
+	return slices.DeleteFunc(slices.Clone(r.Restart), func(c engine.Client) bool {
+		return !slices.ContainsFunc(r.Tools, func(t engine.ToolReport) bool {
+			return action(t.Tool) != engine.Uninstall &&
+				slices.Contains(t.Clients, engine.ClientReport{Client: c, Status: engine.Done})
+		})
+	})
 }

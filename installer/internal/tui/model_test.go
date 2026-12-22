@@ -270,23 +270,14 @@ func TestFailureAndRetry(t *testing.T) {
 	}
 }
 
-func TestLateDetection(t *testing.T) {
-	h := newHarness(t, false, 80, 24)
+// What is found sets the clients, and those touched keep their value.
+func TestClientsFollowDetection(t *testing.T) {
+	h := ready(t)
+	h.press("enter", "down", "space", "esc") // Codex CLI turned off by hand
 	h.press("enter")
-	h.has("looking")
-	h.press("down", "space") // Codex CLI chosen by hand before anything is known
-	h.press("down", "space", "space")
-	h.press("enter")
-	h.has("Looking for what is installed")
-	h.press("enter")
-	h.on(reviewScreen)
-	s := state()
-	s.Clients = map[engine.Client]bool{engine.Claude: true, engine.OpenCode: true}
-	h.send(foundMsg(s))
-	if c := h.m.choice(); fmt.Sprint(c.Clients) != "[claude codex]" {
-		t.Errorf("chose %v; what was touched must stay, the rest follows what was found", c.Clients)
+	if c := h.m.choice(); fmt.Sprint(c.Clients) != "[claude]" {
+		t.Errorf("chose %v", c.Clients)
 	}
-	h.has("Set up Hypercompact for Claude Code")
 }
 
 func TestUnavailable(t *testing.T) {
@@ -539,36 +530,42 @@ func TestTickRate(t *testing.T) {
 	}
 }
 
+// golden compares the screen with a file of testdata.
+func (h *harness) golden(size [2]int) func(string) {
+	t := h.t
+	return func(name string) {
+		t.Helper()
+		var rows []string
+		for _, r := range strings.Split(h.text(), "\n") {
+			rows = append(rows, strings.TrimRight(r, " "))
+		}
+		// Plan joins paths with the separator of the system under test.
+		got := strings.ReplaceAll(strings.Join(rows, "\n"), `\`, "/") + "\n"
+		path := filepath.Join("testdata", fmt.Sprintf("%s-%dx%d.txt", name, size[0], size[1]))
+		if *update {
+			if err := os.MkdirAll("testdata", 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(path, []byte(got), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		want, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got != strings.ReplaceAll(string(want), "\r\n", "\n") {
+			t.Errorf("%s differs:\n%s", path, got)
+		}
+	}
+}
+
 // Golden frames. Rewrite them with: go test ./internal/tui -update
 func TestGolden(t *testing.T) {
 	for _, size := range [][2]int{{60, 18}, {80, 24}, {120, 40}} {
 		h := newHarness(t, false, size[0], size[1])
 		h.send(foundMsg(state()))
-		golden := func(name string) {
-			t.Helper()
-			var rows []string
-			for _, r := range strings.Split(h.text(), "\n") {
-				rows = append(rows, strings.TrimRight(r, " "))
-			}
-			// Plan joins paths with the separator of the system under test.
-			got := strings.ReplaceAll(strings.Join(rows, "\n"), `\`, "/") + "\n"
-			path := filepath.Join("testdata", fmt.Sprintf("%s-%dx%d.txt", name, size[0], size[1]))
-			if *update {
-				if err := os.MkdirAll("testdata", 0o755); err != nil {
-					t.Fatal(err)
-				}
-				if err := os.WriteFile(path, []byte(got), 0o644); err != nil {
-					t.Fatal(err)
-				}
-			}
-			want, err := os.ReadFile(path)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if got != strings.ReplaceAll(string(want), "\r\n", "\n") {
-				t.Errorf("%s differs:\n%s", path, got)
-			}
-		}
+		golden := h.golden(size)
 		golden("tools")
 		h.press("enter")
 		golden("clients")

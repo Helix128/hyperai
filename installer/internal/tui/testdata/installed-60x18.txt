@@ -1,0 +1,18 @@
+    ▄██▀ ▄██▀
+   ▄███▄▄██▀   HyperAI
+   ███▀▀▀██    Tools › Clients › Review › Update › Result
+  ███  ███
+
+  Choose tools
+  Use both together, or one alone.
+
+  ▌     Hypercompact    installed 1.2.0
+  ▌     Set up for Claude Code, Codex CLI
+  ▌     [Update] Repair or modify  Uninstall  Leave as is
+  ▌     Gets the newest version. Your clients stay set up.
+
+        Hypercoop       installed 1.2.0
+        Set up for Claude Code
+        [Update] Repair or modify  Uninstall  Leave as is
+
+  ↑↓ move   ←→ change   enter continue   q quit

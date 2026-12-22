@@ -1,0 +1,40 @@
+
+
+
+
+
+
+                        ▄██▀ ▄██▀
+                       ▄███▄▄██▀   HyperAI
+                       ███▀▀▀██    Tools › Clients › Review › Uninstall › Result
+                      ███  ███
+
+                      Review
+                      Uninstall Hypercompact and Hypercoop?
+                      Press y to go ahead. Nothing changes before that.
+
+                      Remove
+                       1 uninstall Hypercompact
+                         hypercomp uninstall
+                         removes ~/.local/bin/hypercomp
+                       2 uninstall Hypercoop
+                         hypercoop uninstall
+                         removes ~/.local/bin/hypercoop
+                      Stays
+                         Saved data, edited files and your projects.
+
+
+
+
+
+
+
+
+
+                      y confirm   esc back   q quit
+
+
+
+
+
+

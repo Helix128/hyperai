@@ -1,0 +1,285 @@
+package tui
+
+import (
+	"fmt"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/Helix128/hyperai/installer/internal/engine"
+)
+
+// installed is a machine with both tools, set up for some clients.
+func installed() engine.State {
+	s := state()
+	for t, clients := range map[engine.Tool][]engine.Client{
+		engine.Compact: {engine.Claude, engine.Codex},
+		engine.Coop:    {engine.Claude},
+	} {
+		ts := s.Tools[t]
+		ts.Installed, ts.Version, ts.OnPath, ts.Clients = true, "1.2.0", true, map[engine.Client]bool{}
+		for _, c := range clients {
+			ts.Clients[c] = true
+		}
+		s.Tools[t] = ts
+	}
+	s.Clients[engine.OpenCode] = true
+	return s
+}
+
+// fakePlan stands in for engine.Plan with the shapes the screen reads.
+func fakePlan(s engine.State, c engine.Choice) (steps []engine.Step) {
+	add := func(verb string, t engine.Tool, cl engine.Client, removes ...string) {
+		st := engine.Step{ID: verb + ":" + string(t), Title: verb + " " + t.Name(), Tool: t, Client: cl,
+			Command: t.Command() + " " + verb, Removes: removes}
+		if cl != "" {
+			st.ID += ":" + string(cl)
+			st.Title += " for " + cl.Name()
+		}
+		steps = append(steps, st)
+	}
+	for _, t := range c.Tools {
+		bin := filepath.ToSlash(s.Tools[t].Bin)
+		switch c.Action(s, t) {
+		case engine.Install:
+			add("install", t, "")
+		case engine.Update:
+			add("update", t, "")
+		case engine.Uninstall:
+			if s.Tools[t].UpdateFirst {
+				add("update", t, "")
+			}
+			if len(c.Remove) > 0 {
+				panic("an uninstall was planned with clients to keep the program for")
+			}
+			add("uninstall", t, "", bin)
+		case engine.Repair:
+			for _, cl := range engine.Clients {
+				switch {
+				case slices.Contains(c.Clients, cl):
+					add("setup", t, cl)
+				case slices.Contains(c.Remove, cl) && s.Tools[t].Clients[cl]:
+					add("remove", t, cl, "~/.settings")
+				}
+			}
+		}
+	}
+	return steps
+}
+
+func manage(t *testing.T, s engine.State, width, height int) *harness {
+	h := newHarness(t, false, width, height)
+	h.m.cfg.Plan = fakePlan
+	h.send(foundMsg(s))
+	return h
+}
+
+func (h *harness) lacks(words ...string) {
+	h.t.Helper()
+	for _, w := range words {
+		if strings.Contains(h.text(), w) {
+			h.t.Errorf("unwanted %q in:\n%s", w, h.text())
+		}
+	}
+}
+
+func chose(h *harness) string {
+	c := h.m.choice()
+	var out []string
+	for _, t := range c.Tools {
+		out = append(out, string(t)+"="+string(c.Action(*h.m.found, t)))
+	}
+	return fmt.Sprint(out, c.Clients, c.Remove)
+}
+
+var arrows = map[string]tea.KeyPressMsg{"left": {Code: tea.KeyLeft}, "right": {Code: tea.KeyRight}}
+
+func init() {
+	for k, v := range arrows {
+		keys[k] = v
+	}
+}
+
+func TestInstalledRows(t *testing.T) {
+	h := manage(t, installed(), 80, 24)
+	h.has("installed 1.2.0", "Set up for Claude Code, Codex CLI", "[Update]", "Repair or modify",
+		"Uninstall", "Leave as is", "Gets the newest version", "←→ change")
+	h.lacks("[x]")
+	if got := chose(h); got != "[compact=update coop=update] [] []" {
+		t.Errorf("default is %s", got)
+	}
+	for _, step := range []struct{ key, want, says string }{
+		{"right", "[Repair or modify]", "add or remove clients"},
+		{"l", "[Uninstall]", "Saved data and your projects stay"},
+		{"right", "[Leave as is]", "Nothing about this tool changes"},
+		{"right", "[Leave as is]", ""},
+		{"h", "[Uninstall]", ""},
+		{"left", "[Repair or modify]", ""},
+		{"space", "[Uninstall]", ""},
+		{"space", "[Leave as is]", ""},
+		{"space", "[Update]", ""},
+		{"left", "[Update]", ""},
+	} {
+		h.press(step.key)
+		h.has(step.want, step.says)
+	}
+	// All left as is: there is nothing to continue with.
+	h.press("left", "right", "right", "right", "down", "right", "right", "right", "enter")
+	h.on(toolsScreen)
+	h.has("Nothing to do")
+}
+
+func TestToolsFlagLeavesTheOtherAlone(t *testing.T) {
+	m := New(Config{Tools: []engine.Tool{engine.Coop}})
+	m.Update(foundMsg(installed()))
+	if c := m.choice(); fmt.Sprint(c.Tools) != "[coop]" {
+		t.Errorf("chose %v", c)
+	}
+}
+
+func TestEnterWaitsForDetection(t *testing.T) {
+	h := newHarness(t, false, 80, 24)
+	h.press("enter")
+	h.on(toolsScreen)
+	h.has("Still looking for installed tools")
+	h.send(foundMsg(state()))
+	h.lacks("Still looking")
+	h.press("enter")
+	h.on(clientsScreen)
+}
+
+func TestRepairPreselectsAndMarksRemovals(t *testing.T) {
+	h := manage(t, installed(), 80, 24)
+	h.press("right", "down", "right", "enter")
+	h.on(clientsScreen)
+	// OpenCode is found but was never set up.
+	if got := chose(h); got != "[compact=repair coop=repair] [claude codex] []" {
+		t.Errorf("preselected %s", got)
+	}
+	h.lacks("will be removed")
+	h.press("down", "space")
+	h.has("[ ] Codex CLI", "will be removed")
+	if got := chose(h); got != "[compact=repair coop=repair] [claude] [codex]" {
+		t.Errorf("chose %s", got)
+	}
+	h.press("enter")
+	h.on(reviewScreen)
+	h.has("Install or change", "Remove", "Stays", "Remove Hypercompact from Codex CLI?", "y confirm",
+		"Hypercompact itself stays installed")
+	h.press("enter")
+	h.on(reviewScreen)
+	if len(h.ran) != 0 {
+		t.Fatal("enter removed something")
+	}
+	h.press("esc")
+	h.on(clientsScreen)
+	h.has("[ ] Codex CLI")
+	h.press("enter", "y")
+	h.on(progressScreen)
+	h.has("Repairing")
+	h.finish()
+	h.on(resultScreen)
+	h.has("Changes made", "removed", "set up again")
+}
+
+func TestUninstall(t *testing.T) {
+	s := installed()
+	ts := s.Tools[engine.Coop]
+	ts.UpdateFirst = true
+	s.Tools[engine.Coop] = ts
+	h := manage(t, s, 80, 24)
+	h.press("right", "right", "down", "right", "right", "enter")
+	h.on(reviewScreen) // no clients to choose
+	h.has("Uninstall Hypercompact and Hypercoop?", "updated first", "removes ~/.local/bin/hypercomp", "y confirm")
+	h.lacks("enter uninstall")
+	h.press("down", "down", "down", "down", "down", "down")
+	h.has("Saved data, edited files and your projects")
+	h.press("esc")
+	h.on(toolsScreen)
+	h.press("enter", "enter")
+	h.on(reviewScreen)
+	h.press("y")
+	h.on(progressScreen)
+	h.has("Uninstalling")
+	h.press("q")
+	h.has("Stop the uninstall?")
+	h.press("n")
+	h.finish("uninstall:coop")
+	h.on(resultScreen)
+	h.has("Some steps did not finish", "uninstall not finished", "r retry")
+	h.press("r")
+	h.on(progressScreen)
+	if len(h.ran[1]) != 1 || h.ran[1][0].ID != "uninstall:coop" {
+		t.Fatalf("retried %v", h.ran[1])
+	}
+	h.finish()
+	h.on(resultScreen)
+	h.has("Uninstalled", "uninstalled", "are kept")
+	h.lacks("Restart", "update with", "Update Hyper", "not in PATH")
+}
+
+func TestUninstallOneRepairTheOther(t *testing.T) {
+	h := manage(t, installed(), 80, 24)
+	h.press("right", "down", "right", "right", "enter")
+	h.press("down", "space", "enter") // Codex CLI away from Hypercompact
+	h.on(reviewScreen)
+	h.has("Uninstall Hypercoop", "remove Hypercompact from Codex CLI?")
+	var ids []string
+	for _, s := range h.m.steps {
+		ids = append(ids, s.ID)
+	}
+	if got := fmt.Sprint(ids); got != "[setup:compact:claude remove:compact:codex uninstall:coop]" {
+		t.Errorf("planned %s", got)
+	}
+}
+
+func TestUpdate(t *testing.T) {
+	h := manage(t, installed(), 80, 24)
+	h.press("down", "left", "right", "right", "right", "right", "enter")
+	h.on(reviewScreen)
+	h.has("update Hypercompact", "Hypercoop 1.2.0, left as it is", "enter update")
+	h.press("y")
+	h.on(reviewScreen)
+	h.press("esc")
+	h.on(toolsScreen)
+	h.press("enter", "enter")
+	h.has("Updating")
+	h.finish()
+	h.has("Updated")
+}
+
+func TestManageFits(t *testing.T) {
+	s := installed()
+	for t := range s.Tools {
+		for _, c := range engine.Clients {
+			s.Tools[t].Clients[c] = true
+		}
+	}
+	h := manage(t, s, 60, 18)
+	h.has("For Claude Code, Codex CLI, OpenCode, Antigravity", "Leave as is", "Gets the newest version")
+	h.lacks("more")
+	h.press("down")
+	h.has("Gets the newest version")
+	h.lacks("more")
+}
+
+// Golden frames of the screens that manage installed tools.
+func TestManageGolden(t *testing.T) {
+	for _, size := range [][2]int{{60, 18}, {80, 24}, {120, 40}} {
+		h := manage(t, installed(), size[0], size[1])
+		golden := h.golden(size)
+		golden("installed")
+		h.press("right", "down", "right", "enter", "down", "space")
+		golden("repair-clients")
+		h.press("enter")
+		golden("repair-review")
+		h.press("esc", "esc", "right", "down", "right", "enter")
+		golden("uninstall-review")
+		h.press("y")
+		h.finish()
+		golden("uninstall-result")
+	}
+}
