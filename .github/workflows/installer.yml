@@ -1,0 +1,195 @@
+name: Installer
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    # GitHub does not apply path filters to tag pushes.
+    paths:
+      - 'installer/**'
+      - 'public/install.sh'
+      - 'public/install.ps1'
+      - 'scripts/test-install.sh'
+      - '.github/workflows/installer.yml'
+  pull_request:
+    paths:
+      - 'installer/**'
+      - 'public/install.sh'
+      - 'public/install.ps1'
+      - 'scripts/test-install.sh'
+      - '.github/workflows/installer.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: installer/go.mod
+          cache-dependency-path: installer/go.sum
+      - run: go vet ./...
+        working-directory: installer
+      - run: go test ./...
+        working-directory: installer
+
+      - name: Test install.sh
+        if: runner.os == 'Linux'
+        run: sh scripts/test-install.sh
+
+      - name: Check that install.ps1 refuses Linux
+        if: runner.os == 'Linux'
+        shell: pwsh
+        run: |
+          $out = pwsh -NoProfile -File public/install.ps1 2>&1 | Out-String
+          if ($LASTEXITCODE -ne 1 -or $out -notmatch 'not supported') { throw "exit $LASTEXITCODE`n$out" }
+          exit 0
+
+      - name: Test install.ps1
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $work = Join-Path $env:RUNNER_TEMP 'install-test'
+          $release = Join-Path $work 'release'
+          $temp = Join-Path $work 'temp'
+          New-Item -ItemType Directory -Path $release, $temp | Out-Null
+          Copy-Item public/install.ps1 $release
+
+          # Stand-in program: records its arguments and exits with FAKE_EXIT.
+          Set-Content (Join-Path $work 'fake.go') @'
+          package main
+
+          import (
+          	"os"
+          	"strconv"
+          	"strings"
+          )
+
+          func main() {
+          	os.WriteFile(os.Getenv("FAKE_LOG"), []byte(strings.Join(os.Args[1:], "\n")), 0o600)
+          	code, _ := strconv.Atoi(os.Getenv("FAKE_EXIT"))
+          	os.Exit(code)
+          }
+          '@
+          $asset = 'hyperai_windows_amd64.exe'
+          go build -o (Join-Path $release $asset) (Join-Path $work 'fake.go')
+          if ($LASTEXITCODE) { throw 'The stand-in program did not build.' }
+          $good = "$((Get-FileHash (Join-Path $release $asset)).Hash.ToLower())  $asset"
+          $sums = Join-Path $release 'checksums.txt'
+          Set-Content $sums $good
+
+          $base = 'http://127.0.0.1:8765'
+          $server = Start-Process python -PassThru -ArgumentList '-m', 'http.server', '8765', '--bind', '127.0.0.1', '--directory', "`"$release`""
+          foreach ($try in 1..50) {
+              try { Invoke-WebRequest "$base/checksums.txt" | Out-Null; break } catch { Start-Sleep -Milliseconds 200 }
+          }
+
+          $env:HYPERAI_BASE_URL = $base
+          $env:FAKE_LOG = Join-Path $work 'args.txt'
+          $env:TEMP = $temp
+          $env:TMP = $temp
+          $iex = "irm $base/install.ps1 | iex"
+          $block = "& ([scriptblock]::Create((irm $base/install.ps1)))"
+          $failures = @()
+
+          # Runs one case in a new process and checks exit code, output, arguments and cleanup.
+          function Test-Case($name, $arguments, $status, $text, $log) {
+              Remove-Item $env:FAKE_LOG -ErrorAction SilentlyContinue
+              $out = & $shell -NoProfile -ExecutionPolicy Bypass @arguments 2>&1 | Out-String
+              $problems = @()
+              if ($null -ne $status -and $LASTEXITCODE -ne $status) { $problems += "exit $LASTEXITCODE, expected $status" }
+              if ($text -and -not $out.Contains($text)) { $problems += "output lacks '$text'" }
+              $got = if (Test-Path $env:FAKE_LOG) { (Get-Content $env:FAKE_LOG) -join ' ' } else { $null }
+              if ($null -eq $log) {
+                  if (Test-Path $env:FAKE_LOG) { $problems += 'the program ran' }
+              } elseif ("$got" -cne $log) { $problems += "arguments '$got', expected '$log'" }
+              if (Get-ChildItem $temp -Filter 'hyperai-*') { $problems += 'temporary files left' }
+              if ($problems) { $script:failures += "[$shell] ${name}: $($problems -join '; ')`n$out" }
+          }
+
+          try {
+              foreach ($shell in 'powershell', 'pwsh') {
+                  $env:FAKE_EXIT = '0'
+                  Test-Case 'iex keeps the session' @('-Command', "$iex; 'still here'") 0 'still here' ''
+                  Test-Case 'script block arguments' @('-Command', "$block --tools compact,coop --yes; exit `$LASTEXITCODE") 0 '' '--tools compact,coop --yes'
+                  Test-Case 'script file arguments' @('-File', 'public/install.ps1', '--tools', 'compact,coop') 0 '' '--tools compact,coop'
+                  $env:FAKE_EXIT = '130'
+                  Test-Case 'iex exit code' @('-Command', "$iex; exit `$LASTEXITCODE") 130 '' ''
+                  Test-Case 'script file exit code' @('-File', 'public/install.ps1') 130 '' ''
+                  $env:FAKE_EXIT = '0'
+
+                  $run = @('-File', 'public/install.ps1')
+                  Set-Content $sums "$('0' * 64)  $asset"
+                  Test-Case 'wrong checksum' $run 1 'checksum does not match' $null
+                  Set-Content $sums "$good.sig"
+                  Test-Case 'asset not listed' $run 1 'does not list' $null
+                  Set-Content $sums $good
+                  Rename-Item (Join-Path $release $asset) 'held'
+                  Test-Case 'missing asset' $run 1 'could not be downloaded' $null
+                  Rename-Item (Join-Path $release 'held') $asset
+                  $env:HYPERAI_BASE_URL = 'http://127.0.0.1@example.com'
+                  Test-Case 'non-loopback address' $run 1 'loopback' $null
+                  $env:HYPERAI_BASE_URL = $base
+
+                  $cut = Join-Path $work 'cut.ps1'
+                  $source = (Get-Content public/install.ps1 -Raw).TrimEnd()
+                  Set-Content $cut $source.Substring(0, $source.Length - 1)
+                  Test-Case 'cut download' @('-File', $cut) $null '' $null
+              }
+          } finally {
+              Stop-Process -Id $server.Id
+          }
+          if ($failures) { throw ($failures -join "`n") }
+          Write-Host 'install.ps1: all checks passed.'
+          exit 0
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: installer/go.mod
+          cache-dependency-path: installer/go.sum
+      - name: Build the four programs
+        working-directory: installer
+        env:
+          CGO_ENABLED: '0'
+        run: |
+          for os in linux windows; do
+            for arch in amd64 arm64; do
+              ext=
+              if [ "$os" = windows ]; then ext=.exe; fi
+              GOOS=$os GOARCH=$arch go build -trimpath -ldflags '-s -w' -o "../dist/hyperai_${os}_${arch}${ext}" .
+            done
+          done
+          cd ../dist
+          sha256sum hyperai_* > checksums.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hyperai
+          path: dist
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: hyperai
+          path: dist
+      - run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes ${{ contains(github.ref_name, '-') && '--prerelease' || '' }} dist/*
+        env:
+          GH_TOKEN: ${{ github.token }}
