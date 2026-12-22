@@ -1,6 +1,7 @@
 ---
 import { getCollection, render } from 'astro:content';
 import Docs from '../../../layouts/Docs.astro';
+import { hyphenate } from '../../../docs-i18n';
 
 export async function getStaticPaths() {
   const all = await getCollection('docs');
@@ -18,7 +19,7 @@ const path = entry.id.slice(3).replace(/\/?index$/, '');
 ---
 <Docs lang="es" title={entry.data.title} description={entry.data.description} path={path} headings={headings}>
   <article class="docs-prose">
-    <h1>{entry.data.title}</h1>
+    <h1>{hyphenate(entry.data.title)}</h1>
     <Content />
   </article>
 </Docs>

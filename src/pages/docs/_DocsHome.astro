@@ -1,0 +1,60 @@
+---
+import { getCollection } from 'astro:content';
+import Docs from '../../layouts/Docs.astro';
+import { docsStrings, hyphenate, HYPERAI_INSTALL, PRODUCT_NAME, type DocsLang, type Product } from '../../docs-i18n';
+
+interface Props {
+  lang: DocsLang;
+}
+
+const { lang } = Astro.props;
+const t = docsStrings[lang].home;
+const root = `${import.meta.env.BASE_URL}${lang === 'es' ? 'es/' : ''}docs/`;
+const products: Product[] = ['compact', 'coop'];
+const entries = (await getCollection('docs')).filter((e) => e.id.startsWith(`${lang}/`));
+const main = /^[a-z]+\/[a-z]+\/(install|usage|reference\/(hooks-cli|cli-mcp)|troubleshooting)$/;
+const step = (p: Product) =>
+  entries.filter((e) => e.id.split('/')[1] === p && main.test(e.id)).sort((a, b) => a.data.order - b.data.order);
+const href = (id: string) => `${root}${id.replace(/^(en|es)\//, '').replace(/\/index$/, '')}/`;
+---
+<Docs lang={lang} title={t.title} description={t.description} path="">
+  <div class="docs-home">
+    <h1>{hyphenate(t.title)}</h1>
+    <p class="docs-lead">{t.lead}</p>
+    <h2 id="install">{t.install.title}</h2>
+    <p>{t.install.intro}</p>
+    <p class="docs-os">{t.install.linux}</p>
+    <pre tabindex="0"><code>{HYPERAI_INSTALL.linux}</code></pre>
+    <p class="docs-os">{t.install.windows}</p>
+    <pre tabindex="0"><code>{HYPERAI_INSTALL.windows}</code></pre>
+    <p>{t.install.asks} <code>--dry-run</code> {t.install.dryRun} <code>--yes</code> {t.install.yes}</p>
+    <p>{t.install.pass}</p>
+    <ul>
+      <li>{t.install.linux}: <code>| sh -s -- --dry-run</code></li>
+      <li>{t.install.windows}: <code>& ([scriptblock]::Create((irm https://helix128.github.io/hyperai/install.ps1))) --dry-run</code></li>
+    </ul>
+    <div class="docs-products">
+      {products.map((p) => {
+        const [first, ...more] = step(p);
+        return (
+          <section class="docs-product" data-product={p}>
+            <h2 translate="no"><a href={`${root}${p}/`}>{PRODUCT_NAME[p]}</a></h2>
+            <div>
+              <p class="docs-product-role">{t.cards[p].role}</p>
+              <p>{t.cards[p].body}</p>
+              {first && (
+                <p class="docs-product-steps">
+                  <a class="docs-product-first" href={href(first.id)}>
+                    {first.data.title}
+                    <svg width="16" height="10" viewBox="0 0 16 10" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M0 5h14M10 1l4 4-4 4" /></svg>
+                  </a>
+                  {more.map((e) => <a href={href(e.id)}>{e.data.title}</a>)}
+                </p>
+              )}
+            </div>
+          </section>
+        );
+      })}
+    </div>
+  </div>
+</Docs>
