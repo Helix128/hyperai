@@ -1,10 +1,12 @@
 // Home page checks in an installed Chrome, over its debugging port (no dependency).
-// Run after `pnpm build`: node scripts/browser-check.mjs [--shots <dir>]
+// Run after `pnpm build`: node scripts/browser-check.mjs [--shots <dir>] [--only <text in the case name>]
+// Checks of one real scene are in scripts/scene-checks/<name>.mjs; each exports a
+// function that gets the helpers below.
 // CHROME=<path> picks the browser. BROWSER_CHECK_TMP=<dir> holds its profile and the
 // test-scene build (default: the system temp directory).
 import { execFileSync, spawn } from 'node:child_process';
 import { createServer } from 'node:http';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import assert from 'node:assert/strict';
@@ -17,6 +19,8 @@ let site = DIST;
 const shotsAt = process.argv.indexOf('--shots');
 const SHOTS = shotsAt > 0 ? process.argv[shotsAt + 1] : null;
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+const onlyAt = process.argv.indexOf('--only');
+const ONLY = onlyAt > 0 ? process.argv[onlyAt + 1] : '';
 const CHROME = process.env.CHROME ?? ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/sbin/chromium', '/usr/bin/chromium-browser'].find(existsSync);
 assert.ok(CHROME, 'no Chrome found: set CHROME=<path>');
 
@@ -153,7 +157,10 @@ async function key(name, code, keyCode, text) {
 
 const INSTALL = ['install.sh | sh', 'install.ps1 | iex', 'hypercompact/main/scripts/install-release.sh | sh', 'hypercoop/main/scripts/install.sh | sh'];
 const failures = [];
+let ran = 0;
 async function test(name, fn) {
+  if (!name.includes(ONLY)) return;
+  ran++;
   try {
     await fn();
     console.log(`ok   ${name}`);
@@ -369,8 +376,11 @@ for (const lang of ['en', 'es']) {
 
 // ---------- the scene life cycle, on a build with stand-in scenes ----------
 const testSite = mkdtempSync(join(TMP, 'hyperai-scenes-'));
-execFileSync(join(ROOT, 'node_modules/.bin/astro'), ['build', '--outDir', testSite], { cwd: ROOT, env: { ...process.env, PUBLIC_SCENE_TEST: '1' }, stdio: 'pipe' });
-site = `${testSite}/`;
+function buildScenes(kind) {
+  execFileSync(join(ROOT, 'node_modules/.bin/astro'), ['build', '--outDir', join(testSite, kind)], { cwd: ROOT, env: { ...process.env, PUBLIC_SCENE_TEST: kind }, stdio: 'pipe' });
+  site = `${join(testSite, kind)}/`;
+}
+buildScenes('stub');
 
 const scenes = () => evaluate(`Object.fromEntries(Object.entries(window.sceneTest).map(([name, s]) => [name, { log: s.log, draws: s.draws, size: s.size, running: s.host.root.hasAttribute('data-running') }]))`);
 async function load(config = {}, size = [1280, 800]) {
@@ -487,6 +497,14 @@ await test('scenes: changes while init is pending', async () => {
   await sleep(1500);
   ({ water } = await scenes());
   assert.ok(!water.running && water.draws === 0, `lost: ${JSON.stringify(water)}`);
+
+  await load({ water: { ms: 1200, needsContext: true } });
+  await loseContext();
+  await sleep(200);
+  await evaluate('window.lose.restoreContext()');
+  await sleep(2800);
+  ({ water } = await scenes());
+  assert.ok(water.running && water.log.filter((l) => l === 'init').length === 2, `lost and back, init failed: ${JSON.stringify(water)}`);
 });
 
 await test('scenes: a failing scene stays alone', async () => {
@@ -502,6 +520,11 @@ await test('scenes: a failing scene stays alone', async () => {
 await test('scenes: wake() inside draw is kept', async () => {
   await load({ water: { wakeInDraw: 5 } });
   assert.ok((await scenes()).water.draws >= 6);
+  await load({ water: { wakeInDraw: 1e9 } });
+  await evaluate(`document.querySelector('[data-pause]').click()`);
+  await sleep(300);
+  assert.deepEqual(only(await drawn()), [], 'keeps drawing while paused');
+  await evaluate('localStorage.clear()');
 });
 
 await test('scenes: a new pixel ratio resizes', async () => {
@@ -521,6 +544,23 @@ await test('scenes: resolution steps down for slow frames, at most 10% at a time
     assert.ok(seen.every((q, i) => q >= 0.5 && (i === 0 || (q < seen[i - 1] && q >= seen[i - 1] * 0.9 - 1e-9))), `${busy} ms frames: ${seen}`);
   }
 });
+
+await test('scenes: resolution also steps down for slow frames between rests', async () => {
+  await load({ water: { busy: 40, wakeInDraw: 1e9 } });
+  // Three draws, then a rest, again and again.
+  await evaluate(`{ const { host } = window.sceneTest.water; const wake = host.wake; let n = 0; host.wake = () => { if (++n % 3) wake(); }; setInterval(wake, 250); }`);
+  await sleep(9000);
+  assert.ok((await scenes()).water.size.quality < 1);
+});
+
+// ---------- the real scenes ----------
+const sceneChecks = join(ROOT, 'scripts/scene-checks');
+if (existsSync(sceneChecks)) {
+  buildScenes('real');
+  const helpers = { test, assert, open, evaluate, run, send, events, sleep, key, motion, scrollToScene, noErrors, shot, SIZES };
+  for (const file of readdirSync(sceneChecks).sort()) await (await import(join(sceneChecks, file))).default(helpers);
+}
+if (!ran) failures.push(`no case matches --only ${ONLY}`);
 
 page.close();
 browser.close();

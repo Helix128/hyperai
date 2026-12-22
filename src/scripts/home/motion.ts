@@ -31,7 +31,8 @@
  *   lost()    the context is gone, motion was reduced or the scene failed: undo
  *             every DOM change (inline styles, classes, text). `data-running`
  *             is already removed. It can follow an init that did not finish
- *             or that threw, so it must cope with a half built scene.
+ *             or that threw, so it must cope with a half built scene. Do not
+ *             call loseContext() here: the scene could not start again.
  *
  * WHO DRAWS. Only the most visible scene animates, one draw per frame on the
  * whole page, never off screen or in a hidden tab. A resize clears a canvas, so
@@ -48,10 +49,11 @@
  *
  * Shared WebGL and text texture helpers are in gl.ts.
  *
- * TESTS. scripts/browser-check.mjs builds with PUBLIC_SCENE_TEST, which swaps
- * the three scenes for test-scene.ts. A hook in a real scene that draws a given
- * moment must sit behind `if (import.meta.env.PUBLIC_SCENE_TEST)`, so it does
- * not ship.
+ * TESTS. scripts/browser-check.mjs builds with PUBLIC_SCENE_TEST=stub, which
+ * swaps the three scenes for test-scene.ts, and with PUBLIC_SCENE_TEST=real for
+ * the checks of the real scenes in scripts/scene-checks/<name>.mjs. A hook in a
+ * real scene, `window.sceneTest.<name>`, must sit behind
+ * `if (import.meta.env.PUBLIC_SCENE_TEST)`, so it does not ship.
  */
 
 export interface SceneHost {
@@ -202,12 +204,13 @@ function wake() {
   if (!frame && !document.hidden && (owner()?.awake || stale())) frame = requestAnimationFrame(tick);
 }
 
-/** One draw. A wake() from inside it keeps the scene awake. */
+/** One draw. A wake() from inside it keeps the scene awake, except while paused. */
 function draw(m: Mount, dt: number) {
   m.awake = m.dirty = false;
   guard(m, () => {
     const more = m.scene.draw(dt);
-    m.awake = m.live && (m.awake || (more && !paused));
+    m.awake = m.live && !paused && (m.awake || more);
+    m.dirty = false;
   });
 }
 
@@ -224,8 +227,10 @@ function tick(now: number) {
   const m = owner();
   if (!m?.awake) return idle();
   const elapsed = last ? now - last : 16;
+  // The first frame after a rest has no known length, so it is not counted.
+  const known = last > 0;
   last = now;
-  if (!paused) {
+  if (!paused && known) {
     // A single stall counts no more than 100 ms.
     slow += Math.min(elapsed, 100);
     if (++count === 30) {
@@ -238,7 +243,8 @@ function tick(now: number) {
     }
   }
   if (m.live && m.sized) draw(m, paused ? 0 : Math.min(0.1, elapsed / 1000));
-  if (!m.awake) idle();
+  // At rest the next interval is not a frame, but the frames counted so far were.
+  if (!m.awake) last = 0;
   wake();
 }
 
@@ -253,13 +259,13 @@ async function start(m: Mount) {
     fail(m, error);
   }
   m.starting = false;
-  if (!ok) return;
   // Things may have changed while an async init was pending.
-  if (reducedMotion.matches || losses !== m.losses) {
+  if (losses !== m.losses || (ok && reducedMotion.matches)) {
     drop(m);
     // A context that came back meanwhile gets a fresh init.
     return void start(m);
   }
+  if (!ok) return;
   m.live = true;
   m.root.setAttribute('data-running', '');
   if (paused) guard(m, () => m.scene.finish());

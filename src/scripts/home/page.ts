@@ -135,7 +135,7 @@ const scenes: Record<string, () => Promise<{ default: SceneFactory }>> = {
 };
 for (const [name, real] of Object.entries(scenes)) {
   // The test build swaps in a stand-in; a normal build drops this branch.
-  const load = import.meta.env.PUBLIC_SCENE_TEST
+  const load = import.meta.env.PUBLIC_SCENE_TEST === 'stub'
     ? () => import('./test-scene').then((m) => ({ default: m.default(name) }))
     : real;
   load()

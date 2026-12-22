@@ -18,7 +18,7 @@ main h2 {
 }
 
 main h3 {
-  font-size: min(var(--size-h3), max(7vw, var(--size-body)));
+  font-size: min(var(--size-h3), max(7vw, var(--size-body)), 9vw);
 }
 
 /* Command box */
