@@ -6,12 +6,12 @@
   Review
   Nothing is downloaded or written until you press enter.
 
-   1 Install Hypercompact
+   • Install Hypercompact
      curl -fsSL https://raw.githubusercontent.com/
      Helix128/hypercompact/main/scripts/install-release.sh
      | HYPERCOMPACT_SKIP_SETUP=1 sh
      writes ~/.local/bin/hypercomp
-   2 Install Hypercoop
+   • Install Hypercoop
      curl -fsSL https://raw.githubusercontent.com/
     ↓ 33 more
 

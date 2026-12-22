@@ -170,8 +170,10 @@ func TestRepairPreselectsAndMarksRemovals(t *testing.T) {
 	}
 	h.press("enter")
 	h.on(reviewScreen)
-	h.has("Install or change", "Remove", "Stays", "Remove Hypercompact from Codex CLI?", "y confirm")
-	h.press("down", "down", "down")
+	h.has("Install or change", "Remove", "Remove Hypercompact from Codex CLI?", "y confirm")
+	for range 8 {
+		h.press("down")
+	}
 	h.has("Hypercompact itself stays installed")
 	h.press("enter")
 	h.on(reviewScreen)
@@ -181,7 +183,9 @@ func TestRepairPreselectsAndMarksRemovals(t *testing.T) {
 	h.press("esc")
 	h.on(clientsScreen)
 	h.has("[ ] Codex CLI")
-	h.press("enter", "y")
+	h.press("enter")
+	h.look()
+	h.press("y")
 	h.on(progressScreen)
 	h.has("Repairing")
 	h.finish()
@@ -205,6 +209,7 @@ func TestUninstall(t *testing.T) {
 	h.on(toolsScreen)
 	h.press("enter", "enter")
 	h.on(reviewScreen)
+	h.look()
 	h.press("y")
 	h.on(progressScreen)
 	h.has("Uninstalling")
@@ -245,6 +250,7 @@ func TestUpdate(t *testing.T) {
 	h.press("down", "left", "right", "right", "right", "right", "enter")
 	h.on(reviewScreen)
 	h.has("update Hypercompact", "Hypercoop 1.2.0, left as it is", "enter update")
+	h.look()
 	h.press("y")
 	h.on(reviewScreen)
 	h.press("esc")
@@ -282,6 +288,7 @@ func TestManageGolden(t *testing.T) {
 		golden("repair-review")
 		h.press("esc", "esc", "right", "down", "right", "enter")
 		golden("uninstall-review")
+		h.look()
 		h.press("y")
 		h.finish()
 		golden("uninstall-result")
@@ -320,6 +327,7 @@ func TestEnginePlanOnScreen(t *testing.T) {
 			t.Errorf("the review never shows %q", want)
 		}
 	}
+	h.look()
 	h.press("y")
 	h.finish()
 	h.on(resultScreen)
@@ -327,5 +335,5 @@ func TestEnginePlanOnScreen(t *testing.T) {
 	if len(r.Tools) != 2 || !r.Tools[1].Gone || r.Tools[1].State != "uninstalled" {
 		t.Errorf("report %+v", r.Tools)
 	}
-	h.has("removed", "uninstalled", "repaired, version")
+	h.has("removed", "uninstalled", "removed from Codex CLI")
 }

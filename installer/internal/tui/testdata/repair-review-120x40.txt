@@ -10,22 +10,22 @@
                       ███  ███
 
                       Review
-                      Remove Hypercompact from Codex CLI?
+                      Remove Hypercompact from Codex CLI? Other changes are listed below.
+                      Saved data and your projects stay. Details below.
                       Press y to go ahead. Nothing changes before that.
 
                       Install or change
-                       1 setup Hypercompact for Claude Code
+                       • setup Hypercompact for Claude Code
                          hypercomp setup
-                       2 setup Hypercoop for Claude Code
+                       • setup Hypercoop for Claude Code
                          hypercoop setup
                       Remove
-                       3 remove Hypercompact for Codex CLI
+                       • remove Hypercompact for Codex CLI
                          hypercomp remove
                          removes ~/.settings
                       Stays
                          Hypercompact itself stays installed.
                          Saved data is kept.
-
 
 
 

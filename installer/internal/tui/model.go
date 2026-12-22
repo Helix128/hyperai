@@ -5,6 +5,7 @@ package tui
 import (
 	"context"
 	"slices"
+	"strings"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -83,6 +84,7 @@ type Model struct {
 	leaving bool // stopping, and quitting when the steps are over
 	ran     bool
 
+	reviewed                                time.Time // when the review opened
 	now                                     time.Time
 	intro, slide, glide, began, ended, seen time.Time
 	direction                               int
@@ -310,7 +312,9 @@ func (m *Model) key(k string) tea.Cmd {
 	case "space":
 		m.toggle()
 	case "y":
-		if m.screen == reviewScreen && m.removes() {
+		// Keys that arrive in one burst must not confirm a review that was
+		// not drawn yet.
+		if m.screen == reviewScreen && m.removes() && !m.since(m.reviewed, slideFor+frame) {
 			return m.run()
 		}
 	case "enter":
@@ -400,7 +404,7 @@ func (m *Model) enter() tea.Cmd {
 
 func (m *Model) review_() {
 	m.go_(reviewScreen, 1)
-	m.steps = m.planSteps()
+	m.steps, m.reviewed = m.planSteps(), m.now
 }
 
 // run starts the accepted plan.
@@ -534,5 +538,18 @@ func (m *Model) report() engine.Report {
 	if m.has(engine.Uninstall) {
 		c.Remove = nil
 	}
-	return engine.Summarize(*m.found, c, m.steps, states, messages)
+	r := engine.Summarize(*m.found, c, m.steps, states, messages)
+	// A repair that took the tool from a client is not only a repair.
+	for i, t := range r.Tools {
+		var from []engine.Client
+		for _, c := range t.Clients {
+			if c.Removed && c.Status == engine.Done {
+				from = append(from, c.Client)
+			}
+		}
+		if len(from) > 0 && strings.HasPrefix(t.State, "repaired") {
+			r.Tools[i].State = "removed from " + names(from)
+		}
+	}
+	return r
 }

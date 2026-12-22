@@ -6,18 +6,18 @@
 
   Review
   Uninstall Hypercompact and Hypercoop?
+  Saved data and your projects stay. Details below.
   Press y to go ahead. Nothing changes before that.
 
   Remove
-   1 uninstall Hypercompact
+   • uninstall Hypercompact
      hypercomp uninstall
      removes ~/.local/bin/hypercomp
-   2 uninstall Hypercoop
+   • uninstall Hypercoop
      hypercoop uninstall
      removes ~/.local/bin/hypercoop
   Stays
      Saved data is kept.
-
 
 
   y confirm   esc back   q quit

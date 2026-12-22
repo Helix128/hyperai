@@ -3,6 +3,7 @@ package tui
 import (
 	"fmt"
 	"math"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -450,26 +451,36 @@ func (m *Model) review(width int) content {
 	if len(m.steps) == 0 {
 		return content{head: head, list: []string{m.theme.fg(amber, "! Nothing to do. Press esc and change a choice.")}, focus: -1}
 	}
-	removing := m.removes()
-	if removing {
-		head = []string{title}
-		head = append(head, wrap(m.question(), "", width, func(s string) string {
-			return look{fg: m.theme.color(amber), bold: true}.render(s)
-		})...)
-		head = append(head, m.theme.dim("Press y to go ahead. Nothing changes before that."), "")
-	}
-
-	var change, remove []engine.Step
+	var change, remove, checks []engine.Step
 	var keeps []string // what the removing steps say they leave
 	for _, s := range m.steps {
 		if !m.takesAway(s) {
-			change = append(change, s)
+			// A check of a tool changes nothing.
+			if s.ID == "verify:"+string(s.Tool) {
+				checks = append(checks, s)
+			} else {
+				change = append(change, s)
+			}
 			continue
 		}
 		remove = append(remove, s)
 		if s.Note != "" && !slices.Contains(keeps, s.Note) {
 			keeps = append(keeps, s.Note)
 		}
+	}
+
+	removing := m.removes()
+	if removing {
+		question := m.question()
+		if len(change) > 0 {
+			question += " Other changes are listed below."
+		}
+		head = []string{title}
+		head = append(head, wrap(question, "", width, func(s string) string {
+			return look{fg: m.theme.color(amber), bold: true}.render(s)
+		})...)
+		head = append(head, m.theme.fg(bright, "Saved data and your projects stay. Details below."),
+			m.theme.dim("Press y to go ahead. Nothing changes before that."), "")
 	}
 
 	var list, stays []string
@@ -490,13 +501,11 @@ func (m *Model) review(width int) content {
 	for _, k := range keeps {
 		stay(k)
 	}
-	number := 0 // steps are numbered as they are shown
 	show := func(steps []engine.Step) {
 		for _, s := range steps {
-			number++
 			p, _ := toolPaint(s.Tool)
 			title := wrap(s.Title, "   ", width, func(t string) string { return m.theme.fg(bright, t) })
-			title[0] = m.theme.fg(p, fmt.Sprintf("%2d ", number)) + strings.TrimPrefix(title[0], "   ")
+			title[0] = m.theme.fg(p, " • ") + strings.TrimPrefix(title[0], "   ")
 			list = append(list, title...)
 			list = append(list, wrap(s.Command, "   ", width, m.theme.dim)...)
 			if len(s.Writes) > 0 {
@@ -520,6 +529,8 @@ func (m *Model) review(width int) content {
 	show(change)
 	group("Remove", len(remove) > 0)
 	show(remove)
+	group("Checks", len(checks) > 0)
+	show(checks)
 	group("Stays", len(stays) > 0)
 	list = append(list, stays...)
 	return content{head: head, list: list, focus: -1}
@@ -683,6 +694,9 @@ func (m *Model) progress(width int) content {
 
 func clean(s string) string { return strings.ReplaceAll(s, "\t", "  ") }
 
+// exitStatus is all a command says when it fails without a word.
+var exitStatus = regexp.MustCompile(`^exit status \d+$`)
+
 func (m *Model) outcome(width int) content {
 	r := m.report()
 	head := []string{m.theme.fg(mint, "✓ ") + m.theme.gradient(m.words().done, mint, lilac), ""}
@@ -706,9 +720,11 @@ func (m *Model) outcome(width int) content {
 		for _, line := range lines[max(len(lines)-5, 0):] {
 			list = append(list, m.theme.dim("  │ "+clean(m.short(line))))
 		}
-		if f.Message != "" {
-			list = append(list, wrap(clean(f.Message), "  ", width, text)...)
+		message := f.Message
+		if message == "" || exitStatus.MatchString(message) {
+			message = f.Title + " did not work. Press r to try again."
 		}
+		list = append(list, wrap(clean(message), "  ", width, text)...)
 		list = append(list, "  "+m.theme.dim("Run it by hand:"))
 		list = append(list, wrap(f.Command, "  ", width, func(s string) string { return m.theme.fg(cyan, s) })...)
 		list = append(list, "")

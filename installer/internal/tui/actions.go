@@ -67,15 +67,19 @@ func (m *Model) setUp() map[engine.Client]bool {
 }
 
 // preselect marks the clients nobody has touched: those already set up for a
-// repair, and otherwise those found.
+// repair, and otherwise those found. --clients replaces the found ones and only
+// adds to those set up, so nothing is removed that the person did not untick.
 func (m *Model) preselect() {
-	from := m.setUp()
-	if len(from) == 0 {
-		from = m.found.Clients
-	}
+	setUp := m.setUp()
 	for _, c := range engine.Clients {
-		if m.cfg.Clients == nil && !m.touched[c] {
-			m.clients[c] = from[c]
+		switch {
+		case m.touched[c]:
+		case m.cfg.Clients != nil:
+			m.clients[c] = setUp[c] || slices.Contains(m.cfg.Clients, c)
+		case len(setUp) > 0:
+			m.clients[c] = setUp[c]
+		default:
+			m.clients[c] = m.found.Clients[c]
 		}
 	}
 }

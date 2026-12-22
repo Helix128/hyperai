@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // startInstalled starts the program where the stand-in install scripts have
@@ -110,7 +111,7 @@ func TestModifyRemovesAClient(t *testing.T) {
 		}
 		tm.send(enter)
 		tm.wait("y confirm")
-		tm.send("y")
+		pressY(tm)
 		tm.finishRun("✓ Changes made")
 		has(t, tm.calls(), "hypercomp uninstall codex", "hypercomp install claude")
 		if tm.exists("compact-codex") || !tm.exists("compact-claude") || !tm.exists(".local/bin/hypercomp") {
@@ -120,6 +121,13 @@ func TestModifyRemovesAClient(t *testing.T) {
 			t.Errorf("a tool left as is was set up:\n%s", tm.calls())
 		}
 	})
+}
+
+// pressY waits for the review to be on screen long enough to be confirmed.
+func pressY(tm *term) {
+	tm.t.Helper()
+	time.Sleep(300 * time.Millisecond)
+	tm.send("y")
 }
 
 // uninstallBoth chooses Uninstall for both tools and opens the review.
@@ -135,7 +143,7 @@ func uninstallBoth(tm *term) {
 
 func uninstalled(t *testing.T, tm *term) {
 	t.Helper()
-	tm.send("y")
+	pressY(tm)
 	out := tm.finishRun("✓ Uninstalled")
 	has(t, out, "HyperAI: uninstalled.")
 	for _, unwanted := range []string{"Restart", " update", "not in PATH"} {
@@ -171,4 +179,20 @@ func TestUninstallUpdatesFirst(t *testing.T) {
 			t.Errorf("not updated first:\n%s", calls)
 		}
 	})
+}
+
+// Everything typed at once stops at the review.
+func TestBurstDoesNotRemove(t *testing.T) {
+	tm := startInstalled(t, 80, 24, "compact-claude", "coop-claude")
+	tm.send(right + right + "jll" + enter + "y")
+	tm.wait("Uninstall Hypercompact and Hypercoop?")
+	time.Sleep(300 * time.Millisecond)
+	tm.send("q")
+	code, out := tm.exit()
+	if code != 130 {
+		t.Errorf("exit %d:\n%s", code, out)
+	}
+	if !tm.exists(".local/bin/hypercomp") || strings.Contains(tm.calls(), "uninstall") {
+		t.Errorf("a burst of keys removed something:\n%s", tm.calls())
+	}
 }
