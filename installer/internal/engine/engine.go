@@ -34,6 +34,16 @@ var (
 	Clients = []Client{Claude, Codex, OpenCode, Agy}
 )
 
+// Action is what can be done with a tool.
+type Action string
+
+const (
+	Install   Action = "install"
+	Update    Action = "update"
+	Repair    Action = "repair" // set up again, and add or remove clients
+	Uninstall Action = "uninstall"
+)
+
 // Name is the product name.
 func (t Tool) Name() string {
 	if t == Compact {
@@ -149,10 +159,13 @@ func (e Env) onPath(dir string) bool {
 // ToolState describes one tool on this machine.
 type ToolState struct {
 	Installed   bool
-	Version     string // "unknown" when the program does not report one
-	Bin         string // where the program is, or where the install puts it
-	OnPath      bool   // whether the directory of Bin is in PATH
-	Unavailable string // why the tool cannot be installed here; empty if it can
+	Version     string          // "unknown" when the program does not report one
+	Bin         string          // where the program is, or where the install puts it
+	OnPath      bool            // whether the directory of Bin is in PATH
+	Unavailable string          // why the tool cannot be installed here; empty if it can
+	Clients     map[Client]bool // set up for this tool; empty when not installed
+	// UpdateFirst is true when the installed version has no uninstall command.
+	UpdateFirst bool
 }
 
 // State is what Detect found.

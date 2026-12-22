@@ -18,6 +18,23 @@ import (
 type Choice struct {
 	Tools   []Tool
 	Clients []Client
+	// Actions holds what to do with a tool; see Action for the default.
+	Actions map[Tool]Action
+	// Remove lists clients to take the tools away from. With Repair it is the
+	// modify part; with Uninstall it keeps the program, and empty means all.
+	Remove []Client
+}
+
+// Action is what to do with a chosen tool: the picked one, or else Install for a
+// missing tool and Repair for an installed one.
+func (c Choice) Action(s State, t Tool) Action {
+	if a := c.Actions[t]; a != "" {
+		return a
+	}
+	if s.Tools[t].Installed {
+		return Repair
+	}
+	return Install
 }
 
 // Step is one thing Run does.
@@ -29,6 +46,7 @@ type Step struct {
 	Depends []string // IDs of the steps that must be done first
 	Command string   // the command to show, and to run by hand if the step fails
 	Writes  []string // what the step creates or changes
+	Removes []string // what the step deletes
 	Note    string   // shown with the result when the step is done
 
 	download bool // may run while other downloads run
