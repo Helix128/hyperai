@@ -306,6 +306,22 @@ export default async function ({ test, assert, open, evaluate, send, events, sle
     noErrors('fold resize');
   });
 
+  await test('real fold: a window resize that leaves the canvas as it was does not stop the drawing', async () => {
+    for (const [from, to2] of [[[1920, 1000], [1800, 1000]], [[390, 844], null]]) {
+      await start(from);
+      await to(0.48);
+      const { size: { W, H } } = await state();
+      if (to2) await resize(to2);
+      else await evaluate(`dispatchEvent(new Event('resize'))`); // a phone's address bar
+      await sleep(300);
+      const was = await state();
+      assert.deepEqual([was.size.W, was.size.H], [W, H], 'the canvas changed size, so this proves nothing');
+      await to(0.74);
+      assert.ok((await state()).renders > was.renders + 3, `${from}: ${(await state()).renders - was.renders} frames drawn after the resize`);
+    }
+    noErrors('fold same-size resize');
+  });
+
   await test('real fold: losing the context or motion in the middle keeps the step, and getting it back too', async () => {
     const lose = `window.lose = document.querySelector('#compact canvas').getContext('webgl2').getExtension('WEBGL_lose_context'); window.lose.loseContext()`;
     const reduce = (value) => send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value }] });

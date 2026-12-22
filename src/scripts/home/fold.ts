@@ -223,7 +223,7 @@ const scene: SceneFactory = (host) => {
     measure();
     if (pin0 !== root.dataset.pin || tall !== geo.tall || Math.abs(top - geo.top) > 1 || Math.abs(travel - geo.travel) > 1) keep(was, () => {});
     else place = locate();
-    built = ''; // the window's height is part of the sheet's sizes
+    rebuild();
     host.wake();
   }
 
@@ -328,11 +328,20 @@ const scene: SceneFactory = (host) => {
   }
 
   const snap = (v: number) => Math.round(v * scale) / scale;
+  // a canvas taller than the window: pack the drawer tightly, so the four packs are in view together
+  const isShort = () => H > vh - geo.head + 40;
+  /** Rebuilds the sheet when something it depends on changed: the canvas, the text size, or a window height that makes it short. */
+  function rebuild() {
+    const key = `${W} ${H} ${scale} ${getComputedStyle(html).fontSize} ${isShort()}`;
+    if (key === built) return;
+    sizes();
+    textures();
+    built = key;
+  }
   function sizes() {
     const narrow = W < 500;
     const peekMax = narrow ? 5 : 7;
-    // a canvas taller than the window: pack the drawer tightly, so the four packs are in view together
-    const short = H > vh - geo.head + 40;
+    const short = isShort();
     // room to the right for the sheet edges behind each pack
     const sw = Math.floor(Math.min(580, W - 12 - EDGES * peekMax * 1.24 - (narrow ? 0 : 24)));
     const pad = narrow ? 8 : sw < 500 ? 12 : 22;
@@ -650,12 +659,7 @@ const scene: SceneFactory = (host) => {
         calm = 1;
       }
       measure();
-      const key = `${W} ${H} ${scale} ${getComputedStyle(html).fontSize}`;
-      if (key !== built) {
-        sizes();
-        textures();
-        built = key;
-      }
+      rebuild();
       if (first) {
         // no opening movement: it is already where the page is
         target = was = script();
