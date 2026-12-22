@@ -29,7 +29,7 @@ This starts Claude Code with temporary hooks passed through `--settings` and cha
 - Before a shell command runs, the hook rewrites it to run through `hypercomp exec`, so the command that runs is longer than the one the agent wrote. It keeps its exit status.
 - After `Grep`, `Glob`, `WebFetch`, `WebSearch` and `mcp__*` tools, the hook can replace the result with a shorter view.
 - At session start the agent receives a [short hint](/hyperai/docs/compact/reference/hooks-cli/) about recovery, skills and concise replies.
-- Around Claude Code's own context compaction, the hooks ask the summary to keep your decisions and test results, and afterwards give the agent up to 8 recovery IDs from the session.
+- Around Claude Code's own context compaction, the hooks ask the summary to keep your decisions and test results, and afterwards give the agent the 8 most recent recovery IDs of the session.
 
 Claude Code still decides permissions and runs the commands. Every event is described in [Claude Code hook events](/hyperai/docs/compact/reference/claude-hooks/).
 

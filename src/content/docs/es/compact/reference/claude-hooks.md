@@ -15,7 +15,7 @@ hypercomp handle claude --mode compact
 
 | Evento | Qué ocurre |
 | --- | --- |
-| `SessionStart` | Añade el [aviso de sesión](/hyperai/es/docs/compact/reference/hooks-cli/). Tras compactar añade solo hasta 8 IDs de recuperación de la sesión y los códigos de salida fallidos registrados. |
+| `SessionStart` | Añade el [aviso de sesión](/hyperai/es/docs/compact/reference/hooks-cli/). Tras compactar añade solo los 8 IDs de recuperación registrados más recientemente en la sesión y los códigos de salida fallidos registrados. |
 | `PreToolUse` (`Bash`) | Reescribe un comando permitido en primer plano para que pase por `hypercomp exec`. |
 | `PostToolUse` (`Bash`) | Acorta `stdout` de un comando permitido que no se reescribió. `stderr` y los demás campos se quedan. Un código de salida distinto de cero añade primero la línea `[hypercompact: exit=N]`; a partir de 128, esa línea dice además `terminated by signal; output may be partial`. |
 | `PostToolUse` (`Grep`, `Glob`, `WebFetch`, `WebSearch`, `mcp__*`) | Acorta el resultado de texto sin cambiar su forma. |

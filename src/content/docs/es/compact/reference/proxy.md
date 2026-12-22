@@ -44,6 +44,7 @@ hypercomp codex stats --session SESSION_ID
 
 - `hypercomp codex report [--session ID]` muestra una sesión guardada, o lee JSON o SSE de Responses desde stdin.
 - `hypercomp codex doctor` indica si están Codex y una clave de API, y dónde va el estado.
+- En `stats`, `cache_hit_ratio` cuenta solo la entrada de las respuestas que informaron de una cifra en caché. `tools_change_warnings` cuenta las peticiones cuyo `tools` cambia respecto a la anterior de la sesión. Un cambio que llega con una compactación nueva no cuenta, y ninguna petición se rechaza.
 
 ## Qué se modifica
 

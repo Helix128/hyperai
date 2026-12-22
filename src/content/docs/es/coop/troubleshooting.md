@@ -54,7 +54,13 @@ git -C .hypercoop/worktrees/T001 merge saved/T001
 
 **`integration gate failed for T001`.** Los tests fallaron sobre el resultado integrado y `main` no cambió. Arréglalo en el worktree, haz commit, pide que revisen el arreglo y ejecuta `complete` otra vez.
 
-**`merge conflict completing T001`.** `main` no cambió. En el worktree de la tarea ejecuta `git merge main`, resuelve y haz commit. Hypercoop no puede registrar una revisión nueva en este estado, así que pide que revisen el resultado y ejecuta `hypercoop complete T001 --skip-qa --test-cmd '<your tests>'`.
+**`merge conflict completing T001`.** `main` no cambió. En el worktree de la tarea ejecuta `git merge main`, resuelve y haz commit. Pide que revisen el resultado, regístralo con `hypercoop record-qa T001 --result pass --summary '<summary>'` y ejecuta otra vez `hypercoop complete T001`.
+
+**`cannot record a pass for task T001: its worktree has uncommitted changes`.** Haz commit de esos cambios en el worktree de la tarea y revisa el resultado.
+
+**`branch hc/t001 has commits that are not merged`** o **`the task worktree has commits that are not merged`.** `release` lo conservó todo. Ejecuta `hypercoop release T001 --force` solo si quieres descartar ese trabajo.
+
+**`the task worktree is not on the tip of hc/t001`.** El worktree está en otro commit, así que `complete` se detuvo antes de fusionar. Lleva sus commits a `hc/t001`, activa esa rama en el worktree y, si el resultado cambió, pide otra revisión.
 
 ## Sesiones de equipo
 

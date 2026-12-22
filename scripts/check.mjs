@@ -233,7 +233,7 @@ const DOC_GROUPS = [
   { en: 'Start', es: 'Inicio', compact: 'index:1 install:2 usage:3', coop: 'index:1 install:2 usage:3' },
   { en: 'Guides', es: 'Guías', compact: 'clients/claude:10 clients/codex:11 clients/opencode:12 clients/antigravity:13', coop: 'workflows:10 dashboard:11 sessions:12 hosting:13' },
   { en: 'Reference', es: 'Referencia', compact: 'reference/hooks-cli:20 reference/proxy:21 reference/claude-hooks:22', coop: 'reference/cli-mcp:20' },
-  { en: 'Background', es: 'A fondo', compact: 'architecture:30 security:31 benchmarks:32 alternatives:33', coop: 'architecture:30 security:31 alternatives:33' },
+  { en: 'Background', es: 'A fondo', compact: 'architecture:30 security:31 benchmarks:32', coop: 'architecture:30 security:31' },
   { en: 'Help', es: 'Ayuda', compact: 'troubleshooting:40', coop: 'troubleshooting:40' },
 ];
 const DOC_PAGES = DOC_GROUPS.flatMap((g) =>

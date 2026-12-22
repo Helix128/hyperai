@@ -89,6 +89,8 @@ hypercomp update
 
 Instala la última versión estable sobre el binario que estás ejecutando. `hypercomp update channel nightly` instala una vez la última versión nightly. La elección no se guarda, así que el siguiente `hypercomp update` vuelve a la estable. Usa `--version TAG` para una versión concreta, `--dir PATH` para otro directorio y `--dry-run` para ver antes las URL de descarga.
 
+`update` solo sustituye el binario. Si usas OpenCode, ejecuta después `hypercomp install opencode` para sustituir su plugin, con las mismas opciones `--scope`, `--dir` y `--mode` que la primera vez.
+
 ## Compilar desde el código
 
 Necesitas Go 1.24 o posterior.

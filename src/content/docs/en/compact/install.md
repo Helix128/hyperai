@@ -89,6 +89,8 @@ hypercomp update
 
 This installs the latest stable release over the binary you are running. `hypercomp update channel nightly` installs the newest nightly once. The choice is not saved, so a later `hypercomp update` goes back to stable. Use `--version TAG` for a specific release, `--dir PATH` for another directory and `--dry-run` to see the download URLs first.
 
+`update` replaces only the binary. If you use OpenCode, run `hypercomp install opencode` afterwards to replace its plugin, with the same `--scope`, `--dir` and `--mode` options as the first time.
+
 ## Build from source
 
 You need Go 1.24 or newer.

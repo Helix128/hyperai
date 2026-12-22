@@ -22,6 +22,7 @@ OpenCode no tiene hooks de comandos, así que esto escribe un único archivo de 
 - Los resultados de `hypercompact-skills` nunca se acortan. Las llamadas fallidas solo actualizan los contadores.
 - Las llamadas hechas dentro de un script de Code Mode no se tocan, porque el script puede interpretarlas.
 - Las instrucciones de sistema ganan una nota sobre recuperación y skills, y las peticiones de compactación, otra sobre lo que el resumen debe conservar.
+- La nota de sesión se carga una vez por sesión. Si la carga falla por un motivo distinto del tiempo de espera, el plugin lo reintenta una vez.
 - El plugin añade el servidor MCP `hypercompact-skills`, salvo que ya hayas definido uno con ese nombre. Sin acceso al shell, el agente recupera la salida con la herramienta `artifact_evidence` de ese servidor.
 
 Si defines `hypercompact-skills` por tu cuenta, añade `--evidence-workspace .` para conservar esa herramienta. Si `hypercomp` falla o tarda más de 10 segundos, el agente lee el original.

@@ -36,7 +36,7 @@ Todos los comandos empiezan por `hypercoop`. El destino `all` no incluye OpenCod
 | `graph [--format <mermaid\|tree>] [--edges depends,files,ac,state]` | Imprime el grafo. `--edges` vale para Mermaid; por defecto `depends`. |
 | `ready [--max <N>] [--json]` | Lista las tareas con dependencias hechas. |
 | `claim <TASK_ID> [--owner <name>] [--no-worktree] [--allow-overlap] [--json]` | Reclama una tarea y crea su worktree. |
-| `release <TASK_ID> [--force] [--json]` | Libera una reclamación. `--force` descarta el trabajo sin commit o sin integrar. |
+| `release <TASK_ID> [--force] [--json]` | Libera una reclamación. Se niega si hay trabajo sin commit o sin integrar; `--force` lo descarta. |
 | `qa-packet <TASK_ID> [--json]` | Prepara la entrada de la revisión. |
 | `record-qa <TASK_ID> --result <pass\|fail> --summary <text> [--tests <cmd>] [--findings <text>] [--hc-ref <SPEC>]... [--json]` | Registra un veredicto. `SPEC` es un ID de recuperación de Hypercompact, `<id>:<first>:<last>` o JSON. |
 | `record-usage <TASK_ID> [--role <name>] [--model <name>] [--model-tier <tier>] [--effort <level>] [--reason <text>] [--input-tokens N] [--output-tokens N] [--cache-read-tokens N] [--cache-creation-tokens N] [--usd F] [--quota F] [--json]` | Registra el consumo medido. |
@@ -96,7 +96,7 @@ Las tres últimas filas aparecen cuando el servidor ha visto un proyecto enlazad
 | `dispatch_priority` | `balanced` | `balanced`, `time` o `quota`. |
 | `client_concurrency_limit` | sin definir | Límite de agentes de tu cliente, mínimo 1. |
 | `integration_test_cmd` | sin definir | Comando de tests de la comprobación de integración. En Windows usa sintaxis `cmd`. |
-| `[dashboard] auto_open` | `true` | Se acepta, sin efecto en 2.0.0. |
+| `[dashboard] auto_open` | `true` | Se acepta, sin efecto. |
 
 ### Configuración por rol
 

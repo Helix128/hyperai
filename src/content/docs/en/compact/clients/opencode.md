@@ -22,6 +22,7 @@ OpenCode has no command hooks, so this writes one plugin file, `hypercompact.js`
 - Results from `hypercompact-skills` are never shortened. Failed calls only update counters.
 - Calls made inside a Code Mode script are left alone, because the script may parse them.
 - The system instructions gain a note about recovery and skills, and compaction requests gain a note about what the summary must keep.
+- The session note is loaded once per session. If loading it fails for a reason other than a timeout, the plugin retries once.
 - The plugin adds the `hypercompact-skills` MCP server unless you already defined one with that name. Without shell access, the agent recovers output with that server's `artifact_evidence` tool.
 
 If you define `hypercompact-skills` yourself, add `--evidence-workspace .` to keep that tool. If `hypercomp` fails or takes more than 10 seconds, the agent reads the original.

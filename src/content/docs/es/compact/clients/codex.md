@@ -24,7 +24,7 @@ El hook además devuelve la decisión `allow` con cada comando que reescribe. Le
 
 Si el sandbox de solo lectura de Codex impide guardar el original, recibes la salida completa. En Windows solo se envuelven los comandos simples: sin comillas, tuberías, redirecciones, variables ni `;` y `&`.
 
-Los hooks también dan al agente y a sus subagentes un [aviso breve](/hyperai/es/docs/compact/reference/hooks-cli/), y después de compactar el contexto le entregan hasta 8 IDs de recuperación de la sesión y códigos de salida fallidos.
+Los hooks también dan al agente y a sus subagentes un [aviso breve](/hyperai/es/docs/compact/reference/hooks-cli/), y después de compactar el contexto le entregan los 8 IDs de recuperación más recientes de la sesión y códigos de salida fallidos.
 
 ## Comprobar que funciona
 
