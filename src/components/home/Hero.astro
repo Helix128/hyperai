@@ -239,7 +239,7 @@ const clients = ['Claude Code', 'Codex CLI', 'OpenCode', 'Antigravity'];
   .crumbs b { color: var(--ink); margin-right: 1ch; }
   .screen .q { color: var(--muted); margin-top: var(--space-2); }
   .screen .review { font-size: 0.75em; }
-  .screen u { text-decoration: none; color: var(--cyan); margin-right: 0.25rem; }
+  .screen u { text-decoration: none; color: var(--mint); margin-right: 0.25rem; }
   .screen .prog { display: flex; flex-wrap: wrap; gap: 0 1.5ch; align-items: center; }
   .screen .q + .prog { margin-top: var(--space-1); }
   .screen .busy em { visibility: hidden; }
@@ -249,7 +249,7 @@ const clients = ['Claude Code', 'Codex CLI', 'OpenCode', 'Antigravity'];
     min-width: 3ch;
     height: 0.4rem;
     border-radius: var(--radius-s);
-    background: linear-gradient(90deg, var(--cyan), var(--mint)) left / var(--p, 100%) 100% no-repeat var(--surface-raised);
+    background: linear-gradient(90deg, var(--mint), var(--cyan)) left / var(--p, 100%) 100% no-repeat var(--surface-raised);
     text-decoration: none;
   }
   .coop s { background-image: linear-gradient(90deg, var(--lilac), var(--violet)); }
@@ -259,13 +259,17 @@ const clients = ['Claude Code', 'Codex CLI', 'OpenCode', 'Antigravity'];
 
   .result { grid-area: res; align-self: end; margin-top: var(--space-6); font-family: var(--font-mono); min-width: 0; }
   .result-head { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); max-width: none; margin-bottom: 0.625rem; font-size: 0.75rem; color: var(--muted); }
-  .tag { color: var(--cyan); }
+  .tag { color: var(--mint); }
   .summary { margin: 0; padding: 0; list-style: none; font-size: clamp(0.75rem, 1.02vw, 0.9375rem); line-height: 1.85; color: #f2fbff; overflow-wrap: anywhere; }
   .summary li { text-shadow: 0 0 10px var(--ground), 0 0 3px var(--ground); }
   .summary b { color: var(--cyan); }
   .summary .fail b { color: var(--coral); }
-  .summary .om { color: #9fd6ff; }
+  .summary .om { color: #9df3d6; }
   .summary em { font-style: normal; color: #fff; }
+  /* Where it fits, the command wraps as one piece before it splits a flag. */
+  @container (min-width: 24rem) {
+    .summary em { display: inline-block; }
+  }
   .result-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); max-width: none; margin-top: 0.875rem; font-family: var(--font-sans); }
   .result-foot .btn { white-space: normal; text-align: center; }
   .hint { display: none; font-size: 0.875rem; color: var(--muted); }

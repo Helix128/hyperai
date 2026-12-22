@@ -92,7 +92,7 @@ body {
 }
 
 ::selection {
-  background-color: rgba(108, 196, 255, 0.28);
+  background-color: color-mix(in srgb, var(--accent, var(--mint)) 28%, transparent);
   color: var(--ink);
 }
 
@@ -251,8 +251,8 @@ pre {
 }
 
 .btn-primary:hover {
-  background: var(--cyan);
-  border-color: var(--cyan);
+  background: var(--accent, var(--mint));
+  border-color: var(--accent, var(--mint));
 }
 
 /* Disclosure */
@@ -359,7 +359,7 @@ summary {
 
 .lang-switch a[aria-current='page'] {
   background: var(--surface-raised);
-  color: var(--cyan);
+  color: var(--accent, var(--mint));
 }
 
 /* GitHub repositories popover */
@@ -385,7 +385,7 @@ summary {
 
 #repos a:hover {
   background: var(--surface-raised);
-  color: var(--cyan);
+  color: var(--accent, var(--mint));
 }
 
 /* Footer */
@@ -423,7 +423,7 @@ summary {
 }
 
 .footer-links a:hover {
-  color: var(--cyan);
+  color: var(--accent, var(--mint));
 }
 
 /* Narrow: Docs, the language switch and the page's control stay; the rest is in the footer. */

@@ -54,7 +54,7 @@ main h3 {
 }
 
 .cmd button:hover {
-  background: var(--cyan);
+  background: var(--mint);
 }
 
 html:not(.js) .cmd button {
@@ -127,6 +127,8 @@ html:not(.js) {
 }
 
 .side p {
+  /* A product name keeps its own row in the wrapping index on narrow screens. */
+  max-width: none;
   margin-top: var(--space-4);
   font-size: inherit;
   font-weight: 700;
@@ -169,7 +171,7 @@ html:not(.js) {
 }
 
 .install .inline:hover {
-  color: var(--cyan);
+  color: var(--mint);
 }
 
 .tool-cmd {
