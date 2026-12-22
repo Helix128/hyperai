@@ -38,7 +38,8 @@ type Event struct {
 // client files. A step is skipped when a step it depends on did not finish.
 // Dependencies that are not in steps count as done, so a caller retries by
 // passing only the steps that did not finish. When ctx is cancelled, Run stops
-// the running processes and skips the rest. emit is never called concurrently.
+// the running processes and skips the rest. emit is never called concurrently,
+// and the lines it gets are single lines without control characters.
 func Run(ctx context.Context, steps []Step, emit func(Event)) {
 	var mu sync.Mutex
 	unfinished := map[string]string{} // ID to title
@@ -52,7 +53,16 @@ func Run(ctx context.Context, steps []Step, emit func(Event)) {
 		if e.State == Done {
 			delete(unfinished, e.Step)
 		}
-		emit(e)
+		if e.State != Running || e.Line == "" {
+			e.Line = clean(strings.TrimSpace(e.Line))
+			emit(e)
+			return
+		}
+		// A step may pass on a command's whole output, so this, the only way
+		// to emit, splits and cleans it.
+		w := output{line: func(line string) { emit(Event{e.Step, e.State, line}) }}
+		_, _ = w.Write([]byte(e.Line))
+		w.flush()
 	}
 	one := func(s Step) {
 		if ctx.Err() != nil {
@@ -167,17 +177,25 @@ func (o *output) Write(p []byte) (int, error) {
 }
 
 func (o *output) flush() {
-	// Control characters would let a command's output move the cursor.
-	s := strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) && r != '\t' {
-			return -1
-		}
-		return r
-	}, strings.ToValidUTF8(string(o.partial), ""))
+	s := clean(string(o.partial))
 	o.partial = o.partial[:0]
 	if o.line != nil && strings.TrimSpace(s) != "" {
 		o.line(s)
 	}
+}
+
+// clean drops the control characters that would let a command's output move the
+// cursor or talk to the terminal. A line break becomes a space.
+func clean(s string) string {
+	return strings.Map(func(r rune) rune {
+		switch {
+		case r == '\n':
+			return ' '
+		case unicode.IsControl(r) && r != '\t':
+			return -1
+		}
+		return r
+	}, strings.ToValidUTF8(s, ""))
 }
 
 func runProcess(ctx context.Context, c Command, out io.Writer) error {
