@@ -87,6 +87,6 @@ The home page moves look D from `.hypercoop/local/prototypes/site-look/d/` into 
 - A scene that cannot start leaves the static page as it is: a finished picture (`webp` or inline SVG) with the texts beside it.
 - Docs load no scene script.
 - `Base.astro` has a `head` slot and accepts attributes for `html` and `body`. `Header.astro` has a `controls` slot: the home page puts the pause button there, the docs their menu button. The home page always has the anchors `#install`, `#compact` and `#coop`, because docs link to them and `pnpm check` tests that.
-- `home.css` holds the page layout; styles of one scene live in its component. `page.ts` and `motion.ts` are fixed by T042, and scene tasks change only their own script and component. Labels that change come from `data-` attributes in the HTML.
+- `home.css` holds the page layout; styles of one scene live in its component. `page.ts` and `motion.ts` are fixed by T042, and scene tasks change only their own script, component, still pictures and `scripts/scene-checks/<name>.mjs`, which `scripts/browser-check.mjs` runs on a build of the real scenes. Labels that change come from `data-` attributes in the HTML.
 - `scripts/browser-check.mjs` drives an installed Chrome over its debugging port with Node's own WebSocket, so it adds no dependency. It runs by hand, not in `pnpm check`. Scenes expose a function that draws a given moment only when built with a test flag; it does not ship.
 - The word scan rejects `seed:` in built scripts, so no object key may be named `seed`.
