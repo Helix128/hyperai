@@ -246,7 +246,10 @@ for (const lang of ['en', 'es']) {
     await key('Enter', 'Enter', 13, '\r');
     assert.equal(await evaluate(`document.querySelector('[data-original]').open`), false, 'Enter does not close the original');
     await evaluate(`document.querySelector('[data-recall]').click()`);
-    assert.equal(await evaluate(`document.querySelector('[data-original]').open`), true, 'button does not open the original');
+    // With the water running the button brings the lines back there; without it, the text opens.
+    const inWater = await evaluate(`document.querySelector('.hero').hasAttribute('data-running')`);
+    assert.equal(await evaluate(`document.querySelector('[data-original]').open`), !inWater, 'button and original text');
+    if (inWater) assert.equal(await evaluate(`document.querySelector('[data-recall]').getAttribute('aria-pressed')`), 'true', 'button does not bring the lines back');
   });
 
   for (const size of SIZES)
@@ -377,7 +380,15 @@ for (const lang of ['en', 'es']) {
 // ---------- the scene life cycle, on a build with stand-in scenes ----------
 const testSite = mkdtempSync(join(TMP, 'hyperai-scenes-'));
 function buildScenes(kind) {
-  execFileSync(join(ROOT, 'node_modules/.bin/astro'), ['build', '--outDir', join(testSite, kind)], { cwd: ROOT, env: { ...process.env, PUBLIC_SCENE_TEST: kind }, stdio: 'pipe' });
+  // Astro keeps one work folder per checkout, so parts of this check that run side by side can break each other's build.
+  for (let left = 3; ; ) {
+    try {
+      execFileSync(join(ROOT, 'node_modules/.bin/astro'), ['build', '--outDir', join(testSite, kind)], { cwd: ROOT, env: { ...process.env, PUBLIC_SCENE_TEST: kind }, stdio: 'pipe' });
+      break;
+    } catch (error) {
+      if (!--left) throw error;
+    }
+  }
   site = `${join(testSite, kind)}/`;
 }
 buildScenes('stub');
@@ -439,6 +450,8 @@ await test('scenes: pause stops everything, a resize redraws each visible canvas
   const after = await scenes();
   for (const name of ['water', 'fold']) assert.equal(after[name].draws - before[name].draws, 1, `${name}: not redrawn once after the resize`);
   await evaluate(`document.querySelector('[data-pause]').click()`);
+  // Every visible canvas is drawn once on resume; then only one goes on.
+  await sleep(300);
   assert.equal(only(await drawn()).length, 1, 'does not resume');
   await evaluate('localStorage.clear()');
 });
