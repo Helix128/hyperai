@@ -45,7 +45,7 @@ func fakePlan(s engine.State, c engine.Choice) (steps []engine.Step) {
 		steps = append(steps, st)
 	}
 	for _, t := range c.Tools {
-		bin := filepath.ToSlash(s.Tools[t].Bin)
+		bin := s.Tools[t].Bin
 		switch c.Action(s, t) {
 		case engine.Install:
 			add("install", t, "")
@@ -202,7 +202,7 @@ func TestUninstall(t *testing.T) {
 	h := manage(t, s, 80, 24)
 	h.press("right", "right", "down", "right", "right", "enter")
 	h.on(reviewScreen) // no clients to choose
-	h.has("Uninstall Hypercompact and Hypercoop?", "removes ~/.local/bin/hypercomp", "y confirm")
+	h.has("Uninstall Hypercompact and Hypercoop?", filepath.FromSlash("removes ~/.local/bin/hypercomp"), "y confirm")
 	h.lacks("enter uninstall")
 	h.press("down", "down", "down", "down", "down", "down")
 	h.has("Saved data is kept.")
