@@ -168,20 +168,7 @@ func Result(out io.Writer, r engine.Report) {
 		}
 		say("  %s: %s", t.Tool.Name(), t.State)
 		for _, c := range t.Clients {
-			state := "not set up"
-			switch {
-			case c.Removed && c.Status == engine.Done:
-				state = "removed"
-			case c.Removed && c.Status == engine.Failed:
-				state = "removal failed"
-			case c.Removed:
-				state = "not removed"
-			case c.Status == engine.Done:
-				state = "ready"
-			case c.Status == engine.Failed:
-				state = "failed"
-			}
-			say("    %s: %s", c.Client.Name(), state)
+			say("    %s: %s", c.Client.Name(), c.State())
 		}
 	}
 	section := func(title string, items []string) {

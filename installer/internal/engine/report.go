@@ -34,6 +34,26 @@ type ClientReport struct {
 	Client  Client
 	Status  Status
 	Removed bool
+	Before  bool // set up before the run, or it could not be checked
+}
+
+// State says what happened to the client, for every way to show a report.
+func (c ClientReport) State() string {
+	switch {
+	case c.Removed && c.Status == Done:
+		return "removed"
+	case c.Removed && c.Status == Failed:
+		return "removal failed"
+	case c.Removed:
+		return "not removed"
+	case c.Status == Done:
+		return "ready"
+	case c.Status == Failed:
+		return "failed"
+	case c.Before:
+		return "not changed"
+	}
+	return "not set up"
 }
 
 // Failure is a step that failed, with the command to run by hand.
@@ -93,7 +113,7 @@ func Summarize(s State, choice Choice, steps []Step, states map[string]Status, m
 		}
 		for _, c := range Clients {
 			if got := clients[c]; got != "" {
-				tr.Clients = append(tr.Clients, ClientReport{c, got, removed[c]})
+				tr.Clients = append(tr.Clients, ClientReport{c, got, removed[c], ts.Clients[c] || ts.ClientsUnknown})
 				if got == Done && !slices.Contains(r.Restart, c) {
 					r.Restart = append(r.Restart, c)
 				}
