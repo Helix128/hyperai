@@ -71,8 +71,10 @@ function show() {
     if (!bar) continue;
     const k = time >= END ? 1 : smoother((time - at) / 1.3);
     bar.style.setProperty('--p', `${k * 100}%`);
-    row.querySelector('em')!.textContent = k < 1 ? `${Math.round(k * 100)}%` : 'done';
+    row.classList.toggle('busy', k < 1);
   }
+  const done = term.querySelectorAll('.prog:not(.busy, .off)').length;
+  term.querySelector('[data-done]')!.textContent = String(done);
 }
 function step(now: number) {
   time = Math.min(END, time + Math.min(0.1, (now - last) / 1000));
@@ -131,7 +133,12 @@ const scenes: Record<string, () => Promise<{ default: SceneFactory }>> = {
   fold: () => import('./fold'),
   streams: () => import('./streams'),
 };
-for (const [name, load] of Object.entries(scenes))
+for (const [name, real] of Object.entries(scenes)) {
+  // The test build swaps in a stand-in; a normal build drops this branch.
+  const load = import.meta.env.PUBLIC_SCENE_TEST
+    ? () => import('./test-scene').then((m) => ({ default: m.default(name) }))
+    : real;
   load()
     .then((module) => mount($(`[data-scene="${name}"]`), module.default))
     .catch((error) => console.error(error));
+}

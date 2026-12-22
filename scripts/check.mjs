@@ -156,7 +156,8 @@ export function checkLinks(k, html, pages, assets) {
 // AC-003 and the anchors the docs link to, on one home page.
 export function checkHome(rel, html, pages, assets) {
   const errors = [];
-  for (const cmd of INSTALL) if (!html.includes(cmd)) errors.push(`${rel}: missing install command ${cmd}`);
+  const text = html.replace(/<wbr\s*\/?>/g, '');
+  for (const cmd of INSTALL) if (!text.includes(cmd)) errors.push(`${rel}: missing install command ${cmd}`);
   const ids = idsOf(html);
   for (const id of ['install', 'compact', 'coop']) if (!ids.has(id)) errors.push(`${rel}: missing anchor #${id}`);
   return [...errors, ...checkLinks(rel, html, pages, assets)];
@@ -515,6 +516,9 @@ for (const f of text.filter((f) => !isLicense(f.slice(DIST.length)))) {
   assert.deepEqual(errors, [], `${f}:\n  ${errors.join('\n  ')}`);
 }
 
+// The test scenes of scripts/browser-check.mjs never ship.
+for (const f of text) assert.ok(!readFileSync(f, 'utf8').includes('sceneTest'), `${f}: test scene in a normal build`);
+
 const bodies = text.map((f) => [f, readFileSync(f, 'utf8')]);
 const scripts = bodies.map(([f, body]) => (/\.m?js$/.test(f) ? body : f.endsWith('.html') ? inlineScripts(body) : '')).join('\n');
 assert.deepEqual(remoteCalls(scripts), [], `scripts:\n  ${remoteCalls(scripts).join('\n  ')}`);
@@ -538,7 +542,10 @@ for (const rel of ['index.html', 'es/index.html', ...docsKeys]) {
 }
 
 for (const rel of Object.values(pages)) {
-  const bytes = pageImages(htmlPages[rel], readAsset, rel).reduce((n, r) => n + statSync(join(DIST, r)).size, 0);
+  const images = pageImages(htmlPages[rel], readAsset, rel);
+  const missing = images.filter((r) => !rels.includes(r));
+  assert.deepEqual(missing, [], `${rel}: missing image ${missing.join(', ')}`);
+  const bytes = images.reduce((n, r) => n + statSync(join(DIST, r)).size, 0);
   assert.ok(bytes <= BUDGET.homeImages, `${rel}: images ${bytes} > ${BUDGET.homeImages} bytes`);
 }
 
