@@ -53,7 +53,7 @@ type Step struct {
 
 	download bool      // may run while other downloads run
 	kept     *[]string // filled by run: what an uninstall said it kept
-	touched  *[]Client // filled by run: the clients whose files an uninstall changed
+	touched  *[]Client // filled by run: the clients an uninstall took something from
 	run      func(ctx context.Context, line func(string)) (note string, err error)
 }
 
@@ -411,10 +411,12 @@ func uninstallRun(env Env, t Tool, ts ToolState, own func(...string) Command, ar
 	}
 }
 
-// touching notes the clients whose files change while run works. Detection sees
-// only part of a setup, so an uninstall can clean a client that was not reported.
+// touching notes the clients that lose something of the tool while run works,
+// also when it fails. Detection sees only part of a setup, so an uninstall can
+// clean a client that was not reported. A tool may write a file again without
+// changing its settings, so what counts is how often the file names the tool.
 func touching(env Env, t Tool, clients []Client, run func(context.Context, func(string)) (string, error), touched *[]Client) func(context.Context, func(string)) (string, error) {
-	stamps := func(cl Client) string {
+	traces := func(cl Client) string {
 		files := compactWrites(env, cl)
 		if t == Coop {
 			files = append(coopSetupWrites(env, cl), coopInitWrites(env, cl)...)
@@ -425,22 +427,24 @@ func touching(env Env, t Tool, clients []Client, run func(context.Context, func(
 			if inAgents(f) {
 				continue
 			}
-			if info, err := os.Stat(f); err == nil {
-				fmt.Fprint(&all, info.Size(), " ", info.ModTime().UnixNano())
+			if entries, err := os.ReadDir(f); err == nil {
+				fmt.Fprint(&all, "folder ", len(entries))
+			} else if b, err := os.ReadFile(f); err == nil {
+				fmt.Fprint(&all, "file ", strings.Count(strings.ToLower(string(b)), t.Command()))
 			}
 			all.WriteByte('\n')
 		}
 		return all.String()
 	}
 	return func(ctx context.Context, line func(string)) (string, error) {
-		*touched = nil
 		before := map[Client]string{}
 		for _, cl := range clients {
-			before[cl] = stamps(cl)
+			before[cl] = traces(cl)
 		}
 		note, err := run(ctx, line)
 		for _, cl := range clients {
-			if stamps(cl) != before[cl] {
+			// A retry adds to what the failed try did.
+			if traces(cl) != before[cl] && !slices.Contains(*touched, cl) {
 				*touched = append(*touched, cl)
 			}
 		}

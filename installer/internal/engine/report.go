@@ -86,6 +86,11 @@ func Summarize(s State, choice Choice, steps []Step, states map[string]Status, m
 				continue
 			}
 			got := states[st.ID]
+			if st.touched != nil { // a failed uninstall may have changed files too
+				for _, c := range *st.touched {
+					lost[c] = true
+				}
+			}
 			if got != Done {
 				r.OK, done = false, false
 				if got == Failed {
@@ -94,11 +99,6 @@ func Summarize(s State, choice Choice, steps []Step, states map[string]Status, m
 			} else {
 				if st.kept != nil {
 					tr.Kept = appendNew(tr.Kept, *st.kept...) // once for all clients
-				}
-				if st.touched != nil {
-					for _, c := range *st.touched {
-						lost[c] = true
-					}
 				}
 				all := strings.HasPrefix(st.ID, "uninstall:")
 				for _, c := range Clients {
@@ -177,6 +177,7 @@ func Summarize(s State, choice Choice, steps []Step, states map[string]Status, m
 		}
 		r.Tools = append(r.Tools, tr)
 	}
+	slices.SortFunc(r.Restart, func(a, b Client) int { return slices.Index(Clients, a) - slices.Index(Clients, b) })
 	r.MissingPath = s.MissingPath(present)
 	return r
 }

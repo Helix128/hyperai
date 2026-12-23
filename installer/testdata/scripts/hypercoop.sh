@@ -34,6 +34,10 @@ uninstall)
     [ ! -e "$HOME/old-coop" ] || { echo 'unknown command: uninstall' >&2; exit 2; }
     # What an earlier version left in Codex, which status does not report.
     [ ! -e "$HOME/leftovers" ] || : >"$HOME/.codex/config.toml"
+    # The real tool may write a file again as it was.
+    s=$HOME/.claude/settings.json
+    [ ! -e "$s" ] || { b=$(cat "$s"); printf '%s' "$b" >"$s"; }
+    [ ! -e "$HOME/fails-once" ] || { rm "$HOME/fails-once"; echo 'cannot uninstall' >&2; exit 1; }
     if [ "$2" = --target ]; then
         rm -f "$HOME/coop-$3"
     else

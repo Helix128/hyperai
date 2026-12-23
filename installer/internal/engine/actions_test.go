@@ -365,13 +365,47 @@ func TestOnlyWhatChangedIsReported(t *testing.T) {
 		"one client": {Tools: []Tool{Compact}, Actions: on(Uninstall), Remove: []Client{Codex}},
 		"complete":   {Tools: []Tool{Coop}, Actions: on(Uninstall)},
 	} {
-		put(t, config, "[mcp_servers.left]")
+		put(t, config, "[mcp_servers.hypercoop]\n[mcp_servers.hypercompact-skills]\n")
 		want := []Client{Codex}
 		if name == "complete" {
 			want = Clients[:3] // Claude Code and OpenCode were set up
 		}
 		if r, _ := report(t, Detect(context.Background(), env), c); !r.OK || !slices.Equal(r.Restart, want) {
 			t.Errorf("%s: leftovers in Codex: restart %v", name, r.Restart)
+		}
+	}
+	// A file written again as it was is no change.
+	env = installed(t, Codex)
+	settings := filepath.Join(env.Home, ".claude", "settings.json")
+	put(t, settings, `{"model": "x"}`)
+	old := time.Now().Add(-time.Hour)
+	if err := os.Chtimes(settings, old, old); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []Choice{
+		{Tools: Tools, Actions: on(Uninstall), Remove: []Client{Claude}},
+		{Tools: Tools, Actions: on(Uninstall)},
+	} {
+		r, _ := report(t, Detect(context.Background(), env), c)
+		if info, err := os.Stat(settings); err != nil || info.ModTime().Equal(old) {
+			t.Fatal("the stand-in did not write the settings again")
+		}
+		if slices.Contains(r.Restart, Claude) {
+			t.Errorf("settings that did not change: restart %v", r.Restart)
+		}
+	}
+	// A failed uninstall that changed files counts, also after a retry.
+	env = installed(t, Claude)
+	put(t, filepath.Join(env.Home, ".codex", "config.toml"), "[mcp_servers.hypercompact-skills]\n")
+	put(t, filepath.Join(env.Home, "leftovers"), "")
+	put(t, filepath.Join(env.Home, "fails-once"), "")
+	s, c := Detect(context.Background(), env), Choice{Tools: []Tool{Compact}, Actions: on(Uninstall)}
+	steps := Plan(s, c)
+	for try, want := range [][]Client{{Codex}, {Claude, Codex}} {
+		states, messages := map[string]Status{}, map[string]string{}
+		Run(context.Background(), steps, func(e Event) { states[e.Step], messages[e.Step] = e.State, e.Line })
+		if got := Summarize(s, c, steps, states, messages).Restart; !slices.Equal(got, want) {
+			t.Errorf("try %d: restart %v, want %v", try+1, got, want)
 		}
 	}
 	env = installed(t, Claude, OpenCode)
