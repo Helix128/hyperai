@@ -1,5 +1,6 @@
 // The real test output: it rushes past, fills the window, folds as the water clears, and comes
-// back when the reader opens the stack. The kept text is what Hypercompact 1.3.0 printed.
+// back when the reader opens the stack. The kept text is what Hypercompact 1.3.0 printed, with … where
+// this picture leaves some of it out.
 import { clamp, lerp, seg } from './motion';
 import output from './output.txt?raw';
 
@@ -18,6 +19,7 @@ const short = (l: string) => l.replace(/\s{2,}\[\s*\d+%\]$/, '');
 const MINT = '#1ee5a8';
 const CORAL = '#ff8a75';
 const INK = '#eef1f6';
+const SOFT = '#a3abba';
 
 export interface View {
   /** Window size, and whether it is laid out for a wide one. */
@@ -63,12 +65,16 @@ export function createLines(canvas: HTMLCanvasElement) {
         ? [`[hypercompact: omitted ${n} passing test lines (original lines ${from}-${to});`, ` recover: ${RECOVER}${from}:${to}]`]
         : [`[hypercompact: omitted ${n} passing test lines`, ` (original lines ${from}-${to}); recover:`, ` ${RECOVER}${from}:${to}]`]
       ).forEach((text, i) => put(text, small, MINT, 500, -1, i ? 1.45 : 2));
+    /** Lines that Hypercompact printed and this picture leaves out. */
+    const cut = () => put('…', small, SOFT, 500, -1, 1.2);
     note(180, 7, 186);
     put(short(FULL[FAILED]), big, CORAL, 700, FAILED, 1.7);
     note(70, 188, 257);
-    put(FULL[ASSERT], mid, INK, 500, ASSERT, 2);
+    cut();
+    put(FULL[ASSERT], mid, INK, 500, ASSERT, 1.5);
     put(FULL[ERROR], big, CORAL, 700, ERROR, 1.6);
-    put('1 failed, 250 passed in 0.11s', mid, INK, 500, TOTAL, 2);
+    cut();
+    put('1 failed, 250 passed in 0.11s', mid, INK, 500, TOTAL, 1.5);
     return out;
   }
 

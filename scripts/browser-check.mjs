@@ -1,6 +1,6 @@
 // Home page checks in an installed Chrome, over its debugging port (no dependency).
 // Run after `pnpm build`: node scripts/browser-check.mjs [--shots <dir>] [--only <text in the case name>]
-// The cases fall in groups that can run side by side: --only en:, es:, story, travel, wheel, picture.
+// The cases fall in groups that can run side by side: --only en:, es:, story, travel, place, wheel, picture.
 // CHROME=<path> picks the browser. BROWSER_CHECK_TMP=<dir> holds its profile (default: the
 // system temp directory).
 import { execFileSync, spawn } from 'node:child_process';
@@ -187,6 +187,8 @@ for (const lang of ['en', 'es']) {
     for (const size of SIZES) {
       await open(lang, size);
       await until(`'started' in document.documentElement.dataset`, `${size}: the story starts`);
+      const out = await run(() => ['.site-header', '.first h1', '.first .cmd', '.first [data-copy]', '.first .small'].filter((q) => { const r = document.querySelector(q).getBoundingClientRect(); return r.top < 0 || r.bottom > innerHeight; }));
+      assert.deepEqual(out, [], `${size}: not in the first view`);
       assert.deepEqual(await run(overflow), FITS, `${size}`);
       noErrors(`${size}`);
     }
@@ -238,6 +240,12 @@ for (const lang of ['en', 'es']) {
     };
     await open(lang, [1280, 800], { reduced: true });
     await still('reduced motion');
+    for (const id of ['coop', 'compact', 'install']) {
+      await open(lang, [1280, 800], { reduced: true, path: `#${id}` });
+      await sleep(200);
+      const top = await evaluate(`document.querySelector('#${id}').getBoundingClientRect().top`);
+      assert.ok(top >= 0 && top < 90, `#${id} lands at ${top}`);
+    }
     await open(lang, [844, 390]);
     await still('short window');
     const { identifier } = await send('Page.addScriptToEvaluateOnNewDocument', { source: `const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (type, ...rest) { return /webgl/.test(type) ? null : get.call(this, type, ...rest); };` });
@@ -352,17 +360,24 @@ async function place(n) {
   return y;
 }
 
-for (const [way, first, turns] of [['down', 0, [1, 2, 3, 4, 5, 6, 7, 8, 9]], ['up', 9, [8, 7, 6, 5, 4, 3, 2, 1, 0]]])
-  await test(`wheel: one push is one scene, ${way}`, async () => {
-    await open('en');
-    const stops = await rests();
-    await place(first);
-    for (const n of turns) {
-      await mouse('mouseWheel', 640, 400, { deltaX: 0, deltaY: way === 'down' ? 100 : -100 });
-      await arrives(stops[n], `to ${n}`);
-    }
-    noErrors('wheel');
-  });
+for (const size of [[1440, 900], [390, 844]])
+  for (const [way, first, turns] of [['down', 0, [1, 2, 3, 4, 5, 6, 7, 8, 9]], ['up', 9, [8, 7, 6, 5, 4, 3, 2, 1, 0]]])
+    await test(`wheel: ${size[0]}, one push is one scene, ${way}`, async () => {
+      await open('en', size);
+      const stops = await rests();
+      await place(first);
+      for (const n of turns) {
+        const from = await evaluate('scrollY');
+        await evaluate(`window.took = window.drawn = 0; { const start = performance.now(); const look = () => { window.drawn++; if (Math.abs(scrollY - ${from}) >= 0.9 * ${Math.abs(stops[n] - from)}) window.took = performance.now() - start; else requestAnimationFrame(look); }; look(); }`);
+        await mouse('mouseWheel', size[0] / 2, 400, { deltaX: 0, deltaY: way === 'down' ? 100 : -100 });
+        await arrives(stops[n], `to ${n}`);
+        const [took, drawn] = await evaluate('[window.took, window.drawn]');
+        // A computer that draws under 12 frames per second, as a busy one without a graphics card, takes longer.
+        const slow = drawn / (took / 1000) < 12;
+        assert.ok(took > 1000 && (took < 3500 || slow), `to ${n}: ${Math.round(took)} ms, ${drawn} frames`);
+      }
+      noErrors('wheel');
+    });
 
 await test('travel: a long swipe on a touchpad is one scene', async () => {
   await open('en');
@@ -379,8 +394,9 @@ await test('travel: a long swipe on a touchpad is one scene', async () => {
   }
 });
 
-await test('travel: keys', async () => {
-  await open('en');
+for (const size of [[1440, 900], [390, 844]])
+  await test(`travel: ${size[0]}, keys`, async () => {
+  await open('en', size);
   const stops = await rests();
   for (const [n, ...k] of [[1, 'ArrowDown', 'ArrowDown', 40], [2, 'PageDown', 'PageDown', 34], [3, ' ', 'Space', 32, ' '], [2, 'ArrowUp', 'ArrowUp', 38], [1, 'PageUp', 'PageUp', 33], [0, ' ', 'Space', 32, ' ', 8]]) {
     await key(...k);
@@ -388,6 +404,83 @@ await test('travel: keys', async () => {
   }
   await key('End', 'End', 35);
   await until('scrollY + innerHeight >= document.documentElement.scrollHeight - 2', 'End');
+  });
+
+await test('place: a new window size keeps the scene', async () => {
+  await open('en', [1440, 900]);
+  const resize = async (width, height) => {
+    await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+    await sleep(600);
+  };
+  for (const n of [5, 8, 9, 10]) {
+    await resize(1440, 900);
+    await place(n);
+    for (const size of [[1440, 700], [1100, 700], [800, 1000], [1440, 900]]) {
+      await resize(...size);
+      await arrives((await rests())[n], `stop ${n} at ${size}`);
+    }
+  }
+});
+
+await test('place: zoom, sideways gestures and the footer stay with the browser', async () => {
+  await open('en');
+  const stops = await rests();
+  await place(1);
+  await mouse('mouseWheel', 640, 400, { deltaX: 120, deltaY: 30 });
+  await sleep(700);
+  assert.ok(Math.abs((await evaluate('scrollY')) - stops[1]) <= 40, 'moved by a sideways gesture');
+  await place(10);
+  for (let i = 0; i < 8; i++) {
+    await mouse('mouseWheel', 640, 400, { deltaX: 0, deltaY: 200 });
+    await sleep(250);
+  }
+  await until('scrollY + innerHeight >= document.documentElement.scrollHeight - 2', 'footer');
+
+  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+  await send('Emulation.setTouchEmulationEnabled', { enabled: true });
+  try {
+    await sleep(500);
+    await place(2);
+    const y = await evaluate('scrollY');
+    await send('Emulation.setPageScaleFactor', { pageScaleFactor: 2.5 });
+    await sleep(200);
+    assert.ok((await evaluate('visualViewport.scale')) > 2, 'the check could not zoom');
+    await touch('touchStart', 200, 600);
+    for (let i = 1; i <= 8; i++) await touch('touchMove', 200, 600 - i * 20);
+    await touch('touchEnd');
+    await sleep(1500);
+    assert.ok(Math.abs((await evaluate('scrollY')) - y) < 170, 'a zoomed page changed scene');
+  } finally {
+    await send('Emulation.setPageScaleFactor', { pageScaleFactor: 1 });
+    await send('Emulation.setTouchEmulationEnabled', { enabled: false });
+  }
+});
+
+await test('place: a control out of sight lets go of the keys', async () => {
+  await open('en');
+  const stops = await rests();
+  const pushed = async (control, n, k) => {
+    await place(n);
+    await evaluate(`{ const c = document.querySelector('${control}'); c.focus(); c.click(); }`);
+    await mouse('mouseWheel', 640, 100, { deltaX: 0, deltaY: 100 });
+    await arrives(stops[n + 1], `after ${control}`);
+    assert.equal(await evaluate('document.activeElement === document.body'), true, `${control} keeps the focus`);
+    await key(...k);
+    await arrives(stops[n + 2], `${k[1]} after ${control}`);
+  };
+  await pushed('.pick button:nth-child(2)', 3, [' ', 'Space', 32, ' ']);
+  await pushed('.stack', 5, ['ArrowDown', 'ArrowDown', 40]);
+});
+
+await test('place: a reload keeps it, also with an address that names a scene', async () => {
+  await open('en', [1280, 800], { path: '#coop' });
+  const stops = await rests();
+  await arrives(stops[3], '#coop');
+  await place(8);
+  await send('Page.reload');
+  await sleep(1500);
+  await until(`document.documentElement.dataset.started === ''`, 'the story starts again');
+  await arrives(stops[8], 'after the reload');
 });
 
 await test('travel: a finger, also on the stack', async () => {
@@ -499,13 +592,13 @@ await test('story: pause is kept, and nothing draws when paused or hidden', asyn
   await evaluate('localStorage.clear()');
   await open('en');
   await sleep(300);
-  assert.ok((await frames()) > 1, 'the water stands still');
+  assert.ok((await frames(2000)) > 1, 'the water stands still');
   await evaluate(`Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange'))`);
   await sleep(150);
   assert.ok((await frames()) <= 1, 'draws in a hidden tab');
   await evaluate(`delete document.hidden; document.dispatchEvent(new Event('visibilitychange'))`);
   await sleep(150);
-  assert.ok((await frames()) > 1, 'does not go on');
+  assert.ok((await frames(2000)) > 1, 'does not go on');
   await click('[data-pause]');
   await sleep(400);
   assert.ok((await frames()) <= 1, 'draws while paused');
@@ -531,6 +624,7 @@ await test('story: a missing script, a lost context and reduced motion bring the
     await place(5);
     await evaluate(`document.querySelector('#${canvas}').getContext('webgl').getExtension('WEBGL_lose_context').loseContext()`);
     await until(`!document.documentElement.classList.contains('live')`, `lost ${canvas}`);
+    assert.equal(await evaluate(`document.querySelectorAll('.site-nav [aria-current]').length`), 0, 'a scene is still marked in the header');
     assert.ok(Math.abs(await evaluate(`document.querySelector('#compact').getBoundingClientRect().top`)) < 90, 'the reader loses the place');
     await sleep(200);
     assert.ok((await frames()) <= 1, 'still drawing');
@@ -547,7 +641,7 @@ if (!ONLY || ONLY.startsWith('picture')) {
   const testSite = mkdtempSync(join(ROOT, 'node_modules/.pictures-'));
   execFileSync(join(ROOT, 'node_modules/.bin/astro'), ['build', '--outDir', testSite], { cwd: ROOT, env: { ...process.env, PUBLIC_SCENE_TEST: '1' }, stdio: 'pipe' });
   site = `${testSite}/`;
-  const PLACES = [0, 0.85, 1.75, 2.65, 3.7, 5.3, 6.36, 7.15];
+  const PLACES = [0, 0.85, 1.75, 2.65, 3.7, 5.3, 6.36, 6.6, 7.15];
 
   for (const lang of ['en', 'es'])
     await test(`picture ${lang}: every place looks the same twice, and its words can be read`, async () => {
@@ -607,6 +701,12 @@ if (!ONLY || ONLY.startsWith('picture')) {
           })()`);
           assert.deepEqual(low, [], `${size[0]} at ${u}: contrast under 4.5:1`);
         }
+        // With --shots, also the way between the places, to look at.
+        if (SHOTS)
+          for (let u = 0.2; u < 7.6; u += 0.3) {
+            await evaluate(`sceneTest(${u})`);
+            await shot(`${lang}-${size[0]}-between-${u.toFixed(1)}`, false);
+          }
         noErrors(`${size[0]}`);
       }
     });

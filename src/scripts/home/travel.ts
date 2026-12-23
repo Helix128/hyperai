@@ -29,6 +29,9 @@ export function createTravel(story: HTMLElement, sections: HTMLElement[], wake: 
   let lastY = -1;
   let still = 0;
   let finger = false;
+  let tops: number[] = []; // of the sections after the story
+  /** Zoomed with two fingers: the page is a sheet to look around on. */
+  const zoomed = () => (window.visualViewport?.scale ?? 1) > 1.01;
 
   function stops(): Stop[] {
     const end = root.scrollHeight - H;
@@ -73,7 +76,7 @@ export function createTravel(story: HTMLElement, sections: HTMLElement[], wake: 
   let sum = 0;
   let armed = false;
   on('wheel', (e: WheelEvent) => {
-    if (e.ctrlKey || e.defaultPrevented || !e.deltaY || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    if (e.ctrlKey || e.defaultPrevented || zoomed() || !e.deltaY || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
     const size = Math.abs(e.deltaY) * (e.deltaMode ? 33 : 1);
     const dir = e.deltaY > 0 ? 1 : -1;
     const turn = dir !== wheelDir;
@@ -127,7 +130,7 @@ export function createTravel(story: HTMLElement, sections: HTMLElement[], wake: 
     spent = false;
   });
   on('touchmove', (e: TouchEvent) => {
-    if (e.defaultPrevented || e.touches.length > 1) return;
+    if (e.defaultPrevented || e.touches.length > 1 || zoomed()) return;
     const d = fromY - e.touches[0].clientY;
     const dir = d > 0 ? 1 : -1;
     if (mine === null) {
@@ -158,10 +161,20 @@ export function createTravel(story: HTMLElement, sections: HTMLElement[], wake: 
     },
     /** For the checks: the picture follows the page at once and nothing moves by itself. */
     held: false,
+    /** The reader stays at the same place of the story, or of the section after it. */
     resize() {
+      const was = V;
+      // The last place seen: by now the browser may have moved the page.
+      const past = tops.findLastIndex((top) => lastY >= top - 2);
+      const into = lastY - tops[past];
       V = story.offsetHeight / STORY;
       H = innerHeight;
+      tops = sections.map((s) => s.offsetTop);
       moving = true;
+      if (was === 1 || was === V) return;
+      glide = null;
+      scrollTo(0, past < 0 ? (lastY / was) * V : tops[past] + into);
+      pos = lastY = scrollY;
     },
     /** Jump to a place in the story. */
     jump(u: number) {
@@ -203,7 +216,7 @@ export function createTravel(story: HTMLElement, sections: HTMLElement[], wake: 
         moving = true;
       }
       pos = Math.abs(y - pos) > V * 1.2 || Math.abs(y - pos) < 0.3 ? y : lerp(pos, y, 1 - Math.exp(-dt * 14));
-      if (moving && !finger && !busy && now - still > 170) {
+      if (moving && !finger && !busy && !zoomed() && now - still > 170) {
         moving = false;
         const g = around(y, 1);
         if (g && !g.free && y > g.a + 2) {

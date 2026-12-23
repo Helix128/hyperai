@@ -527,6 +527,8 @@ html:not(.js) {
 /* The moving version */
 html.live {
   scroll-padding-top: 0;
+  /* travel.ts keeps the reader's place when sizes change. */
+  overflow-anchor: none;
 }
 
 html.live .site-header {

@@ -111,11 +111,13 @@ const criterion = (text: string) => `AC-001: ${text}`;
         <h2>{t.failure.title}</h2>
         <p>{t.failure.p}</p>
       </div>
-      {/* What Hypercompact 1.3.0 printed for scripts/home/output.txt, without the lines in between. */}
+      {/* What Hypercompact 1.3.0 printed for scripts/home/output.txt, with … where lines are left out. */}
       <pre class="example result" translate="no">{`[hypercompact: omitted 180 passing test lines (original lines 7-186); recover: hypercomp show dd03c327d161 --lines 7:186]
 test_ideas.py::test_idea[180] FAILED
 [hypercompact: omitted 70 passing test lines (original lines 188-257); recover: hypercomp show dd03c327d161 --lines 188:257]
+…
 E       assert 8 == 7
+…
 1 failed, 250 passed in 0.11s`}</pre>
       <button type="button" class="stack" aria-pressed="false" data-pull data-drag={t.failure.drag} data-open={t.failure.open}><span>{t.failure.pull}</span></button>
     </section>

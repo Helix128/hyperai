@@ -395,7 +395,11 @@ export function startStory() {
       css(scene, 'opacity', alpha.toFixed(3));
       css(scene, 'transform', `translateY(${((1 - come) * 30 - (1 - stay) * 30).toFixed(1)}px)`);
       const on = alpha > 0.5;
-      if (scene.hasAttribute('data-on') !== on) scene.toggleAttribute('data-on', on);
+      if (scene.hasAttribute('data-on') !== on) {
+        scene.toggleAttribute('data-on', on);
+        // A control out of sight must not take the keys, nor call its scene back.
+        if (!on && scene.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
+      }
       if (on) tool = scene.dataset.tool ?? '';
     });
     css(second, 'opacity', seg(1.45, 1.58, u).toFixed(3));
@@ -529,6 +533,7 @@ export function startStory() {
     cancelAnimationFrame(frame);
     for (const scene of scenes) scene.removeAttribute('style');
     second.removeAttribute('style');
+    for (const link of links) link.removeAttribute('aria-current');
     root.classList.remove('live');
     if (here && here !== scenes[0]) here.scrollIntoView();
   }
@@ -595,6 +600,8 @@ export function startStory() {
   u = travel.u;
   paint();
   root.dataset.started = '';
-  follow(location.hash, false);
+  // On a reload or on the way back the browser puts the reader where they were.
+  const [visit] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
+  if (!visit || visit.type === 'navigate') follow(location.hash, false);
   wake();
 }
