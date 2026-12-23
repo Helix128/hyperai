@@ -54,7 +54,7 @@ hypercoop init --global --target all
 hypercoop doctor --target all
 ```
 
-`setup` registra el servidor MCP. En Claude Code crea una carpeta de plugin, `~/.claude/skills/hypercoop/`, y añade una línea para los subagentes a `~/.claude/settings.json`. Si tu versión de Claude Code no muestra esa carpeta, o si `~/.claude/skills` es un enlace o es de solo lectura, añade una entrada a `~/.claude.json`. Con `--in-settings` lo hace siempre así. En un archivo que compartes con otras herramientas, `setup` añade solo sus líneas y conserva tu orden, espacios y comentarios.
+`setup` registra el servidor MCP. En Claude Code crea una carpeta de plugin, `~/.claude/skills/hypercoop/`, y añade una línea para los subagentes a `~/.claude/settings.json`. Si tu versión de Claude Code no muestra esa carpeta, o si `~/.claude/skills` es un enlace o es de solo lectura, añade una entrada a `~/.claude.json`. Con `--in-settings` lo hace siempre así. En un archivo que compartes con otras herramientas, `setup` añade solo sus líneas y conserva tu orden, espacios y comentarios. Antes de cambiar uno de esos archivos por primera vez, guarda una copia privada en `~/.config/hypercoop/backups/`, que borra cuando la desinstalación termina de limpiar el archivo.
 
 Con la carpeta de plugin, las herramientas MCP se llaman `mcp__plugin_hypercoop_hypercoop__<tool>`. Si una regla de permisos o un hook tuyo usa `mcp__hypercoop__<tool>`, `setup` te dice el nombre nuevo. No cambia tu regla.
 

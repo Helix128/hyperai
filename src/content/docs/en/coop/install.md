@@ -54,7 +54,7 @@ hypercoop init --global --target all
 hypercoop doctor --target all
 ```
 
-`setup` registers the MCP server. In Claude Code it makes a plugin folder, `~/.claude/skills/hypercoop/`, and adds one line for subagents to `~/.claude/settings.json`. If your version of Claude Code does not list that folder, or `~/.claude/skills` is a link or read-only, it adds an entry to `~/.claude.json` instead. `--in-settings` always does that. In a file you share with other tools, `setup` adds only its own lines and keeps your order, spacing and comments.
+`setup` registers the MCP server. In Claude Code it makes a plugin folder, `~/.claude/skills/hypercoop/`, and adds one line for subagents to `~/.claude/settings.json`. If your version of Claude Code does not list that folder, or `~/.claude/skills` is a link or read-only, it adds an entry to `~/.claude.json` instead. `--in-settings` always does that. In a file you share with other tools, `setup` adds only its own lines and keeps your order, spacing and comments. Before its first change to such a file, it keeps a private copy in `~/.config/hypercoop/backups/`, which it deletes when uninstalling has cleaned the file.
 
 With the plugin folder, the MCP tools are named `mcp__plugin_hypercoop_hypercoop__<tool>`. If a permission rule or hook of yours uses `mcp__hypercoop__<tool>`, `setup` tells you the new name. It does not change your rule.
 

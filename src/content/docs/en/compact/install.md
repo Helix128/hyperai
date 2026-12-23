@@ -55,7 +55,7 @@ Each client gets a hook or plugin and the `hypercompact-skills` MCP server. Your
 
 For your user, Claude Code gets a plugin folder of its own, and your settings files stay as they are. If your version of Claude Code does not list that folder, or `~/.claude/skills` is a link or read-only, setup adds its entries to `~/.claude/settings.json` and `~/.claude.json` instead. `--in-settings` always does that.
 
-In a file you share with other tools, setup adds only its own lines and keeps your order, spacing and comments. If it cannot do that safely, it leaves the file alone and names it.
+In a file you share with other tools, setup adds only its own lines and keeps your order, spacing and comments. If it cannot do that safely, it leaves the file alone and names it. Before its first change to such a file, it keeps a private copy, which it deletes when uninstalling has cleaned the file.
 
 `CLAUDE_CONFIG_DIR`, `CODEX_HOME` and `XDG_CONFIG_HOME` move the user paths of their client. The [session hint](/hyperai/docs/compact/reference/hooks-cli/) that setup adds also changes how the agent loads skills.
 

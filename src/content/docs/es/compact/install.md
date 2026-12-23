@@ -55,7 +55,7 @@ Cada cliente recibe un hook o plugin y el servidor MCP `hypercompact-skills`. Tu
 
 Para tu usuario, Claude Code recibe una carpeta de plugin propia y tus archivos de ajustes quedan como están. Si tu versión de Claude Code no muestra esa carpeta, o si `~/.claude/skills` es un enlace o es de solo lectura, la instalación añade sus entradas a `~/.claude/settings.json` y `~/.claude.json`. Con `--in-settings` lo hace siempre así.
 
-En un archivo que compartes con otras herramientas, la instalación añade solo sus líneas y conserva tu orden, espacios y comentarios. Si no puede hacerlo de forma segura, no toca el archivo y te dice cuál es.
+En un archivo que compartes con otras herramientas, la instalación añade solo sus líneas y conserva tu orden, espacios y comentarios. Si no puede hacerlo de forma segura, no toca el archivo y te dice cuál es. Antes de cambiar uno de esos archivos por primera vez, guarda una copia privada, que borra cuando la desinstalación termina de limpiar el archivo.
 
 `CLAUDE_CONFIG_DIR`, `CODEX_HOME` y `XDG_CONFIG_HOME` cambian las rutas de usuario de su cliente. El [aviso de sesión](/hyperai/es/docs/compact/reference/hooks-cli/) que añade la instalación cambia además la forma en que el agente carga las skills.
 
