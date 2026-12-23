@@ -1,17 +1,19 @@
 ---
-// One install command with its copy button. The text stays selectable.
-import { INSTALL, strings, type Lang } from '../../i18n';
+// One line to copy, with its button. The text stays selectable.
+import { strings, type Lang } from '../../i18n';
 
 interface Props {
   lang: Lang;
-  tool: keyof typeof INSTALL;
+  text: string;
+  /** Shown only for this choice of first try. */
+  path?: 'coop' | 'compact';
 }
 
-const { lang, tool } = Astro.props;
+const { lang, text, path } = Astro.props;
 const t = strings[lang].copy;
 ---
-<div class="cmd">
+<div class:list={['cmd', text.length < 45 && 'short']} data-path={path}>
   {/* Breaks after a slash, never between the two of "//". */}
-  <code translate="no">{INSTALL[tool].split(/(?<=\/)(?!\/)/).map((part, n) => <>{n > 0 && <wbr />}{part}</>)}</code>
+  <code translate="no">{text.split(/(?<=\/)(?!\/)/).map((part, n) => <>{n > 0 && <wbr />}{part}</>)}</code>
   <button type="button" data-copy data-copied={t.copied} data-failed={t.failed}>{t.copy}</button>
 </div>

@@ -10,8 +10,6 @@ const SITE = 'https://helix128.github.io/hyperai/';
 const INSTALL = [
   'curl -fsSL https://helix128.github.io/hyperai/install.sh | sh',
   'irm https://helix128.github.io/hyperai/install.ps1 | iex',
-  'curl -fsSL https://raw.githubusercontent.com/Helix128/hypercompact/main/scripts/install-release.sh | sh',
-  'curl -fsSL https://raw.githubusercontent.com/Helix128/hypercoop/main/scripts/install.sh | sh',
 ];
 const CONTRACT_MARKERS = ['THESIS:', 'OWN-WORLD:', 'STORY:', 'FIRST VIEWPORT:', 'FORM:', 'FINISH:', 'seed:'];
 
@@ -479,7 +477,7 @@ for (const [lang, rel] of Object.entries(pages)) {
   assert.match(html, new RegExp(`<html lang="${lang}"`), `${rel}: lang=${lang}`);
   assert.ok(html.includes(`hreflang="en" href="${SITE}"`), `${rel}: hreflang en`);
   assert.ok(html.includes(`hreflang="es" href="${SITE}es/"`), `${rel}: hreflang es`);
-  assert.ok(html.includes('hypercomp show 0123456789ab --lines 2:249'), `${rel}: call number in static HTML`);
+  assert.ok(html.includes('hypercomp show dd03c327d161 --lines 7:186'), `${rel}: recovery command in static HTML`);
 }
 
 const htmlPages = Object.fromEntries(

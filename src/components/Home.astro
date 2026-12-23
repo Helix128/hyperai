@@ -1,12 +1,12 @@
 ---
+// The home page: eight scenes, how the two tools fit together, and the first try. The HTML is
+// complete by itself; scripts/home/story.ts turns the scenes into one moving picture.
 import '../styles/home.css';
-import { REPO, strings, type Lang } from '../i18n';
+import { INSTALL, strings, type Lang } from '../i18n';
 import Header from './Header.astro';
 import Footer from './Footer.astro';
-import Hero from './home/Hero.astro';
-import Fold from './home/Fold.astro';
-import Streams from './home/Streams.astro';
 import Command from './home/Command.astro';
+import Still from './home/Still.astro';
 
 interface Props {
   lang: Lang;
@@ -18,57 +18,187 @@ const i = t.install;
 const base = import.meta.env.BASE_URL;
 const urls = { en: base, es: `${base}es/` };
 const docs = `${urls[lang]}docs/`;
-const tools = [
-  { key: 'hypercompact', name: 'Hypercompact', doc: 'compact', bin: 'hypercomp', runs: i.compactRuns },
-  { key: 'hypercoop', name: 'Hypercoop', doc: 'coop', bin: 'hypercoop', runs: i.coopRuns },
-] as const;
+const criterion = (text: string) => `AC-001: ${text}`;
 ---
-<script is:inline>document.documentElement.classList.add('js');</script>
+<script is:inline>
+  // The page moves only where it can and may. If the story does not start, the still version is back.
+  ((root) => {
+    let webgl = false;
+    try {
+      webgl = !!document.createElement('canvas').getContext('webgl');
+    } catch {}
+    root.classList.add('js');
+    if (!webgl || innerHeight < 520 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    root.classList.add('live');
+    setTimeout(() => 'started' in root.dataset || root.classList.remove('live'), 4000);
+  })(document.documentElement);
+</script>
 
 <Header lang={lang} urls={urls} home>
   <button slot="controls" type="button" class="header-btn motion-btn" data-pause={t.nav.pauseMotion} data-resume={t.nav.resumeMotion} aria-label={t.nav.pauseMotion} hidden></button>
 </Header>
 
-<main id="main" tabindex="-1">
-  <Hero lang={lang} />
-  <Fold lang={lang} />
-  <Streams lang={lang} />
+<div id="stage" aria-hidden="true">
+  <canvas id="water"></canvas>
+  <canvas id="lines"></canvas>
+  <i id="light"></i>
+  <canvas id="blocks"></canvas>
+  <span class="label">{t.copyScene.yours}</span>
+  <span class="label">{t.copyScene.copy}</span>
+</div>
 
-  <section class="install" id="install" aria-labelledby="h-install">
-    <nav class="side" aria-label={i.navLabel}>
-      <p>{i.start}</p>
-      <a href="#install">{i.title}</a>
-      <a href={`${docs}compact/usage/`}>{i.recover}</a>
-      {tools.map((tool) => (
-        <>
-          <p translate="no">{tool.name}</p>
-          <a href={`${docs}${tool.doc}/install/`}>{i.guide}</a>
-          {tool.doc === 'compact' && <a href={`${docs}compact/benchmarks/`}>{i.benchmarks}</a>}
-          <a href={REPO[tool.key]}>{i.repo}</a>
-        </>
-      ))}
-    </nav>
-    <article>
-      <h2 id="h-install">{i.title}</h2>
-      <p>{i.intro[0]}<code>~/.local/bin</code>{i.intro[1]}</p>
-      <h3>{i.commands}</h3>
-      {tools.map((tool) => (
-        <div class="tool-cmd">
-          <p class="tool-name" translate="no">{tool.name}</p>
-          <Command lang={lang} tool={tool.key} />
-        </div>
-      ))}
-      <p>{i.note[0]}<a class="inline" href={`${docs}compact/security/`}>{i.security}</a>{i.note[1]}</p>
-      <h3>{i.platforms}</h3>
-      <table>
-        <thead><tr>{i.cols.map((col) => <th scope="col">{col}</th>)}</tr></thead>
-        <tbody>
-          {tools.map((tool) => (
-            <tr><th scope="row" translate="no">{tool.name}</th><td><code>{tool.bin}</code></td><td>{tool.runs}</td></tr>
-          ))}
-        </tbody>
-      </table>
-    </article>
+<main id="main" tabindex="-1">
+  <div id="story">
+    <section class="scene first">
+      <Still scene={0} alt={t.start.alt} />
+      <div class="col">
+        <h1>{t.start.title}</h1>
+        <p>{t.start.lede}</p>
+        <Command lang={lang} text={INSTALL.linux} />
+        <p class="small">Linux. <a href="#install">{t.start.other}</a></p>
+        <p class="small how">{t.start.how} <span aria-hidden="true">↓</span></p>
+      </div>
+    </section>
+
+    <section class="scene ask">
+      <Still scene={1} alt={t.ask.alt} />
+      <div class="col">
+        <p class="small">{t.ask.intro}</p>
+        <p class="say">{t.ask.say}</p>
+      </div>
+    </section>
+
+    <section class="scene">
+      <Still scene={2} alt={t.guess.alt} />
+      <div class="col">
+        <h2>{t.guess.title}</h2>
+        <p>{t.guess.p}</p>
+        <p class="second">{t.guess.second}</p>
+      </div>
+    </section>
+
+    <section class="scene question" id="coop" data-tool="coop" tabindex="-1">
+      <Still scene={3} alt={t.question.alt} />
+      <div class="col">
+        <h2>{t.question.title}</h2>
+        <p>{t.question.p}</p>
+      </div>
+      <div class="pick" role="group" aria-label={t.question.label}>
+        {t.question.options.map((o, n) => (
+          <button type="button" disabled aria-pressed={String(n === 0)} data-pick={criterion(o.criterion)}>
+            <i class="track"></i>
+            <em>{n === 0 && t.question.recommended}</em>
+            <b>{o.name}</b>
+            <span>{o.p}</span>
+          </button>
+        ))}
+      </div>
+    </section>
+
+    <section class="scene" data-tool="coop">
+      <Still scene={4} alt={t.copyScene.alt} />
+      <div class="col">
+        <h2>{t.copyScene.title}</h2>
+        <p>{t.copyScene.p[0]}<em translate="no">worktree</em>{t.copyScene.p[1]}</p>
+        <pre class="example">docs/PRD.md<br /><b data-criterion>{criterion(t.question.options[0].criterion)}</b></pre>
+        <p class="small">{t.copyScene.note}</p>
+      </div>
+    </section>
+
+    <section class="scene failure" id="compact" data-tool="compact" tabindex="-1">
+      <Still scene={5} alt={t.failure.alt} />
+      <div class="col">
+        <h2>{t.failure.title}</h2>
+        <p>{t.failure.p}</p>
+      </div>
+      {/* What Hypercompact 1.3.0 printed for scripts/home/output.txt, without the lines in between. */}
+      <pre class="example result" translate="no">{`[hypercompact: omitted 180 passing test lines (original lines 7-186); recover: hypercomp show dd03c327d161 --lines 7:186]
+test_ideas.py::test_idea[180] FAILED
+[hypercompact: omitted 70 passing test lines (original lines 188-257); recover: hypercomp show dd03c327d161 --lines 188:257]
+E       assert 8 == 7
+1 failed, 250 passed in 0.11s`}</pre>
+      <button type="button" class="stack" aria-pressed="false" data-pull data-drag={t.failure.drag} data-open={t.failure.open}><span>{t.failure.pull}</span></button>
+    </section>
+
+    <section class="scene" data-tool="coop">
+      <Still scene={6} alt={t.review.alt} />
+      <div class="col">
+        <h2>{t.review.title}</h2>
+        <p>{t.review.p}</p>
+        <p class="small">{t.review.note}</p>
+        <pre class="example" translate="no">task T001 must have status 'qa_passed' before completion (current: 'in_progress')</pre>
+      </div>
+    </section>
+
+    <section class="scene" data-tool="coop">
+      <Still scene={7} alt={t.yours.alt} />
+      <div class="col">
+        <h2>{t.yours.title}</h2>
+        <p>{t.yours.p}</p>
+        <pre class="example">{t.yours.example}</pre>
+        <p class="small">{t.yours.note}</p>
+        <button type="button" class="undo" data-undo={t.yours.redo}>{t.yours.undo}</button>
+      </div>
+    </section>
+  </div>
+
+  <section class="closing">
+    <h2>{t.fit.title}</h2>
+    <div class="flow">
+      <div class="node"><i data-shape="idea"></i><b>{t.fit.you}</b></div>
+      <div class="link coop"><b translate="no">Hypercoop</b><span>{t.fit.coop}</span></div>
+      <div class="node"><i data-shape="ai"></i><b>{t.fit.ai}</b></div>
+      <div class="link compact"><b translate="no">Hypercompact</b><span>{t.fit.compact}</span></div>
+      <div class="node"><i data-shape="done"></i><b>{t.fit.project}</b></div>
+    </div>
+    <div class="tools">
+      <p><b class="coop" translate="no">Hypercoop</b>{t.fit.coopIs}</p>
+      <p><b class="compact" translate="no">Hypercompact</b>{t.fit.compactIs}</p>
+      <p>{t.fit.each}</p>
+    </div>
+  </section>
+
+  <section class="closing" id="install" tabindex="-1">
+    <i class="buddy" aria-hidden="true"></i>
+    <h2>{i.title}</h2>
+    <p class="small">{i.needs}</p>
+    <p class="ask-first" id="ask-first">{i.ask}</p>
+    <div class="choose" role="group" aria-labelledby="ask-first">
+      <button type="button" class="coop" data-go="coop" aria-pressed="true">{i.coop}</button>
+      <button type="button" class="compact" data-go="compact" aria-pressed="false">{i.compact}</button>
+    </div>
+    <ol>
+      <li>
+        <p>{i.paste[0]}<b class="coop" translate="no" data-path="coop">Hypercoop</b><span class="or">{i.paste[1]}</span><b class="compact" translate="no" data-path="compact">Hypercompact</b>{i.paste[2]}</p>
+        <p class="small">Linux</p>
+        <Command lang={lang} text={INSTALL.linux} />
+        <p class="small">Windows (PowerShell)</p>
+        <Command lang={lang} text={INSTALL.windows} />
+      </li>
+      <li>
+        <p>{i.write}</p>
+        <Command lang={lang} text={i.coopPrompt} path="coop" />
+        <Command lang={lang} text={i.compactPrompt} path="compact" />
+      </li>
+      <li>
+        <p>{i.see}</p>
+        <p data-path="coop">{i.coopSee}</p>
+        <p data-path="compact">{i.compactSee}</p>
+        <Command lang={lang} text="hypercomp stats" path="compact" />
+      </li>
+    </ol>
+    <p class="small">{i.again}</p>
+    <details>
+      <summary>{i.limits}</summary>
+      <ul>{i.limitList.map((text) => <li>{text}</li>)}</ul>
+    </details>
+    <p class="more">
+      <a href={docs}>{i.docs}</a>
+      <a href={`${docs}coop/install/`}>{i.guides.coop}</a>
+      <a href={`${docs}compact/install/`}>{i.guides.compact}</a>
+      <a href={`${docs}compact/benchmarks/`}>{i.benchmarks}</a>
+      <a href={`${docs}compact/security/`}>{i.security}</a>
+    </p>
   </section>
 </main>
 

@@ -1,12 +1,11 @@
 // Home page checks in an installed Chrome, over its debugging port (no dependency).
 // Run after `pnpm build`: node scripts/browser-check.mjs [--shots <dir>] [--only <text in the case name>]
-// Checks of one real scene are in scripts/scene-checks/<name>.mjs; each exports a
-// function that gets the helpers below.
-// CHROME=<path> picks the browser. BROWSER_CHECK_TMP=<dir> holds its profile and the
-// test-scene build (default: the system temp directory).
+// The cases fall in groups that can run side by side: --only en:, es:, story, travel, wheel, picture.
+// CHROME=<path> picks the browser. BROWSER_CHECK_TMP=<dir> holds its profile (default: the
+// system temp directory).
 import { execFileSync, spawn } from 'node:child_process';
 import { createServer } from 'node:http';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import assert from 'node:assert/strict';
@@ -14,7 +13,7 @@ import assert from 'node:assert/strict';
 const ROOT = new URL('../', import.meta.url).pathname;
 const DIST = join(ROOT, 'dist/');
 const TMP = process.env.BROWSER_CHECK_TMP ?? tmpdir();
-// What the server serves; the scene cases swap in the test build.
+// What the server serves; the picture cases swap in the test build.
 let site = DIST;
 // Milliseconds a font is held back, to see what a late one does to the page.
 let fontDelay = 0;
@@ -106,6 +105,8 @@ async function open(lang, [width, height] = [1280, 800], { reduced = false, js =
     if (await evaluate(`location.href === ${JSON.stringify(url)} && document.readyState === 'complete'`)) break;
   }
   await evaluate('document.fonts.ready.then(() => {})');
+  // The story starts, or gives up.
+  if (js) for (let i = 0; i < 100 && (await evaluate(`document.documentElement.matches('.live:not([data-started])')`)); i++) await sleep(50);
   await sleep(250);
 }
 
@@ -125,27 +126,13 @@ async function shot(name, full = true) {
 // Sideways overflow, and headings whose words are cut across two lines.
 const overflow = () => {
   const root = document.documentElement;
-  const wide = root.scrollWidth - root.clientWidth;
-  const name = (e) => `${e.tagName}.${e.getAttribute('class') ?? ''}`;
-  // Lines shortened with an ellipsis on purpose, as in the still sheet that waits for its scene.
-  const shortened = (e) => {
-    const line = e.closest('p');
-    return !!line && getComputedStyle(line).textOverflow === 'ellipsis' && getComputedStyle(line).overflowX === 'hidden';
-  };
-  // Past the viewport, even where an ancestor clips it; text only scrolls inside its own box.
   const culprits = [...document.querySelectorAll('main *')]
-    .filter((e) => e.checkVisibility() && !e.closest('pre, .sr-only') && !(shortened(e) && e.tagName !== 'P'))
-    .filter((e) => e.getBoundingClientRect().right > root.clientWidth + 1 || e.getBoundingClientRect().left < -1)
+    .filter((e) => e.checkVisibility() && !e.closest('picture, .result, .stack'))
+    .filter((e) => e.getBoundingClientRect().right > root.clientWidth + 1 || e.getBoundingClientRect().left < -1 || (e.matches('p, pre, .cmd, code, button') && e.scrollWidth > e.clientWidth + 1 && e.clientWidth))
     .slice(0, 6)
-    .map(name);
-  for (const box of document.querySelectorAll('[data-term], .cmd, .sheet-still p, .btn'))
-    if (box.checkVisibility() && !shortened(box) && box.scrollWidth > box.clientWidth + 1) culprits.push(`${name(box)} content sticks out`);
-  const labels = [...document.querySelectorAll('.graph p')].map((e) => [e.textContent, e.getBoundingClientRect()]);
-  for (const [i, [text, a]] of labels.entries())
-    for (const [other, b] of labels.slice(i + 1))
-      if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) culprits.push(`labels overlap: ${text} / ${other}`);
+    .map((e) => `${e.tagName}.${e.className} ${e.textContent.trim().slice(0, 30)}`);
   const cut = [];
-  for (const heading of document.querySelectorAll('main h1, main h2, main h3')) {
+  for (const heading of document.querySelectorAll('main h1, main h2, .say')) {
     const walk = document.createTreeWalker(heading, NodeFilter.SHOW_TEXT);
     for (let node; (node = walk.nextNode()); )
       for (const word of node.data.matchAll(/[^\s-]+/g)) {
@@ -155,214 +142,181 @@ const overflow = () => {
         if (new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size > 1) cut.push(word[0]);
       }
   }
-  return { wide, culprits, cut };
+  return { wide: root.scrollWidth - root.clientWidth, culprits, cut };
 };
+const FITS = { wide: 0, culprits: [], cut: [] };
 
 const shown = (selector) =>
   [...document.querySelectorAll(selector)].filter((e) => e.checkVisibility({ visibilityProperty: true })).map((e) => e.textContent.trim());
 
-async function key(name, code, keyCode, text) {
-  await send('Input.dispatchKeyEvent', { type: text ? 'keyDown' : 'rawKeyDown', key: name, code, windowsVirtualKeyCode: keyCode, text });
-  await send('Input.dispatchKeyEvent', { type: 'keyUp', key: name, code, windowsVirtualKeyCode: keyCode });
+async function key(name, code, keyCode, text, modifiers = 0) {
+  await send('Input.dispatchKeyEvent', { type: text ? 'keyDown' : 'rawKeyDown', key: name, code, windowsVirtualKeyCode: keyCode, text, modifiers });
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', key: name, code, windowsVirtualKeyCode: keyCode, modifiers });
+}
+const mouse = (type, x, y, more = {}) => send('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseWheel' ? 'none' : 'left', clickCount: 1, ...more });
+const touch = (type, x, y) => send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+const click = (selector) => evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
+const isLive = () => evaluate(`document.documentElement.classList.contains('live') && 'started' in document.documentElement.dataset`);
+/** Waits until something is true; the message says what was missing. */
+async function until(expression, what, ms = 8000) {
+  for (const end = Date.now() + ms; Date.now() < end; await sleep(60)) if (await evaluate(expression)) return;
+  assert.fail(`${what}: still false after ${ms} ms: ${expression}`);
 }
 
-const INSTALL = ['install.sh | sh', 'install.ps1 | iex', 'hypercompact/main/scripts/install-release.sh | sh', 'hypercoop/main/scripts/install.sh | sh'];
 const failures = [];
 let ran = 0;
+const wanted = (name) => name.startsWith(ONLY) || (ONLY && name.includes(ONLY));
 async function test(name, fn) {
-  if (!name.includes(ONLY)) return;
+  if (!wanted(name)) return;
   ran++;
+  const start = Date.now();
   try {
     await fn();
-    console.log(`ok   ${name}`);
+    console.log(`ok   ${name} (${((Date.now() - start) / 1000).toFixed(1)} s)`);
   } catch (error) {
     failures.push(name);
     console.log(`FAIL ${name}\n     ${error.message.split('\n').join('\n     ')}`);
   }
 }
 
+const LINUX = 'curl -fsSL https://helix128.github.io/hyperai/install.sh | sh';
+const WINDOWS = 'irm https://helix128.github.io/hyperai/install.ps1 | iex';
+
 for (const lang of ['en', 'es']) {
-  for (const size of SIZES) {
-    const name = `${lang} ${size.join('x')}`;
-    await test(`${name}: layout`, async () => {
+  await test(`${lang}: moves and fits at every size`, async () => {
+    for (const size of SIZES) {
       await open(lang, size);
-      await evaluate(`localStorage.clear()`);
-      const { wide, culprits, cut } = await run(overflow);
-      assert.equal(wide, 0, `horizontal scroll of ${wide}px: ${culprits}`);
-      assert.deepEqual(culprits, []);
-      assert.deepEqual(cut, [], 'words cut across lines');
-      // Without motion the still sheet is the final one and shows every line in full.
-      if (size[0] < 768) {
-        await open(lang, size, { reduced: true });
-        const still = await run(overflow);
-        assert.deepEqual([still.wide, still.culprits, still.cut], [0, [], []], 'without motion');
-        assert.ok(await evaluate(`[...document.querySelectorAll('.sheet-still p')].every((p) => getComputedStyle(p).textOverflow !== 'ellipsis')`), 'lines shortened without motion');
-        await open(lang, size);
-      }
-      // Let the installer picture finish before the picture is taken.
-      await sleep(SHOTS ? 6500 : 0);
-      await shot(`${lang}-${size[0]}-view`, false);
-      await shot(`${lang}-${size[0]}-full`);
-      noErrors(name);
-    });
-    if (size[0] >= 1280)
-      await test(`${name}: first view`, async () => {
-        await open(lang, size);
-        const wanted = ['.site-nav', 'h1', '.lede', '.cta .sh .cmd', '.cta .sh [data-copy]', '[data-term]', ...(size[0] === 1440 ? ['.summary', '[data-recall]'] : [])];
-        const out = await run((selectors) =>
-          selectors.filter((s) => {
-            const e = document.querySelector(s);
-            const r = e.getBoundingClientRect();
-            return !(e.checkVisibility() && r.top >= 0 && r.bottom <= innerHeight);
-          }), wanted,
-        );
-        assert.deepEqual(out, [], 'not fully in the first view');
-      });
-  }
-  for (const size of SIZES)
-    await test(`${lang} ${size[0]}: 200% text`, async () => {
-      await open(lang, size);
-      await evaluate(`document.documentElement.style.fontSize = '32px'`);
-      await sleep(200);
-      const { wide, culprits, cut } = await run(overflow);
-      await shot(`${lang}-${size[0]}-text200`);
-      assert.equal(wide, 0, `horizontal scroll of ${wide}px: ${culprits}`);
-      assert.deepEqual(culprits, []);
-      assert.deepEqual(culprits, []);
-      assert.deepEqual(cut, [], 'words cut across lines');
-    });
-
-  for (const width of [390, 1280])
-  await test(`${lang} ${width}: keyboard order, visible focus and the omitted lines`, async () => {
-    await open(lang, [width, 800]);
-    const seen = [];
-    for (let i = 0; i < 80; i++) {
-      await key('Tab', 'Tab', 9);
-      const at = await run(() => {
-        const e = document.activeElement;
-        if (!e || e === document.body) return null;
-        const s = getComputedStyle(e);
-        const all = [...document.querySelectorAll('*')];
-        const r = e.getBoundingClientRect();
-        return { top: r.top + scrollY, main: !!e.closest('main'), index: all.indexOf(e), tag: e.tagName, outline: s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2, visible: e.checkVisibility(), match: ['.skip-link', '[data-pause]', '.cta .sh [data-copy]', '[data-recall]', '[data-original] summary', '#install [data-copy]'].filter((q) => e.matches(q)) };
-      });
-      if (!at || seen.some((s) => s.index === at.index)) break;
-      seen.push(at);
+      await until(`'started' in document.documentElement.dataset`, `${size}: the story starts`);
+      assert.deepEqual(await run(overflow), FITS, `${size}`);
+      noErrors(`${size}`);
     }
-    assert.ok(seen.every((s) => s.outline && s.visible), `no visible focus: ${JSON.stringify(seen.filter((s) => !s.outline || !s.visible))}`);
-    const order = seen.map((s) => s.index);
-    assert.deepEqual(order, [...order].sort((a, b) => a - b), 'tab order differs from reading order');
-    if (width < 1000) {
-      const tops = seen.filter((s) => s.main).map((s) => s.top);
-      assert.ok(tops.every((top, i) => i === 0 || top >= tops[i - 1] - 8), `Tab jumps back up: ${tops.map(Math.round)}`);
-    }
-    const reached = new Set(seen.flatMap((s) => s.match));
-    for (const q of ['.skip-link', '[data-pause]', '.cta .sh [data-copy]', '[data-recall]', '[data-original] summary', '#install [data-copy]']) assert.ok(reached.has(q), `Tab never reached ${q}`);
-    await evaluate(`document.querySelector('[data-original] summary').focus()`);
-    await key('Enter', 'Enter', 13, '\r');
-    assert.equal(await evaluate(`document.querySelector('[data-original]').open`), true, 'Enter does not open the original');
-    assert.equal(await evaluate(`document.querySelector('[data-raw]').textContent.split('\\n').length`), 251);
-    await key('Enter', 'Enter', 13, '\r');
-    assert.equal(await evaluate(`document.querySelector('[data-original]').open`), false, 'Enter does not close the original');
-    await evaluate(`document.querySelector('[data-recall]').click()`);
-    // With the water running the button brings the lines back there; without it, the text opens.
-    const inWater = await evaluate(`document.querySelector('.hero').hasAttribute('data-running')`);
-    assert.equal(await evaluate(`document.querySelector('[data-original]').open`), !inWater, 'button and original text');
-    if (inWater) assert.deepEqual(await run(() => { const b = document.querySelector('[data-recall]'); return [b.textContent === b.dataset.hide, b.hasAttribute('aria-pressed')]; }), [true, false], 'button does not bring the lines back, or signals it twice');
   });
 
-  for (const size of SIZES)
-    await test(`${lang} ${size[0]}: text contrast over the water`, async () => {
+  await test(`${lang}: the still page fits at every size, also with 200% text`, async () => {
+    for (const size of SIZES) {
       await open(lang, size, { reduced: true });
-      const texts = await run(() => {
-        const found = [];
-        const walk = document.createTreeWalker(document.querySelector('.hero'), NodeFilter.SHOW_TEXT);
-        for (let node; (node = walk.nextNode()); ) {
-          const parent = node.parentElement;
-          if (!node.data.trim() || !parent.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
-          const range = document.createRange();
-          range.selectNodeContents(node);
-          const rects = [...range.getClientRects()].map((r) => [r.left, r.top + scrollY, r.width, r.height]);
-          found.push({ text: node.data.trim().slice(0, 40), color: getComputedStyle(parent).color.match(/[\d.]+/g).map(Number), rects });
+      assert.equal(await isLive(), false);
+      assert.deepEqual(await run(overflow), FITS, `${size}`);
+      await shot(`${lang}-${size[0]}-still`);
+      await evaluate(`document.documentElement.style.fontSize = '32px'`);
+      await sleep(150);
+      assert.deepEqual(await run(overflow), FITS, `${size} with 200% text`);
+      noErrors(`${size}`);
+    }
+  });
+
+  await test(`${lang}: text that no longer fits brings the still page`, async () => {
+    for (const size of [[320, 568], [390, 844]]) {
+      await open(lang, size);
+      await evaluate(`document.documentElement.style.fontSize = '40px'`);
+      await until(`!document.documentElement.classList.contains('live')`, `${size}`);
+      assert.equal(await evaluate(`document.querySelector('[data-pause]').checkVisibility()`), false, 'pause button with nothing to pause');
+      noErrors(`${size}`);
+    }
+  });
+
+  await test(`${lang}: without motion, WebGL, or a tall enough window`, async () => {
+    const still = async (where) => {
+      assert.equal(await isLive(), false, where);
+      assert.deepEqual(await run(shown, '#stage, [data-pause], .undo, .stack'), [], `${where}: controls that do nothing`);
+      assert.equal((await run(shown, '.scene h1, .scene h2, .say')).length, 8, `${where}: scenes`);
+      assert.equal(await evaluate(`[...document.querySelectorAll('.scene')].every((s) => getComputedStyle(s).opacity === '1')`), true, `${where}: hidden scene`);
+      const [covered, loaded] = await evaluate(`(async () => {
+        const images = [...document.querySelectorAll('.scene img')];
+        const covered = [];
+        for (const image of images) {
+          image.closest('.scene').scrollIntoView({ behavior: 'instant' });
+          await image.decode();
+          // Over the page, though words may lie on it.
+          const there = document.elementsFromPoint(innerWidth - 20, innerHeight / 2);
+          if (!there.slice(0, there.indexOf(document.body)).includes(image)) covered.push(image.src);
         }
-        const bare = document.createElement('style');
-        bare.textContent = '.hero *, .hero *::before { color: transparent !important; text-shadow: none !important; text-decoration-color: transparent !important; transition: none !important }';
-        document.head.append(bare);
-        return found;
-      });
-      const height = await evaluate(`Math.ceil(document.querySelector('.hero').getBoundingClientRect().bottom + scrollY)`);
-      const { data } = await send('Page.captureScreenshot', { captureBeyondViewport: true, clip: { x: 0, y: 0, width: size[0], height, scale: 1 } });
-      const low = await evaluate(`(async () => {
-        const image = await createImageBitmap(await (await fetch('data:image/png;base64,${data}')).blob());
-        const canvas = new OffscreenCanvas(image.width, image.height).getContext('2d');
-        canvas.drawImage(image, 0, 0);
-        const light = (c) => [0.2126, 0.7152, 0.0722].reduce((sum, w, i) => sum + w * (c[i] / 255 <= 0.04045 ? c[i] / 255 / 12.92 : ((c[i] / 255 + 0.055) / 1.055) ** 2.4), 0);
-        return ${JSON.stringify(texts)}.flatMap(({ text, color, rects }) => {
-          let worst = 21;
-          for (const [x, y, w, h] of rects) {
-            const pixels = canvas.getImageData(x, y, Math.max(1, w), Math.max(1, h)).data;
-            for (let i = 0; i < pixels.length; i += 4) {
-              const a = light(color), b = light(pixels.subarray(i, i + 3));
-              worst = Math.min(worst, (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05));
-            }
-          }
-          return worst < 4.5 ? [text + ' ' + worst.toFixed(2)] : [];
-        });
+        return [covered, images.filter((i) => i.naturalWidth).length];
       })()`);
-      assert.deepEqual(low, [], 'contrast under 4.5:1');
-    });
-
-  await test(`${lang}: command choice and copy`, async () => {
-    await open(lang);
-    await evaluate(`document.querySelector('[data-system="ps1"]').click()`);
-    assert.deepEqual(await run(shown, '.cta code'), ['irm https://helix128.github.io/hyperai/install.ps1 | iex']);
-    await evaluate(`document.querySelector('[data-system="sh"]').click()`);
-    const before = await evaluate(`document.querySelector('.cta .sh [data-copy]').textContent`);
-    await evaluate(`document.querySelector('.cta .sh [data-copy]').click()`);
-    await sleep(200);
-    assert.notEqual(await evaluate(`document.querySelector('.cta .sh [data-copy]').textContent`), before);
-    assert.equal(await evaluate('navigator.clipboard.readText()'), 'curl -fsSL https://helix128.github.io/hyperai/install.sh | sh');
-    await evaluate(`navigator.clipboard.writeText = () => Promise.reject(new Error('blocked')); document.querySelector('.cta .sh [data-copy]').click()`);
-    await sleep(200);
-    assert.equal(await evaluate('getSelection().toString()'), 'curl -fsSL https://helix128.github.io/hyperai/install.sh | sh', 'fallback leaves nothing selected');
-    noErrors(`${lang} copy`);
-  });
-
-  await test(`${lang}: pause button, installer picture and saved choice`, async () => {
-    await open(lang);
-    await evaluate('localStorage.clear()');
-    await open(lang);
-    await sleep(600);
-    await evaluate(`document.querySelector('[data-pause]').click()`);
-    const rows = () => evaluate(`document.querySelectorAll('[data-term] .off').length`);
-    const frozen = await rows();
-    assert.ok(frozen > 0, 'the installer picture was not playing');
-    await sleep(800);
-    assert.equal(await rows(), frozen, 'the installer picture moves while paused');
-    await open(lang === 'en' ? 'es' : 'en');
-    assert.equal(await evaluate(`document.querySelector('[data-pause]').hasAttribute('data-paused')`), true, 'choice not kept');
-    assert.equal(await rows(), 0);
-    await evaluate(`document.querySelector('[data-pause]').click()`);
-    await evaluate('localStorage.clear()');
-  });
-
-  await test(`${lang}: layout shift`, async () => {
-    await open(lang, [1440, 900]);
-    const shift = await evaluate(`new Promise((done) => { let sum = 0; new PerformanceObserver((list) => list.getEntries().forEach((e) => (sum += e.hadRecentInput ? 0 : e.value))).observe({ type: 'layout-shift', buffered: true }); setTimeout(() => done(sum), 1500); })`);
-    assert.ok(shift < 0.05, `layout shift ${shift}`);
-  });
-
-  await test(`${lang}: late fonts do not move the page`, async () => {
-    await send('Network.setCacheDisabled', { cacheDisabled: true });
-    fontDelay = 600;
+      assert.deepEqual([covered, loaded], [[], 8], `${where}: pictures`);
+      noErrors(where);
+    };
+    await open(lang, [1280, 800], { reduced: true });
+    await still('reduced motion');
+    await open(lang, [844, 390]);
+    await still('short window');
+    const { identifier } = await send('Page.addScriptToEvaluateOnNewDocument', { source: `const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (type, ...rest) { return /webgl/.test(type) ? null : get.call(this, type, ...rest); };` });
     try {
-      for (const size of [[390, 844], [1024, 768], [1280, 800]])
-        for (const path of ['', '#coop']) {
-          await open(lang, size, { reduced: true, path });
+      await open(lang);
+      await still('no WebGL');
+    } finally {
+      await send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
+    }
+  });
+
+  await test(`${lang}: no JavaScript`, async () => {
+    for (const size of [[390, 844], [1280, 800]]) {
+      await open(lang, size, { js: false });
+      const commands = await run(shown, '.cmd code');
+      for (const command of [LINUX, WINDOWS, 'hypercomp stats']) assert.ok(commands.includes(command), `missing ${command}`);
+      assert.deepEqual(await run(shown, 'main button:enabled, [data-pause], #stage'), [], 'dead controls shown');
+      assert.equal((await run(shown, 'ol [data-path]')).length, 7, 'both first tries are shown');
+      assert.deepEqual(await run(overflow), FITS);
+    }
+    await evaluate(`document.documentElement.style.fontSize = '32px'; location.hash = 'install'`);
+    await sleep(200);
+    assert.ok(await evaluate(`document.querySelector('#install h2').getBoundingClientRect().top >= 0`), 'anchor target hidden');
+  });
+
+  await test(`${lang}: copy and the choice of a first try`, async () => {
+    await open(lang);
+    const button = '.first [data-copy]';
+    const before = await evaluate(`document.querySelector('${button}').textContent`);
+    await click(button);
+    await sleep(150);
+    assert.notEqual(await evaluate(`document.querySelector('${button}').textContent`), before);
+    assert.equal(await evaluate('navigator.clipboard.readText()'), LINUX);
+    await evaluate(`navigator.clipboard.writeText = () => Promise.reject(new Error('blocked'))`);
+    await click(button);
+    await sleep(150);
+    assert.equal(await evaluate('getSelection().toString()'), LINUX, 'nothing selected when copying fails');
+    for (const [tool, other] of [['coop', 'compact'], ['compact', 'coop']]) {
+      await click(`[data-go="${tool}"]`);
+      assert.deepEqual(await run((t) => [document.querySelectorAll(`[data-path="${t}"][hidden]`).length, document.querySelector(`[data-go="${t}"]`).getAttribute('aria-pressed')], tool), [0, 'true'], tool);
+      assert.equal(await evaluate(`document.querySelectorAll('[data-path="${other}"]:not([hidden])').length`), 0, `${other} still shown`);
+    }
+    noErrors('copy');
+  });
+
+  await test(`${lang}: Tab goes in reading order, shows the focus and brings the scene`, async () => {
+    for (const width of [390, 1280]) {
+      await open(lang, [width, 844]);
+      const seen = [];
+      for (let i = 0; i < 60; i++) {
+        await key('Tab', 'Tab', 9);
+        await sleep(60);
+        const at = await run(() => {
+          const e = document.activeElement;
+          if (!e || e === document.body) return null;
+          const s = getComputedStyle(e);
+          const scene = e.closest('.scene');
+          return { index: [...document.querySelectorAll('*')].indexOf(e), name: e.className || e.textContent.trim().slice(0, 30), outline: s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2, scene: !scene || +getComputedStyle(scene).opacity > 0.9, match: ['.skip-link', '[data-pause]', '.first [data-copy]', '.pick button', '.stack', '.undo', '[data-go]', '#install [data-copy]', 'summary'].filter((q) => e.matches(q)) };
+        });
+        if (!at || seen.some((s) => s.index === at.index)) break;
+        seen.push(at);
+      }
+      assert.deepEqual(seen.filter((s) => !s.outline || !s.scene), [], 'focus or its scene not visible');
+      const order = seen.map((s) => s.index);
+      assert.deepEqual(order, [...order].sort((a, b) => a - b), 'tab order differs from reading order');
+      assert.equal(new Set(seen.flatMap((s) => s.match)).size, 9, `reached only ${[...new Set(seen.flatMap((s) => s.match))]}`);
+    }
+  });
+
+  await test(`${lang}: nothing jumps while loading`, async () => {
+    await send('Network.setCacheDisabled', { cacheDisabled: true });
+    fontDelay = 500;
+    try {
+      for (const reduced of [true, false])
+        for (const size of [[390, 844], [1280, 800]]) {
+          await open(lang, size, { reduced });
           await sleep(500);
-          const shift = await evaluate(`new Promise((done) => { let sum = 0; new PerformanceObserver((list) => list.getEntries().forEach((e) => (sum += e.hadRecentInput ? 0 : e.value))).observe({ type: 'layout-shift', buffered: true }); setTimeout(() => done(sum), 500); })`);
-          assert.ok(shift < 0.05, `layout shift ${shift.toFixed(3)} at ${size[0]} ${path}`);
-          console.log(`     shift ${lang} ${size[0]} ${path || '#'}: ${shift.toFixed(3)}`);
+          const shift = await evaluate(`new Promise((done) => { let sum = 0; new PerformanceObserver((list) => list.getEntries().forEach((e) => (sum += e.hadRecentInput ? 0 : e.value))).observe({ type: 'layout-shift', buffered: true }); setTimeout(() => done(sum), 400); })`);
+          assert.ok(shift < 0.05, `layout shift ${shift.toFixed(3)} at ${size[0]}, still: ${reduced}`);
         }
     } finally {
       fontDelay = 0;
@@ -370,321 +324,293 @@ for (const lang of ['en', 'es']) {
     }
   });
 
-  await test(`${lang}: pausing during the opening ends the installer picture`, async () => {
-    await open(lang);
-    await evaluate('localStorage.clear(); sessionStorage.clear()');
-    await open(lang);
-    assert.ok(await evaluate(`document.querySelectorAll('[data-term] .off').length > 0`), 'the installer picture was not playing');
-    assert.ok(await evaluate(`document.documentElement.classList.contains('opening')`), 'no opening to pause');
-    await evaluate(`document.querySelector('[data-pause]').click()`);
-    await sleep(200);
-    assert.deepEqual(await run(() => [document.querySelectorAll('[data-term] .off, [data-term] .busy').length, document.querySelector('[data-done]').textContent]), [0, '2']);
-    await evaluate('localStorage.clear()');
-  });
-
-  await test(`${lang}: the sheet fits its slot while the fold's script is missing`, async () => {
-    await send('Network.setBlockedURLs', { urls: ['*/_astro/fold.*'] });
-    try {
-      for (const size of [...SIZES, [375, 667]]) {
-        await open(lang, size);
-        const cut = await run(() => {
-          const slot = document.querySelector('.compact .slot').getBoundingClientRect();
-          const sheet = document.querySelector('.sheet-still');
-          return {
-            motion: document.querySelector('.compact').hasAttribute('data-motion'),
-            over: sheet.scrollHeight - sheet.clientHeight,
-            fail: Math.round(document.querySelector('.sheet-still .fail').getBoundingClientRect().bottom - slot.bottom),
-            side: Math.round(Math.max(...[...document.querySelectorAll('.sheet-still .packs li')].map((li) => li.getBoundingClientRect().right)) - innerWidth),
-          };
-        });
-        assert.ok(cut.motion && cut.over <= 1 && cut.fail <= 0 && cut.side <= 0, `${size}: ${JSON.stringify(cut)}`);
-      }
-    } finally {
-      await send('Network.setBlockedURLs', { urls: [] });
-    }
-  });
-
-  await test(`${lang}: large text in a short window, and the footer links`, async () => {
-    const header = () => run(() => [getComputedStyle(document.querySelector('.site-header')).position, getComputedStyle(document.documentElement).getPropertyValue('--header-height')]);
-    await open(lang, [320, 700]);
-    assert.equal((await header())[0], 'sticky');
-    const short = await run(() => [...document.querySelectorAll('.footer-links a')].map((a) => a.getBoundingClientRect().height).filter((h) => h < 24));
-    assert.deepEqual(short, [], 'footer links under 24px');
-    await evaluate(`document.documentElement.style.fontSize = '32px'`);
-    await sleep(200);
-    assert.deepEqual(await header(), ['static', '0px']);
-    const spill = await run(() => {
-      const edge = parseFloat(getComputedStyle(document.querySelector('.hero')).paddingLeft);
-      return [...document.querySelectorAll('.cta, .cta *, .under *')]
-        .filter((e) => e.checkVisibility() && e.getBoundingClientRect().right > innerWidth - edge + 1)
-        .map((e) => `${e.tagName}.${e.className} ${Math.round(e.getBoundingClientRect().right)}`);
-    });
-    assert.deepEqual(spill, [], 'spills into the padding');
-  });
-
-  await test(`${lang}: docs colors per product`, async () => {
-    const root = `${HOME[lang]}docs/`;
+  await test(`${lang}: docs colors per product, and the footer links`, async () => {
     for (const [path, color] of [['', 'rgb(30, 229, 168)'], ['compact/usage/', 'rgb(30, 229, 168)'], ['coop/usage/', 'rgb(196, 167, 255)']]) {
-      await send('Page.navigate', { url: root + path });
+      await send('Page.navigate', { url: `${HOME[lang]}docs/${path}` });
       await sleep(400);
       assert.equal(await evaluate(`getComputedStyle(document.querySelector('.lang-switch a[aria-current]')).color`), color, path);
     }
-  });
-
-  const still = async (where) => {
-    assert.equal(await evaluate(`document.querySelectorAll('[data-running]').length`), 0, `${where}: a scene is running`);
-    assert.equal((await run(shown, '.summary li')).length, 4);
-    assert.equal((await run(shown, '.packs li')).length, 4, `${where}: four packs`);
-    assert.equal(await evaluate(`document.querySelectorAll('[data-term] .off').length`), 0, `${where}: installer picture is unfinished`);
-    assert.equal(await evaluate(`document.querySelector('.graph img').complete || document.querySelector('.graph img').loading === 'lazy'`), true);
-  };
-
-  await test(`${lang}: reduced motion`, async () => {
-    await open(lang, [1280, 800], { reduced: true });
-    await still('reduced motion');
-    assert.equal(await evaluate(`document.querySelector('[data-pause]').hidden`), true, 'pause button shown with nothing to pause');
-    await shot(`${lang}-reduced`);
-    noErrors('reduced motion');
-  });
-
-  await test(`${lang}: no JavaScript`, async () => {
-    for (const size of [[390, 844], [1280, 800]]) {
-      await open(lang, size, { js: false });
-      const commands = await run(shown, '.cmd code');
-      for (const command of INSTALL) assert.ok(commands.some((c) => c.endsWith(command)), `missing ${command}`);
-      assert.deepEqual(await run(shown, '[data-copy], [data-pause], [data-recall], .os'), [], 'dead controls shown');
-      await still('no JavaScript');
-      assert.equal((await run(overflow)).wide, 0, 'horizontal scroll');
-      await shot(`${lang}-${size[0]}-nojs`);
-    }
-    await evaluate(`document.documentElement.style.fontSize = '32px'; location.hash = 'install'`);
-    await sleep(200);
-    assert.ok(await evaluate(`document.querySelector('#h-install').getBoundingClientRect().top >= 0`), 'anchor target hidden');
-  });
-
-  await test(`${lang}: no WebGL2`, async () => {
-    const { identifier } = await send('Page.addScriptToEvaluateOnNewDocument', { source: `delete window.WebGL2RenderingContext; const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (type, ...rest) { return type === 'webgl2' ? null : get.call(this, type, ...rest); };` });
-    try {
-      await open(lang);
-      await sleep(SHOTS ? 6000 : 6500);
-      await still('no WebGL2');
-      noErrors('no WebGL2');
-    } finally {
-      await send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
-    }
+    await open(lang, [320, 700]);
+    assert.deepEqual(await run(() => [...document.querySelectorAll('.footer-links a')].map((a) => a.getBoundingClientRect().height).filter((h) => h < 24)), [], 'footer links under 24px');
   });
 }
 
-// ---------- the scene life cycle, on a build with stand-in scenes ----------
-const testSite = mkdtempSync(join(TMP, 'hyperai-scenes-'));
-function buildScenes(kind) {
-  // Astro keeps one work folder per checkout, so parts of this check that run side by side can break each other's build.
-  for (let left = 3; ; ) {
-    try {
-      execFileSync(join(ROOT, 'node_modules/.bin/astro'), ['build', '--outDir', join(testSite, kind)], { cwd: ROOT, env: { ...process.env, PUBLIC_SCENE_TEST: kind }, stdio: 'pipe' });
-      break;
-    } catch (error) {
-      if (!--left) throw error;
+// ---------- the story: how it moves and what the reader can do ----------
+/** Every place where the page rests, in px. */
+const rests = () =>
+  run((places) => {
+    const screen = document.querySelector('#story').offsetHeight / 8.1;
+    return [...places.map((u) => u * screen), ...[...document.querySelectorAll('.closing')].map((s) => s.offsetTop)].map(Math.round);
+  }, [0, 0.85, 1.75, 2.65, 3.7, 5.3, 6.36, 6.6, 7.15]);
+const arrives = (y, what) =>
+  until(`Math.abs(scrollY - ${y}) <= 1`, what).catch(async (error) => assert.fail(`${error.message}, at ${await evaluate('scrollY')}`));
+/** Goes to one stop without the travel, and lets it settle. */
+async function place(n) {
+  const y = (await rests())[n];
+  await evaluate(`scrollTo(0, ${y})`);
+  await sleep(350);
+  return y;
+}
+
+for (const [way, first, turns] of [['down', 0, [1, 2, 3, 4, 5, 6, 7, 8, 9]], ['up', 9, [8, 7, 6, 5, 4, 3, 2, 1, 0]]])
+  await test(`wheel: one push is one scene, ${way}`, async () => {
+    await open('en');
+    const stops = await rests();
+    await place(first);
+    for (const n of turns) {
+      await mouse('mouseWheel', 640, 400, { deltaX: 0, deltaY: way === 'down' ? 100 : -100 });
+      await arrives(stops[n], `to ${n}`);
     }
+    noErrors('wheel');
+  });
+
+await test('travel: a long swipe on a touchpad is one scene', async () => {
+  await open('en');
+  const stops = await rests();
+  for (const n of [1, 2]) {
+    for (const size of [4, 18, 40, 52, 44, 36, 29, 23, 18, 14, 11, 8, 6, 4, 3, 2, 1, 1]) {
+      // Not awaited: a touchpad does not wait for a busy page either.
+      void mouse('mouseWheel', 640, 400, { deltaX: 0, deltaY: size });
+      await sleep(16);
+    }
+    await arrives(stops[n], `swipe ${n}`);
+    await sleep(950);
+    assert.ok(Math.abs((await evaluate('scrollY')) - stops[n]) <= 1, `moved on by itself after swipe ${n}`);
   }
-  site = `${join(testSite, kind)}/`;
-}
-buildScenes('stub');
-
-const scenes = () => evaluate(`Object.fromEntries(Object.entries(window.sceneTest).map(([name, s]) => [name, { log: s.log, draws: s.draws, size: s.size, running: s.host.root.hasAttribute('data-running') }]))`);
-async function load(config = {}, size = [1280, 800]) {
-  await open('en', size);
-  await evaluate(`localStorage.clear(); sessionStorage.setItem('sceneTest', ${JSON.stringify(JSON.stringify(config))})`);
-  await open('en', size);
-  await sleep(300);
-}
-/** Draws of each scene during the next `ms`. */
-async function drawn(ms = 400) {
-  const before = await scenes();
-  await sleep(ms);
-  const after = await scenes();
-  return Object.fromEntries(Object.keys(after).map((n) => [n, after[n].draws - before[n].draws]));
-}
-const motion = (value) => send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value }] });
-const scrollToScene = (name, offset = 0) => evaluate(`scrollTo({ top: document.querySelector('[data-scene="${name}"]').getBoundingClientRect().top + scrollY + ${offset}, behavior: 'instant' })`);
-const loseContext = () => evaluate(`window.lose = window.sceneTest.water.gl.getExtension('WEBGL_lose_context'); window.lose.loseContext()`);
-const only = (counts) => Object.keys(counts).filter((n) => counts[n] > 0);
-
-await test('scenes: start sized and only one draws', async () => {
-  await load();
-  const state = await scenes();
-  for (const s of Object.values(state)) assert.ok(s.running && !s.log.includes('draw before resize'), JSON.stringify(state));
-  assert.deepEqual(only(await drawn()), ['water']);
-  await scrollToScene('fold', -350);
-  await sleep(400);
-  assert.equal(only(await drawn()).length, 1, 'two scenes in view, one animates');
-  noErrors('scenes');
 });
 
-await test('scenes: off screen and hidden tab', async () => {
-  await load();
-  await evaluate(`document.querySelector('#install').scrollIntoView({ behavior: 'instant' })`);
-  await sleep(400);
-  assert.deepEqual(only(await drawn()), [], 'drawing off screen');
-  await evaluate(`scrollTo({ top: 0, behavior: 'instant' })`);
-  await evaluate(`Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange'))`);
-  await sleep(200);
-  assert.deepEqual(only(await drawn()), [], 'drawing in a hidden tab');
-  await evaluate(`delete document.hidden; document.dispatchEvent(new Event('visibilitychange'))`);
-  assert.deepEqual(only(await drawn()), ['water']);
+await test('travel: keys', async () => {
+  await open('en');
+  const stops = await rests();
+  for (const [n, ...k] of [[1, 'ArrowDown', 'ArrowDown', 40], [2, 'PageDown', 'PageDown', 34], [3, ' ', 'Space', 32, ' '], [2, 'ArrowUp', 'ArrowUp', 38], [1, 'PageUp', 'PageUp', 33], [0, ' ', 'Space', 32, ' ', 8]]) {
+    await key(...k);
+    await arrives(stops[n], `${k[1]} to ${n}`);
+  }
+  await key('End', 'End', 35);
+  await until('scrollY + innerHeight >= document.documentElement.scrollHeight - 2', 'End');
 });
 
-await test('scenes: a strip behind the sticky header is not in view', async () => {
-  await load();
-  const { height } = await evaluate(`document.querySelector('[data-scene="water"]').getBoundingClientRect().toJSON()`);
-  await evaluate(`scrollTo({ top: document.querySelector('[data-scene="water"]').getBoundingClientRect().top + ${height} - 40, behavior: 'instant' })`);
-  await sleep(400);
-  assert.equal((await drawn()).water, 0);
-  await evaluate(`document.querySelector('[data-pause]').click()`);
-  await sleep(300);
-  const before = (await scenes()).water.draws;
-  await send('Emulation.setDeviceMetricsOverride', { width: 1270, height: 800, deviceScaleFactor: 1, mobile: false });
-  await sleep(400);
-  assert.equal((await scenes()).water.draws, before, 'redrawn behind the header');
+await test('travel: a finger, also on the stack', async () => {
+  await open('en', [390, 844]);
+  await send('Emulation.setTouchEmulationEnabled', { enabled: true });
+  const swipe = async (x, from, to) => {
+    await touch('touchStart', x, from);
+    for (let i = 1; i <= 8; i++) {
+      await touch('touchMove', x, from + ((to - from) * i) / 8);
+      await sleep(16);
+    }
+    await touch('touchEnd');
+  };
+  try {
+    const stops = await rests();
+    await swipe(200, 600, 420);
+    await arrives(stops[1], 'swipe up');
+    await swipe(200, 420, 600);
+    await arrives(stops[0], 'swipe down');
+    await place(5);
+    const [x, y] = await run(() => { const r = document.querySelector('.stack').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+    await swipe(x, y, y + 180);
+    await until(`document.querySelector('.stack').getAttribute('aria-pressed') === 'true'`, 'pulled down');
+    assert.ok(Math.abs((await evaluate('scrollY')) - stops[5]) <= 1, 'the page moved with the stack');
+    await swipe(x, y, y - 180);
+    await until(`document.querySelector('.stack').getAttribute('aria-pressed') === 'false'`, 'pushed up');
+    await swipe(x, y, y - 180);
+    await arrives(stops[6], 'swipe up on the closed stack');
+  } finally {
+    await send('Emulation.setTouchEmulationEnabled', { enabled: false });
+  }
+});
+
+await test('travel: a scroll that stops halfway finishes the scene', async () => {
+  await open('en');
+  const stops = await rests();
+  await evaluate(`scrollTo(0, ${stops[2] + 0.4 * (stops[3] - stops[2])})`);
+  await arrives(stops[3], 'forward');
+  assert.equal(await evaluate(`document.querySelectorAll('.scene[data-on]').length`), 1, 'one scene on screen');
+});
+
+await test('story: links and the header follow the scenes', async () => {
+  await open('en', [1280, 800], { path: '#compact' });
+  const stops = await rests();
+  await arrives(stops[5], 'address with #compact');
+  const current = () => evaluate(`document.querySelector('.site-nav [aria-current]')?.hash`);
+  await until(`document.querySelector('.site-nav [aria-current]')?.hash === '#compact'`, 'current link');
+  await click('.site-nav [href="#coop"]');
+  await arrives(stops[3], '#coop');
+  await sleep(100);
+  assert.deepEqual([await current(), await evaluate('location.hash'), await evaluate('document.activeElement.id')], ['#coop', '#coop', 'coop']);
+  await evaluate('history.back()');
+  await arrives(stops[5], 'back');
+  await click('.first a[href="#install"]');
+  await arrives(stops[10], '#install');
+  assert.equal(await current(), undefined);
+  await open('en', [1280, 800], { path: '#install' });
+  await arrives((await rests())[10], 'address with #install');
+});
+
+await test('story: the options, the stack and undo', async () => {
+  await open('en');
+  await place(3);
+  const criterion = () => evaluate(`document.querySelector('[data-criterion]').textContent`);
+  const first = await criterion();
+  await click('.pick button:nth-child(2)');
+  assert.notEqual(await criterion(), first, 'the criterion follows the choice');
+  assert.deepEqual(await evaluate(`[...document.querySelectorAll('.pick button')].map((b) => b.getAttribute('aria-pressed'))`), ['false', 'true', 'false']);
+
+  await place(5);
+  const pressed = `document.querySelector('.stack').getAttribute('aria-pressed')`;
+  const label = () => evaluate(`document.querySelector('.stack').textContent`);
+  const closed = await label();
+  await click('.stack');
+  await until(`${pressed} === 'true'`, 'opened by a click');
+  assert.notEqual(await label(), closed);
+  await click('.stack');
+  await until(`${pressed} === 'false'`, 'closed by a click');
+  const [x, y] = await run(() => { const r = document.querySelector('.stack').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+  await mouse('mousePressed', x, y);
+  for (let i = 1; i < 9; i++) await mouse('mouseMoved', x, y + i * 25, { buttons: 1 });
+  await mouse('mouseReleased', x, y + 200);
+  await until(`${pressed} === 'true'`, 'dragged open');
+  await evaluate(`document.querySelector('.stack').focus()`);
+  for (let i = 0; i < 4; i++) await key('ArrowUp', 'ArrowUp', 38);
+  await until(`${pressed} === 'false'`, 'closed with the arrows');
+  assert.ok(Math.abs((await evaluate('scrollY')) - (await rests())[5]) <= 1, 'the arrows moved the page');
+  await click('.stack');
+  await place(4);
+  await place(5);
+  assert.equal(await evaluate(pressed), 'false', 'leaving the scene closes the stack');
+
+  await place(8);
+  const undo = () => evaluate(`document.querySelector('.undo').textContent`);
+  const back = await undo();
+  await click('.undo');
+  assert.notEqual(await undo(), back);
+  await click('.undo');
+  assert.equal(await undo(), back);
+  noErrors('controls');
+});
+
+/** Frames the page asks for during `ms`. */
+const frames = (ms = 500) =>
+  evaluate(`new Promise((done) => { const ask = requestAnimationFrame; let n = 0; window.requestAnimationFrame = (f) => (n++, ask(f)); setTimeout(() => { window.requestAnimationFrame = ask; done(n); }, ${ms}); })`);
+
+await test('story: pause is kept, and nothing draws when paused or hidden', async () => {
+  await open('en');
   await evaluate('localStorage.clear()');
-});
-
-await test('scenes: pause stops everything, a resize redraws each visible canvas once', async () => {
-  await load({}, [1280, 800]);
-  await scrollToScene('fold', -350);
-  await sleep(400);
-  await evaluate(`document.querySelector('[data-pause]').click()`);
-  await sleep(300);
-  assert.deepEqual(only(await drawn()), [], 'drawing while paused');
-  for (const s of Object.values(await scenes())) assert.ok(s.log.includes('finish'), 'finish() not called');
-  const before = await scenes();
-  await send('Emulation.setDeviceMetricsOverride', { width: 1200, height: 800, deviceScaleFactor: 1, mobile: false });
-  await sleep(500);
-  const after = await scenes();
-  for (const name of ['water', 'fold']) assert.equal(after[name].draws - before[name].draws, 1, `${name}: not redrawn once after the resize`);
-  await evaluate(`document.querySelector('[data-pause]').click()`);
-  // Every visible canvas is drawn once on resume; then only one goes on.
-  await sleep(300);
-  assert.equal(only(await drawn()).length, 1, 'does not resume');
-  await evaluate('localStorage.clear()');
-});
-
-await test('scenes: loading paused finishes and draws once', async () => {
-  await load();
-  await evaluate(`localStorage.setItem('hyperai-paused', '1')`);
   await open('en');
   await sleep(300);
-  const { water } = await scenes();
-  assert.ok(water.log.includes('finish') && water.draws >= 1, JSON.stringify(water));
-  assert.deepEqual(only(await drawn()), []);
-  await evaluate('localStorage.clear()');
-});
-
-await test('scenes: context loss and return', async () => {
-  await load();
-  await loseContext();
-  await sleep(300);
-  let { water } = await scenes();
-  assert.ok(!water.running && water.log.includes('lost'), JSON.stringify(water));
-  await evaluate('window.lose.restoreContext()');
-  await sleep(500);
-  ({ water } = await scenes());
-  assert.ok(water.running && water.log.filter((l) => l === 'init').length === 2, JSON.stringify(water));
-});
-
-await test('scenes: reduced motion toggled live', async () => {
-  await load();
-  await motion('reduce');
-  await sleep(300);
-  for (const s of Object.values(await scenes())) assert.ok(!s.running && s.log.includes('lost'), JSON.stringify(s));
-  assert.deepEqual(only(await drawn()), []);
-  await motion('no-preference');
-  await sleep(300);
-  for (const s of Object.values(await scenes())) assert.ok(s.running, 'does not restart');
-});
-
-await test('scenes: changes while init is pending', async () => {
-  const config = { water: { ms: 1200 } };
-  await load(config);
-  await motion('reduce');
-  await sleep(1500);
-  let { water } = await scenes();
-  assert.ok(!water.running && water.log.includes('lost') && water.draws === 0, `reduced: ${JSON.stringify(water)}`);
-
-  await load(config);
-  await motion('reduce');
-  await motion('no-preference');
-  await sleep(1500);
-  ({ water } = await scenes());
-  assert.ok(water.running && water.log.filter((l) => l === 'init').length === 1, `toggled: ${JSON.stringify(water)}`);
-
-  await load(config);
-  await loseContext();
-  await sleep(1500);
-  ({ water } = await scenes());
-  assert.ok(!water.running && water.draws === 0, `lost: ${JSON.stringify(water)}`);
-
-  await load({ water: { ms: 1200, needsContext: true } });
-  await loseContext();
-  await sleep(200);
-  await evaluate('window.lose.restoreContext()');
-  await sleep(2800);
-  ({ water } = await scenes());
-  assert.ok(water.running && water.log.filter((l) => l === 'init').length === 2, `lost and back, init failed: ${JSON.stringify(water)}`);
-});
-
-await test('scenes: a failing scene stays alone', async () => {
-  await load({ water: { throwIn: 'draw' }, fold: { throwIn: 'init' } });
-  await scrollToScene('streams');
+  assert.ok((await frames()) > 1, 'the water stands still');
+  await evaluate(`Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange'))`);
+  await sleep(150);
+  assert.ok((await frames()) <= 1, 'draws in a hidden tab');
+  await evaluate(`delete document.hidden; document.dispatchEvent(new Event('visibilitychange'))`);
+  await sleep(150);
+  assert.ok((await frames()) > 1, 'does not go on');
+  await click('[data-pause]');
   await sleep(400);
-  const state = await scenes();
-  assert.ok(!state.water.running && !state.fold.running && state.streams.running, JSON.stringify(state));
-  assert.ok(state.water.log.includes('lost') && state.fold.log.includes('lost'));
-  assert.deepEqual(only(await drawn()), ['streams']);
-});
-
-await test('scenes: wake() inside draw is kept', async () => {
-  await load({ water: { wakeInDraw: 5 } });
-  assert.ok((await scenes()).water.draws >= 6);
-  await load({ water: { wakeInDraw: 1e9 } });
-  await evaluate(`document.querySelector('[data-pause]').click()`);
-  await sleep(300);
-  assert.deepEqual(only(await drawn()), [], 'keeps drawing while paused');
+  assert.ok((await frames()) <= 1, 'draws while paused');
+  await open('es');
+  await sleep(400);
+  assert.equal(await evaluate(`document.querySelector('[data-pause]').hasAttribute('data-paused')`), true, 'choice not kept');
+  assert.ok((await frames()) <= 1, 'draws while paused, after loading');
+  await mouse('mouseWheel', 640, 400, { deltaX: 0, deltaY: 100 });
+  await arrives((await rests())[1], 'scrolling still works while paused');
   await evaluate('localStorage.clear()');
 });
 
-await test('scenes: a new pixel ratio resizes', async () => {
-  await load();
-  await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1.5, mobile: false });
-  await sleep(500);
-  assert.equal((await scenes()).water.size.dpr, 1.5);
-});
-
-await test('scenes: resolution steps down for slow frames, at most 10% at a time', async () => {
-  for (const busy of [35, 130]) {
-    await load({ water: { busy } });
-    await evaluate(`window.seen = []; const r = window.sceneTest.water; let last; setInterval(() => { if (r.size && r.size.quality !== last) window.seen.push((last = r.size.quality)); }, 50)`);
-    await sleep(busy === 35 ? 4000 : 9000);
-    const seen = await evaluate('window.seen');
-    assert.ok(seen.length >= 3, `${busy} ms frames: ${seen}`);
-    assert.ok(seen.every((q, i) => q >= 0.5 && (i === 0 || (q < seen[i - 1] && q >= seen[i - 1] * 0.9 - 1e-9))), `${busy} ms frames: ${seen}`);
+await test('story: a missing script, a lost context and reduced motion bring the still page', async () => {
+  await send('Network.setBlockedURLs', { urls: ['*/_astro/story.*'] });
+  try {
+    await open('en');
+    await until(`!document.documentElement.classList.contains('live')`, 'missing script', 6000);
+  } finally {
+    await send('Network.setBlockedURLs', { urls: [] });
   }
+  for (const canvas of ['water', 'blocks']) {
+    await open('en');
+    await place(5);
+    await evaluate(`document.querySelector('#${canvas}').getContext('webgl').getExtension('WEBGL_lose_context').loseContext()`);
+    await until(`!document.documentElement.classList.contains('live')`, `lost ${canvas}`);
+    assert.ok(Math.abs(await evaluate(`document.querySelector('#compact').getBoundingClientRect().top`)) < 90, 'the reader loses the place');
+    await sleep(200);
+    assert.ok((await frames()) <= 1, 'still drawing');
+    noErrors(canvas);
+  }
+  await open('en');
+  await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+  await until(`!document.documentElement.classList.contains('live')`, 'reduced motion');
 });
 
-await test('scenes: resolution also steps down for slow frames between rests', async () => {
-  await load({ water: { busy: 40, wakeInDraw: 1e9 } });
-  // Three draws, then a rest, again and again.
-  await evaluate(`{ const { host } = window.sceneTest.water; const wake = host.wake; let n = 0; host.wake = () => { if (++n % 3) wake(); }; setInterval(wake, 250); }`);
-  await sleep(9000);
-  assert.ok((await scenes()).water.size.quality < 1);
-});
+// ---------- the picture: the test build can show any place at one moment ----------
+// The build stays inside the checkout, because Astro moves files and cannot do it between disks.
+if (!ONLY || ONLY.startsWith('picture')) {
+  const testSite = mkdtempSync(join(ROOT, 'node_modules/.pictures-'));
+  execFileSync(join(ROOT, 'node_modules/.bin/astro'), ['build', '--outDir', testSite], { cwd: ROOT, env: { ...process.env, PUBLIC_SCENE_TEST: '1' }, stdio: 'pipe' });
+  site = `${testSite}/`;
+  const PLACES = [0, 0.85, 1.75, 2.65, 3.7, 5.3, 6.36, 7.15];
 
-// ---------- the real scenes ----------
-const sceneChecks = join(ROOT, 'scripts/scene-checks');
-if (existsSync(sceneChecks)) {
-  buildScenes('real');
-  const helpers = { test, assert, open, evaluate, run, send, events, sleep, key, motion, scrollToScene, noErrors, shot, SIZES };
-  for (const file of readdirSync(sceneChecks).sort()) await (await import(join(sceneChecks, file))).default(helpers);
+  for (const lang of ['en', 'es'])
+    await test(`picture ${lang}: every place looks the same twice, and its words can be read`, async () => {
+      for (const size of [[320, 700], [390, 844], [1440, 900]]) {
+        await open(lang, size);
+        await until(`'started' in document.documentElement.dataset`, 'the story starts');
+        for (const u of PLACES) {
+          await evaluate(`sceneTest(${u})`);
+          await shot(`${lang}-${size[0]}-${u}`, false);
+          if (u === 5.3) assert.ok(await run(() => { const r = document.querySelector('.stack span').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; }), `${size[0]}: the label of the stack is cut`);
+          const texts = await run(() => {
+            const found = [];
+            const walk = document.createTreeWalker(document.querySelector('.scene[data-on]'), NodeFilter.SHOW_TEXT);
+            for (let node; (node = walk.nextNode()); ) {
+              const parent = node.parentElement;
+              if (!node.data.trim() || parent.closest('.result, picture') || !parent.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
+              const range = document.createRange();
+              range.selectNodeContents(node);
+              found.push({ text: node.data.trim().slice(0, 40), color: getComputedStyle(parent).color.match(/[\d.]+/g).map(Number), rects: [...range.getClientRects()].map((r) => [r.left, r.top, r.width, r.height]) });
+            }
+            document.head.insertAdjacentHTML('beforeend', '<style id="bare">.scene * { color: transparent !important; text-decoration-color: transparent !important; transition: none !important }</style>');
+            return found;
+          });
+          const take = async () => (await send('Page.captureScreenshot', {})).data;
+          const data = await take();
+          await evaluate(`sceneTest(${PLACES[(PLACES.indexOf(u) + 3) % PLACES.length]}); sceneTest(${u})`);
+          // The graphics driver may round a few pixels differently.
+          const changed = await evaluate(`(async () => {
+            const [a, b] = await Promise.all(${JSON.stringify([data, await take()])}.map(async (d) => {
+              const image = await createImageBitmap(await (await fetch('data:image/png;base64,' + d)).blob());
+              const canvas = new OffscreenCanvas(image.width, image.height).getContext('2d');
+              canvas.drawImage(image, 0, 0);
+              return canvas.getImageData(0, 0, image.width, image.height).data;
+            }));
+            let n = 0;
+            for (let i = 0; i < a.length; i++) n += Math.abs(a[i] - b[i]) > 12;
+            return n / a.length;
+          })()`);
+          assert.ok(changed < 0.0005, `${size[0]} at ${u}: ${(changed * 100).toFixed(2)}% of the picture is different the second time`);
+          await evaluate(`document.querySelector('#bare').remove()`);
+          const low = await evaluate(`(async () => {
+            const image = await createImageBitmap(await (await fetch('data:image/png;base64,${data}')).blob());
+            const canvas = new OffscreenCanvas(image.width, image.height).getContext('2d');
+            canvas.drawImage(image, 0, 0);
+            const light = (c) => [0.2126, 0.7152, 0.0722].reduce((sum, w, i) => sum + w * (c[i] / 255 <= 0.04045 ? c[i] / 255 / 12.92 : ((c[i] / 255 + 0.055) / 1.055) ** 2.4), 0);
+            return ${JSON.stringify(texts)}.flatMap(({ text, color, rects }) => {
+              let worst = 21;
+              for (const [x, y, w, h] of rects) {
+                const pixels = canvas.getImageData(x, y, Math.max(1, w), Math.max(1, h)).data;
+                for (let i = 0; i < pixels.length; i += 4) {
+                  const a = light(color), b = light(pixels.subarray(i, i + 3));
+                  worst = Math.min(worst, (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05));
+                }
+              }
+              return worst < 4.5 ? [text + ' ' + worst.toFixed(2)] : [];
+            });
+          })()`);
+          assert.deepEqual(low, [], `${size[0]} at ${u}: contrast under 4.5:1`);
+        }
+        noErrors(`${size[0]}`);
+      }
+    });
+  rmSync(testSite, { recursive: true, force: true });
 }
 if (!ran) failures.push(`no case matches --only ${ONLY}`);
 
@@ -694,6 +620,5 @@ chrome.kill();
 await exited;
 server.close();
 rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
-rmSync(testSite, { recursive: true, force: true });
 console.log(failures.length ? `browser-check: ${failures.length} failed` : 'browser-check: ok');
 process.exit(failures.length ? 1 : 0);

@@ -1,73 +1,481 @@
-/* Home page only, never the docs: what more than one section uses, and the install section.
-   Styles of one scene live in its component under components/home/. */
+/* Home page only, never the docs. Two versions of the same HTML: ordinary sections with still
+   pictures, and `.live`, where the scenes are fixed over a stage and scrolling moves the picture. */
 
-/* Layout breakpoints are container queries in rem, so large text gets the narrow layout. */
-main {
-  container-type: inline-size;
+:root:root {
+  /* The text, the lines on the canvas and the header share one left edge. */
+  --edge: clamp(min(1.25rem, 6.25vw), 5vw, 6rem);
+  --page-left: var(--edge);
 }
 
-.product {
-  margin: 0 0 0.625rem;
-  font-weight: 600;
+/* The last bound keeps long words whole with large text. */
+main h1 {
+  font-size: min(clamp(1.6rem, min(3.1vw, 5.6vh), 3.2rem), 5vw);
+  line-height: 1.12;
+}
+
+main h2 {
+  font-size: min(clamp(1.5rem, min(3.3vw, 6vh), 3.2rem), 5vw);
+  line-height: 1.12;
+}
+
+main p {
+  margin-top: 0.875rem;
+  line-height: 1.55;
+}
+
+main p a {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+main p a:hover {
+  color: var(--mint);
+}
+
+main .small {
+  font-size: 0.92rem;
   color: var(--muted);
 }
 
-/* One size per heading level; the viewport bound keeps long words inside narrow columns with large text. */
-main h2 {
-  font-size: min(var(--size-h2), 10vw);
+main em {
+  font-style: normal;
 }
 
-main h3 {
-  font-size: min(var(--size-h3), max(7vw, var(--size-body)), 9vw);
+b.coop,
+.link.coop {
+  color: var(--lilac);
 }
 
-/* Command box */
+b.compact,
+.link.compact {
+  color: var(--mint);
+}
+
+/* One line to copy */
 .cmd {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
-  border: 1px solid var(--line2);
-  border-radius: var(--radius-box);
-  background: var(--surface-deep);
-  padding: 0.375rem 0.375rem 0.375rem 0.875rem;
+  gap: 0.875rem;
+  max-width: 42rem;
+  margin-top: 0.75rem;
+  border-bottom: 1px solid var(--muted);
 }
 
 .cmd code {
-  flex: 1 1 12ch;
+  flex: 1;
   min-width: 0;
-  font-size: clamp(0.6875rem, 0.82vw, 0.8125rem);
-  letter-spacing: -0.01em;
+  padding-block: 0.375rem;
+  font-size: clamp(0.6rem, 0.88vw, 0.86rem);
   overflow-wrap: anywhere;
 }
 
 .cmd button {
-  margin-left: auto;
-  min-width: 4.5rem;
-  min-height: 2.25rem;
-  padding-inline: var(--space-3);
-  border-radius: var(--radius);
-  background: var(--ink);
-  color: var(--ground);
-  font-weight: 650;
-  font-size: 0.875rem;
+  min-height: 2.75rem;
+  padding: 0;
+  font-weight: 700;
+  color: var(--mint);
+  white-space: nowrap;
 }
 
 .cmd button:hover {
-  background: var(--mint);
+  color: var(--ink);
 }
 
-html:not(.js) .cmd button {
+.example {
+  margin: 1.375rem 0 0;
+  font-size: clamp(0.82rem, 1.3vw, 1.2rem);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.example b {
+  font-weight: 500;
+  color: var(--lilac);
+}
+
+/* The scenes, still */
+.scene {
+  position: relative;
+  /* Keeps the picture behind the words but over the page. */
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+  overflow: hidden;
+}
+
+.scene:focus,
+.closing:focus {
+  outline: none;
+}
+
+.scene picture {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+
+.scene img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 100%;
+}
+
+.scene .col {
+  position: relative;
+  width: 100%;
+  max-width: min(calc(44vw + var(--edge)), 820px);
+  padding: 14vh var(--edge) 0;
+  text-shadow: 0 2px 18px rgb(0 0 0 / 0.95), 0 0 3px #000;
+}
+
+.first .col {
+  max-width: min(52vw, 900px);
+}
+
+.scene .small {
+  margin-top: 0.75rem;
+}
+
+.second {
+  margin-top: 1.625rem;
+  font: 600 clamp(1.1rem, 1.9vw, 1.7rem) / 1.35 var(--font-display);
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.ask .col,
+.question .col {
+  max-width: none;
+  text-align: center;
+}
+
+.ask .col {
+  padding-top: 20vh;
+}
+
+.ask p,
+.question .col p {
+  margin-inline: auto;
+}
+
+.ask .small {
+  font-size: 1.2rem;
+}
+
+.say {
+  max-width: none;
+  margin-top: 0.5rem;
+  font: 800 min(7.4vw, 14vh, 7.6rem) / 1.05 var(--font-display);
+  letter-spacing: -0.05em;
+  color: #fff;
+}
+
+.failure .col {
+  max-width: min(64vw, 900px);
+}
+
+.result {
+  position: relative;
+  max-width: 60rem;
+  padding-inline: var(--edge);
+}
+
+.pick {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2vw;
+  margin-block: auto 7vh;
+  padding-inline: var(--edge);
+  text-shadow: 0 0 10px #000, 0 0 3px #000;
+}
+
+.pick button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.pick :disabled {
+  cursor: auto;
+}
+
+.track {
+  display: block;
+  width: 100%;
+  height: 30vh;
+}
+
+.pick em {
+  min-height: 1.5em;
+  font-size: 0.85rem;
+  color: var(--lilac);
+}
+
+.pick b {
+  font: 600 clamp(0.95rem, 1.4vw, 1.3rem) / 1.3 var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+.pick span {
+  max-width: 22ch;
+  line-height: 1.35;
+  color: var(--ink-soft);
+}
+
+.pick button::after {
+  content: '';
+  width: 12px;
+  height: 12px;
+  margin-top: 0.75rem;
+  border: 2px solid var(--ink-soft);
+  border-radius: 50%;
+}
+
+.pick [aria-pressed='true']::after {
+  border-color: var(--lilac);
+  background: var(--lilac);
+  box-shadow: 0 0 0 5px rgb(196 167 255 / 0.28);
+}
+
+.pick [aria-pressed='true'] b,
+.pick :enabled:hover b {
+  color: var(--lilac);
+}
+
+.undo {
+  min-height: 2.75rem;
+  margin-top: 1rem;
+  padding: 0;
+  font-weight: 750;
+  font-size: 1.15rem;
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+
+/* The closing sections */
+.closing {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100svh;
+  padding: max(5.5rem, 14vh) var(--edge) 8vh;
+  text-align: center;
+  text-shadow: 0 2px 14px rgb(0 0 0 / 0.95), 0 0 3px #000;
+}
+
+.closing > p {
+  max-width: 44rem;
+}
+
+.flow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr) auto;
+  align-items: start;
+  width: min(1180px, 100%);
+  margin: 6vh 0 4vh;
+}
+
+.node {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 130px;
+  font-family: var(--font-display);
+}
+
+.node b {
+  font-weight: 600;
+}
+
+.node i {
+  display: block;
+  width: 120px;
+  height: 120px;
+}
+
+html:not(.live) .node i {
+  width: 58px;
+  height: 58px;
+  margin: 31px;
+  border-radius: 17px;
+  background: linear-gradient(150deg, #aebcff, #5566ee 40%, #1d2570);
+}
+
+.link {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 74px 10px 0;
+  overflow-wrap: anywhere;
+}
+
+/* The arrow: a line and its head */
+.link::before,
+.link::after {
+  content: '';
+  position: absolute;
+  background: currentColor;
+}
+
+.link::before {
+  inset: 60px 0 auto;
+  height: 3px;
+  border-radius: 2px;
+}
+
+.link::after {
+  top: 54px;
+  right: 0;
+  width: 13px;
+  height: 15px;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
+.link.compact::after {
+  right: auto;
+  left: 0;
+  clip-path: polygon(100% 0, 0 50%, 100% 100%);
+}
+
+.link b {
+  font-size: 1.15rem;
+}
+
+.link span {
+  max-width: 24ch;
+  line-height: 1.35;
+  color: var(--ink-soft);
+}
+
+.tools p {
+  max-width: none;
+  margin-top: 0.5rem;
+}
+
+.buddy {
   display: none;
 }
 
-/* The header wraps with large text and its height is only measured by script, so it stays put without one. */
-html:not(.js) .site-header {
-  position: static;
+main .ask-first {
+  font-size: 1.3rem;
 }
 
-html:not(.js) {
-  scroll-padding-top: var(--space-4);
+.choose {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem 3rem;
+  margin-top: 0.875rem;
+}
+
+.choose button {
+  min-height: 2.75rem;
+  padding: 0;
+  border-bottom: 3px solid transparent;
+  font: 600 clamp(1rem, 1.7vw, 1.35rem) / 1.4 var(--font-display);
+  color: var(--muted);
+}
+
+.choose button:hover {
+  color: var(--ink);
+}
+
+.choose [aria-pressed='true'] {
+  border-color: currentColor;
+}
+
+.choose .coop[aria-pressed='true'] {
+  color: var(--lilac);
+}
+
+.choose .compact[aria-pressed='true'] {
+  color: var(--mint);
+}
+
+.closing ol,
+.closing ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+
+.closing ol {
+  counter-reset: step;
+  width: min(42rem, 100%);
+  margin: 4vh 0 1vh;
+}
+
+.closing ol li {
+  position: relative;
+  margin-bottom: 1.625rem;
+  padding-left: 2.875rem;
+  counter-increment: step;
+}
+
+.closing ol li::before {
+  content: counter(step);
+  position: absolute;
+  top: 0;
+  left: 0;
+  font: 700 1.5rem / 1.2 var(--font-display);
+  color: var(--muted);
+}
+
+.closing ol p {
+  margin-top: 0.25rem;
+}
+
+.closing ol .cmd {
+  margin-top: 0;
+}
+
+html.js .or {
+  display: none;
+}
+
+.closing details {
+  width: min(42rem, 100%);
+  margin-top: 0.875rem;
+}
+
+.closing summary {
+  min-height: 2.75rem;
+  padding: 0.55rem 0;
+  font-weight: 700;
+}
+
+.closing summary:hover {
+  color: var(--mint);
+}
+
+.closing ul li {
+  margin-bottom: 0.875rem;
+  color: var(--ink-soft);
+}
+
+main .more {
+  max-width: 42rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem 2rem;
+}
+
+.more a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
 }
 
 /* Pause button: an icon; the label is its accessible name */
@@ -99,153 +507,334 @@ html:not(.js) {
     width: 44px;
     height: 44px;
   }
-
-  .cmd button {
-    min-height: 44px;
-  }
 }
 
-/* Install: solid ground, no effects */
-.install {
-  display: grid;
-  grid-template-columns: 13rem minmax(0, 44rem);
-  gap: 4rem;
-  padding: var(--space-section) var(--page-left);
-  border-top: 1px solid var(--line);
-  justify-content: start;
+/* What needs a script, or the moving version, is not there without it */
+html:not(.js) :is([data-copy], .choose, .ask-first),
+html:not(.live) :is(#stage, .stack, .undo) {
+  display: none;
 }
 
-.side {
-  position: sticky;
-  top: calc(var(--header-height) + 2rem);
-  align-self: start;
-  display: flex;
-  flex-direction: column;
-  align-items: start;
-  gap: 0.375rem;
-  font-size: var(--size-small);
+/* The header wraps with large text and its height is only measured by script, so it stays put without one. */
+html:not(.js) .site-header {
+  position: static;
 }
 
-.side p {
-  /* A product name keeps its own row in the wrapping index on narrow screens. */
-  max-width: none;
-  margin-top: var(--space-4);
-  font-size: inherit;
-  font-weight: 700;
-  color: var(--ink);
+html:not(.js) {
+  scroll-padding-top: var(--space-4);
 }
 
-.side p:first-child {
-  margin: 0;
+/* The moving version */
+html.live {
+  scroll-padding-top: 0;
 }
 
-.side a {
-  padding-block: 2px;
-  color: var(--muted);
+html.live .site-header {
+  position: fixed;
+  inset: 0 0 auto;
+  border: 0;
+  background: none;
+  text-shadow: 0 0 10px #000, 0 0 4px #000;
 }
 
-.side a:hover {
-  color: var(--ink);
-  text-decoration: underline;
+html.live .site-header::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 -12px;
+  z-index: -1;
+  background: linear-gradient(rgb(3 5 10 / 0.85), rgb(3 5 10 / 0.62) 60%, transparent);
+  pointer-events: none;
 }
 
-.install article {
-  min-width: 0;
-}
-
-.install h2 {
-  margin-bottom: 1.25rem;
-}
-
-.install h3 {
-  margin: 2.5rem 0 0.875rem;
-}
-
-.install article > p {
-  margin-bottom: var(--space-4);
-}
-
-.install .inline {
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
-}
-
-.install .inline:hover {
-  color: var(--mint);
-}
-
-.tool-cmd {
-  margin-bottom: var(--space-4);
-}
-
-.tool-name {
-  margin-bottom: var(--space-1);
-  font-size: var(--size-caption);
-  color: var(--muted);
-}
-
-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--size-small);
-  text-align: left;
-}
-
-th,
-td {
-  text-align: left;
-  padding: var(--space-3) var(--space-4) var(--space-3) 0;
-  border-bottom: 1px solid var(--line);
-  vertical-align: top;
-}
-
-thead th {
-  font-weight: 600;
-  color: var(--muted);
-  font-size: var(--size-caption);
-}
-
-td {
+.live :is(.site-nav, .lang-switch) :is(a, button) {
   color: var(--ink-soft);
 }
 
-@container (max-width: 62rem) {
-  .install {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 2.5rem;
-  }
-
-  .side {
-    position: static;
-    flex-direction: row;
-    flex-wrap: wrap;
-    gap: var(--space-2) 1.25rem;
-  }
-
-  .side p,
-  .side p:first-child {
-    flex-basis: 100%;
-    margin: var(--space-2) 0 0;
-  }
+.live .site-nav a[aria-current][href='#coop'] {
+  color: var(--lilac);
 }
 
-@container (max-width: 40rem) {
-  table, tbody, tr, th, td {
-    display: block;
+.live .site-nav a[aria-current][href='#compact'] {
+  color: var(--mint);
+}
+
+.live .site-footer {
+  position: relative;
+  z-index: 2;
+}
+
+.live #stage {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+
+#stage canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+#light {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 360px;
+  height: 360px;
+  margin: -180px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(225 210 255 / 0.85), rgb(160 120 255 / 0.35) 45%, transparent);
+  mix-blend-mode: screen;
+  opacity: 0;
+}
+
+.label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  font: 700 0.8rem var(--font-mono);
+  white-space: nowrap;
+  text-shadow: 0 0 8px #000, 0 0 3px #000;
+  visibility: hidden;
+}
+
+.live #story {
+  /* STORY in scripts/home/travel.ts */
+  height: 810vh;
+}
+
+.live .scene {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  min-height: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.live .first {
+  opacity: 1;
+}
+
+.live .scene picture {
+  display: none;
+}
+
+.live .scene[data-on] :is(button, a, .cmd) {
+  pointer-events: auto;
+}
+
+.live .scene .col {
+  padding-top: max(calc(var(--header-box) + 1rem), 16vh);
+}
+
+.live .ask .col {
+  padding-top: 20vh;
+}
+
+/* Drawn on the canvas; here for screen readers. */
+.live .result {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.live .stack {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0;
+  border-radius: 50%;
+  touch-action: none;
+  cursor: grab;
+}
+
+.stack:active {
+  cursor: grabbing;
+  scale: 1;
+}
+
+.stack span {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  width: max-content;
+  max-width: 260px;
+  margin-top: 6px;
+  text-wrap: balance;
+  transform: translateX(-50%);
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--mint);
+  text-shadow: 0 0 8px #000, 0 0 4px #000;
+}
+
+.live .failure .col::before {
+  content: '';
+  position: absolute;
+  inset: 0 -12% -48px 0;
+  z-index: -1;
+  background: radial-gradient(closest-side, rgb(3 8 18 / 0.88) 45%, transparent);
+}
+
+.live .buddy {
+  display: block;
+  flex: none;
+  width: 76px;
+  height: 76px;
+}
+
+/* A window taller than wide */
+@media (max-aspect-ratio: 9/10) {
+  main h1 {
+    font-size: min(clamp(1.4rem, 6.3vw, 2.4rem), 9vw);
   }
 
-  thead {
+  main h2 {
+    font-size: min(clamp(1.3rem, 6.4vw, 2.4rem), 9vw);
+  }
+
+  main p {
+    margin-top: 0.5625rem;
+    font-size: 1rem;
+    line-height: 1.45;
+  }
+
+  .scene .col,
+  .live .scene .col {
+    max-width: none;
+    padding-top: calc(var(--header-box, 4rem) + 0.875rem);
+    text-align: left;
+  }
+
+  .ask .col,
+  .live .ask .col {
+    padding-top: 18vh;
+    text-align: center;
+  }
+
+  .say {
+    font-size: min(12vw, 5rem);
+  }
+
+  .question .col p {
+    margin-inline: 0;
+  }
+
+  .cmd {
+    flex-wrap: wrap;
+    gap: 0;
+  }
+
+  .cmd code {
+    flex-basis: 100%;
+    padding-bottom: 0;
+    /* The Linux command fits in one line. */
+    font-size: calc((100vw - 2 * var(--edge)) / 37.8);
+  }
+
+  .closing ol .cmd code {
+    font-size: calc((100vw - 2 * var(--edge) - 1.75rem) / 37.8);
+  }
+
+  main .cmd.short code {
+    font-size: 0.875rem;
+  }
+
+  .closing ol li {
+    padding-left: 1.75rem;
+  }
+
+  .example {
+    margin-top: 0.75rem;
+    font-size: 3.4vw;
+  }
+
+  .pick {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    margin-bottom: 2.125rem;
+  }
+
+  .pick button {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) fit-content(45%);
+    align-items: baseline;
+    column-gap: 0.5rem;
+    text-align: left;
+  }
+
+  .track {
+    grid-column: 1 / -1;
+    height: min(12vh, 104px);
+  }
+
+  .pick button::after {
     display: none;
   }
 
-  tr {
-    padding: var(--space-3) 0;
-    border-bottom: 1px solid var(--line);
+  .pick em {
+    grid-area: 2 / 2;
+    min-height: 0;
   }
 
-  th, td {
-    border: 0;
-    padding: 0.125rem 0;
-    overflow-wrap: anywhere;
+  .pick b {
+    grid-area: 2 / 1;
+    font-size: 0.95rem;
+  }
+
+  .pick span {
+    grid-column: 1 / -1;
+    max-width: none;
+    font-size: 0.95rem;
+  }
+
+  .flow {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    margin: 3vh 0;
+  }
+
+  .node i {
+    width: 80px;
+    height: 80px;
+  }
+
+  html:not(.live) .node i {
+    margin: 11px;
+  }
+
+  .link {
+    align-items: flex-start;
+    width: min(260px, 100%);
+    padding: 0.5rem 0 0.5rem 2.5rem;
+    text-align: left;
+  }
+
+  .link::before {
+    inset: 0 auto 0 14px;
+    width: 3px;
+    height: auto;
+  }
+
+  .link::after,
+  .link.compact::after {
+    top: auto;
+    right: auto;
+    bottom: 0;
+    left: 8px;
+    width: 15px;
+    height: 13px;
+    clip-path: polygon(0 0, 100% 0, 50% 100%);
+  }
+
+  .link.compact::after {
+    top: 0;
+    bottom: auto;
+    clip-path: polygon(50% 0, 100% 100%, 0 100%);
   }
 }

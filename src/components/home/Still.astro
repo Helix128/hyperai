@@ -1,0 +1,15 @@
+---
+// The picture of a scene, for the version of the page that does not move. The files are
+// screenshots of the moving one, wide and narrow.
+interface Props {
+  scene: number;
+  alt: string;
+}
+
+const { scene, alt } = Astro.props;
+const dir = `${import.meta.env.BASE_URL}home/`;
+---
+<picture>
+  <source media="(max-aspect-ratio: 9/10)" srcset={`${dir}narrow-${scene}.webp`} width="390" height="844" />
+  <img src={`${dir}wide-${scene}.webp`} width="1440" height="900" alt={alt} loading={scene ? 'lazy' : undefined} />
+</picture>
