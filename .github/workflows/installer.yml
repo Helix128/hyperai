@@ -2,7 +2,8 @@ name: Installer
 
 on:
   push:
-    branches: [main]
+    # Push `windows-check` to the three repositories to try unreleased tools together.
+    branches: [main, windows-check]
     tags: ['v*']
     # GitHub does not apply path filters to tag pushes.
     paths:
@@ -10,13 +11,16 @@ on:
       - 'public/install.sh'
       - 'public/install.ps1'
       - 'scripts/test-install.sh'
+      - 'scripts/windows-tools-check.ps1'
       - '.github/workflows/installer.yml'
+  workflow_dispatch:
   pull_request:
     paths:
       - 'installer/**'
       - 'public/install.sh'
       - 'public/install.ps1'
       - 'scripts/test-install.sh'
+      - 'scripts/windows-tools-check.ps1'
       - '.github/workflows/installer.yml'
 
 permissions:
@@ -154,6 +158,37 @@ jobs:
           Write-Host 'install.ps1: all checks passed.'
           exit 0
 
+  tools:
+    name: Real tools on Windows
+    runs-on: windows-latest
+    env:
+      TOOLS_REF: ${{ github.ref_name == 'windows-check' && 'windows-check' || 'main' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: {repository: Helix128/hypercompact, ref: '${{ env.TOOLS_REF }}', path: hypercompact}
+      - uses: actions/checkout@v4
+        with: {repository: Helix128/hypercoop, ref: '${{ env.TOOLS_REF }}', path: hypercoop}
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: hypercompact/go.mod
+          cache-dependency-path: installer/go.sum
+      - name: Build the three programs
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory C:\e2e\bin, C:\e2e\clients, C:\e2e\scripts | Out-Null
+          go -C installer build -o C:\e2e\bin\hyperai.exe . ; if ($LASTEXITCODE) { exit 1 }
+          $env:GOFLAGS = ''
+          go -C hypercompact build -o C:\e2e\bin\hypercomp.exe ./cmd/hypercomp ; if ($LASTEXITCODE) { exit 1 }
+          # From inside its folder, so that Cargo reads the project's own settings.
+          Push-Location hypercoop
+          cargo build --locked --release ; if ($LASTEXITCODE) { exit 1 }
+          Pop-Location
+          Copy-Item hypercoop/target/release/hypercoop.exe C:\e2e\bin
+      - name: Install, repair and uninstall
+        shell: pwsh
+        run: ./scripts/windows-tools-check.ps1
+
   build:
     needs: test
     runs-on: ubuntu-latest
@@ -188,9 +223,32 @@ jobs:
           path: dist
           if-no-files-found: error
 
+  # The programs as they are published, on every system they are built for.
+  start:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: ubuntu-latest, file: hyperai_linux_amd64}
+          - {runner: ubuntu-24.04-arm, file: hyperai_linux_arm64}
+          - {runner: windows-latest, file: hyperai_windows_amd64.exe}
+          - {runner: windows-11-arm, file: hyperai_windows_arm64.exe}
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: hyperai
+          path: dist
+      - shell: bash
+        run: |
+          grep " ${{ matrix.file }}$" dist/checksums.txt | (cd dist && sha256sum -c -)
+          chmod +x "dist/${{ matrix.file }}"
+          "dist/${{ matrix.file }}" --help | grep 'Usage: hyperai'
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    needs: [build, start, tools]
     runs-on: ubuntu-latest
     permissions:
       contents: write
