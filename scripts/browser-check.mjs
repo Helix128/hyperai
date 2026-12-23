@@ -350,8 +350,9 @@ const rests = () =>
     const screen = document.querySelector('#story').offsetHeight / 8.1;
     return [...places.map((u) => u * screen), ...[...document.querySelectorAll('.closing')].map((s) => s.offsetTop)].map(Math.round);
   }, [0, 0.85, 1.75, 2.65, 3.7, 5.3, 6.36, 6.6, 7.15]);
+// A busy computer without a graphics card draws very few frames; how long a scene takes is checked apart.
 const arrives = (y, what) =>
-  until(`Math.abs(scrollY - ${y}) <= 1`, what).catch(async (error) => assert.fail(`${error.message}, at ${await evaluate('scrollY')}`));
+  until(`Math.abs(scrollY - ${y}) <= 1`, what, 20000).catch(async (error) => assert.fail(`${error.message}, at ${await evaluate('scrollY')}`));
 /** Goes to one stop without the travel, and lets it settle. */
 async function place(n) {
   const y = (await rests())[n];
@@ -378,6 +379,44 @@ for (const size of [[1440, 900], [390, 844]])
       }
       noErrors('wheel');
     });
+
+await test('travel: the wheel scrolls as anywhere else, and a long scroll passes scenes', async () => {
+  await open('en');
+  const stops = await rests();
+  await evaluate(`window.taken = 0; addEventListener('wheel', (e) => { window.taken += e.defaultPrevented; })`);
+  const scroll = async (from, to) => {
+    await evaluate(`scrollTo(0, ${from})`);
+    await sleep(500);
+    await evaluate(`{ window.path = []; const look = () => { window.path.push(scrollY); requestAnimationFrame(look); }; look(); }`);
+    for (let i = 0; i < 10; i++) {
+      void mouse('mouseWheel', 640, 400, { deltaX: 0, deltaY: (to - from) / 10 });
+      await sleep(60);
+    }
+  };
+  /** The page never went against the reader. */
+  const oneWay = async (dir) =>
+    assert.ok(await evaluate(`window.path.every((y, i, all) => !i || (y - all[i - 1]) * ${dir} > -1.5)`), `went back while the reader went ${dir > 0 ? 'down' : 'up'}`);
+  // Three scenes at once, ending a third of the way to the next: on, not back.
+  await scroll(0, stops[3] + 0.3 * (stops[4] - stops[3]));
+  await arrives(stops[4], 'on the way down');
+  await oneWay(1);
+  await scroll(stops[4], stops[1] - 0.3 * (stops[1] - stops[0]));
+  await arrives(stops[0], 'on the way up');
+  await oneWay(-1);
+  // Just after a scene it may stay, and does not go back.
+  await scroll(0, stops[3] + 40);
+  await until(`scrollY > ${stops[3] + 30}`, 'the third scene');
+  await sleep(1200);
+  const y = await evaluate('scrollY');
+  assert.ok(y > stops[3] + 30 && y < stops[3] + 50, `went on or back by itself, to ${y}`);
+  await place(3);
+  // A turn in the middle of a glide goes back at once.
+  await mouse('mouseWheel', 640, 400, { deltaX: 0, deltaY: 100 });
+  await sleep(700);
+  await mouse('mouseWheel', 640, 400, { deltaX: 0, deltaY: -60 });
+  await arrives(stops[3], 'back');
+  assert.equal(await evaluate('window.taken'), 0, 'the page took the wheel');
+});
 
 await test('travel: a long swipe on a touchpad is one scene', async () => {
   await open('en');
@@ -538,8 +577,16 @@ await test('travel: a finger, also on the stack', async () => {
 await test('travel: a scroll that stops halfway finishes the scene', async () => {
   await open('en');
   const stops = await rests();
-  await evaluate(`scrollTo(0, ${stops[2] + 0.4 * (stops[3] - stops[2])})`);
-  await arrives(stops[3], 'forward');
+  const part = (share) => evaluate(`scrollTo(0, ${stops[2] + share * (stops[3] - stops[2])})`);
+  await part(0.4);
+  await arrives(stops[3], 'from far away, on the same way');
+  await place(2);
+  await sleep(400);
+  await part(0.1);
+  await arrives(stops[3], 'from this scene, on to the next');
+  await sleep(400);
+  await part(0.9);
+  await arrives(stops[2], 'and back');
   assert.equal(await evaluate(`document.querySelectorAll('.scene[data-on]').length`), 1, 'one scene on screen');
 });
 

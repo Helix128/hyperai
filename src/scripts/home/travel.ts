@@ -1,12 +1,14 @@
-// How the reader moves through the story: one push of the wheel, a finger or a key is one
-// scene, and the page never rests between two. Everything else stays with the browser: the
-// scroll bar, links, Home and End, zoom, and sections taller than the window.
+// How the reader moves through the story. The wheel, a finger and the scroll bar scroll the page
+// as anywhere else; when they stop between two scenes, the page glides on the way they were going,
+// never back. A key is one scene. Any new move of the reader ends a glide at once.
 import { clamp, lerp } from './motion';
 
 /** Where each scene is complete, in screens of scroll. The review has two: the fault, and the repair. */
 export const REST = [0, 0.85, 1.75, 2.65, 3.7, 5.3, 6.36, 6.6, 7.15];
 /** Height of the story in screens; home.css gives it the same number. */
 const STORY = 8.1;
+/** This close to a scene, in screens, the page may rest. */
+const NEAR = 0.08;
 
 interface Stop {
   y: number;
@@ -25,9 +27,15 @@ export function createTravel(story: HTMLElement, sections: HTMLElement[], wake: 
   let pos = scrollY;
   let glide: { to: number; y: number; v: number; w: number } | null = null;
   let moving = true; // the page moved by itself and may have to finish the scene
+  let from = scrollY; // where this move of the reader began
   let heading = 0;
+  let edge = scrollY; // the furthest place of this move; coming back from it is a turn
+  let push = 0; // how far the wheel asked to go in this move, in px
+  let sideways = false;
+  let due: number | null = null; // the scene the page had almost reached when the reader moved again
   let lastY = -1;
   let still = 0;
+  let idle = 0; // frames drawn since then: a slow computer shows a scroll late
   let finger = false;
   let tops: number[] = []; // of the sections after the story
   /** Zoomed with two fingers: the page is a sheet to look around on. */
@@ -54,7 +62,15 @@ export function createTravel(story: HTMLElement, sections: HTMLElement[], wake: 
     }
     return null;
   }
+  /** The next move of the reader starts from nothing. */
+  function rest(y: number) {
+    from = edge = y;
+    heading = push = 0;
+    sideways = false;
+    due = null;
+  }
   function go(y: number) {
+    rest(scrollY);
     const far = Math.abs(y - scrollY) / V;
     glide = { to: y, y: glide?.y ?? scrollY, v: glide?.v ?? 0, w: clamp(2.8 / Math.sqrt(far || 1), 2.2, 2.9) };
     moving = false;
@@ -69,52 +85,38 @@ export function createTravel(story: HTMLElement, sections: HTMLElement[], wake: 
     return true;
   }
 
-  // Wheel and touchpad.
-  let wheelAt = -1e4;
-  let wheelSize = 0;
-  let wheelDir = 0;
-  let sum = 0;
-  let armed = false;
-  on('wheel', (e: WheelEvent) => {
-    if (e.ctrlKey || e.defaultPrevented || zoomed() || !e.deltaY || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
-    const size = Math.abs(e.deltaY) * (e.deltaMode ? 33 : 1);
-    const dir = e.deltaY > 0 ? 1 : -1;
-    const turn = dir !== wheelDir;
-    const gap = e.timeStamp - wheelAt;
-    // A new push comes after a pause, the other way, harder than before, or as one more notch
-    // of a wheel. The tail of a swipe is none of these.
-    if (gap > 900 || (gap > 160 && size >= wheelSize) || turn) {
-      armed = true;
-      sum = 0;
+  /** The reader takes over: the page waits until they stop. */
+  function letGo() {
+    if (!moving) rest(scrollY);
+    if (glide) {
+      heading = Math.sign(left());
+      if (Math.abs(left()) < V * NEAR) due = glide.to;
     }
-    const again = size > wheelSize * 1.5 + 8 || (size === wheelSize && size >= 40);
-    wheelAt = e.timeStamp;
-    wheelSize = size;
-    wheelDir = dir;
-    const g = around(glide ? glide.to : scrollY, dir);
-    if (!glide && (!g || g.free)) return;
-    e.preventDefault();
-    if (glide && !turn && Math.abs(left()) > V * 0.1) {
-      armed = false;
+    glide = null;
+    moving = true;
+    still = performance.now();
+    idle = 0;
+    wake();
+  }
+
+  on('wheel', (e: WheelEvent) => {
+    if (e.ctrlKey || !e.deltaY) return;
+    letGo();
+    if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+      sideways = !heading;
       return;
     }
-    if (again) armed = true;
-    sum += size;
-    if (armed && sum >= 10) {
-      armed = false;
-      sum = 0;
-      step(dir);
-    }
-  }, false);
+    const by = e.deltaY * (e.deltaMode ? 33 : 1);
+    push = push * by < 0 ? by : push + by;
+  });
 
   // Keys.
   on('keydown', (e: KeyboardEvent) => {
-    if (glide && (e.key === 'Home' || e.key === 'End')) {
-      // The browser goes there by itself; if it does not, the scene is finished after the usual wait.
+    if (e.key === 'Home' || e.key === 'End') {
+      // The browser goes there by itself; a slow one starts late, and nothing may move before it.
       glide = null;
-      moving = true;
-      still = performance.now();
-      return;
+      moving = false;
+      return rest(scrollY);
     }
     if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey) return;
     const dir = ({ ArrowDown: 1, PageDown: 1, ArrowUp: -1, PageUp: -1, ' ': e.shiftKey ? -1 : 1 } as Record<string, number>)[e.key];
@@ -124,40 +126,29 @@ export function createTravel(story: HTMLElement, sections: HTMLElement[], wake: 
     if (step(dir)) e.preventDefault();
   }, false);
 
-  // Finger.
-  let fromX = 0;
-  let fromY = 0;
-  let mine: boolean | null = null; // whether this swipe is ours; null until it moves
-  let spent = false;
+  // Finger. The stack keeps its touches for itself; on the closed one, up still goes on.
+  let startY = 0;
+  let endY = 0;
+  let startAt = 0;
+  let stack: Element | null = null;
   on('touchstart', (e: TouchEvent) => {
+    letGo();
     finger = true;
-    fromX = e.touches[0].clientX;
-    fromY = e.touches[0].clientY;
-    mine = null;
-    spent = false;
+    push = 0;
+    sideways = false;
+    startY = endY = e.touches[0].clientY;
+    startAt = scrollY;
+    stack = e.touches.length > 1 ? null : (e.target as Element).closest?.('[data-pull]:not([aria-pressed="true"])');
   });
   on('touchmove', (e: TouchEvent) => {
-    if (e.defaultPrevented || e.touches.length > 1 || zoomed()) return;
-    const d = fromY - e.touches[0].clientY;
-    const dir = d > 0 ? 1 : -1;
-    if (mine === null) {
-      if (!d) return;
-      // On the closed stack, down pulls it and up goes on with the page.
-      const stack = (e.target as Element).closest?.('[data-pull]');
-      const g = stack && (dir < 0 || stack.getAttribute('aria-pressed') === 'true') ? null : around(scrollY, dir);
-      mine = !!g && Math.abs(d) >= Math.abs(fromX - e.touches[0].clientX) && (!!glide || !g.free);
-    }
-    if (!mine) return;
-    if (e.cancelable) e.preventDefault();
-    if (spent || Math.abs(d) < 24) return;
-    spent = true;
-    if (Math.abs(left()) < V * 0.2 || dir * left() < 0) step(dir);
-  }, false);
+    endY = e.touches[0].clientY;
+  });
   for (const type of ['touchend', 'touchcancel'])
-    on(type, () => {
+    on(type, (e: TouchEvent) => {
+      if (e.touches.length) return;
       finger = false;
-      moving = true;
-      wake();
+      letGo();
+      if (stack && !zoomed() && startY - endY > 24 && Math.abs(scrollY - startAt) < 1) step(1);
     });
   on('scroll', wake);
 
@@ -177,12 +168,13 @@ export function createTravel(story: HTMLElement, sections: HTMLElement[], wake: 
       V = story.offsetHeight / STORY;
       H = innerHeight;
       tops = sections.map((s) => s.offsetTop);
-      moving = true;
       // A new width can also move the sections, as their text wraps in another way.
       if (was === 1 || (was === V && top === tops[past])) return;
+      moving = true;
       glide = null;
       scrollTo(0, past < 0 ? (lastY / was) * V : tops[past] + lastY - top);
       pos = lastY = scrollY;
+      rest(pos);
     },
     /** Jump to a place in the story. */
     jump(u: number) {
@@ -218,19 +210,43 @@ export function createTravel(story: HTMLElement, sections: HTMLElement[], wake: 
         return true;
       }
       if (Math.abs(y - lastY) > 0.5) {
-        if (lastY >= 0) heading = y > lastY ? 1 : -1;
+        if (lastY >= 0) {
+          const dir = y > lastY ? 1 : -1;
+          if (!moving || !heading) {
+            if (!moving) from = lastY;
+            heading = dir;
+            edge = y;
+          } else if ((y - edge) * heading > 0) edge = y;
+          else if (Math.abs(y - edge) > 8) {
+            from = edge;
+            heading = dir;
+            if (push * dir < 0) push = 0;
+            edge = y;
+          }
+        }
         lastY = y;
         still = now;
+        idle = 0;
         moving = true;
       }
       pos = Math.abs(y - pos) > V * 1.2 || Math.abs(y - pos) < 0.3 ? y : lerp(pos, y, 1 - Math.exp(-dt * 14));
-      if (moving && !finger && !busy && !zoomed() && now - still > 170) {
+      if (moving && !finger && !busy && !zoomed() && now - still > 220 && ++idle > 3) {
         moving = false;
-        const g = around(y, 1);
-        if (g && !g.free && y > g.a + 2) {
-          const part = (y - g.a) / (g.b - g.a);
-          go(part > (heading > 0 ? 0.15 : heading < 0 ? 0.85 : 0.5) ? g.b : g.a);
+        const dir = Math.sign(push) || (sideways ? 0 : heading);
+        const tiny = Math.abs(push) < 10 && Math.abs(y - from) <= 16;
+        // A push during the last bit of a glide asks for the scene after it.
+        const at = due === null || tiny || Math.abs(y - due) > V * NEAR ? y : dir > 0 ? Math.max(y, due) : Math.min(y, due);
+        const g = around(at, dir || 1);
+        if (g && !g.free) {
+          const past = dir > 0 ? y - g.a : g.b - y; // since the scene behind the reader
+          const long = Math.abs(y - from) > V * 0.4 && (dir > 0 ? from < g.a - 3 : from > g.b + 3);
+          const near = y - g.a < (g.b - g.a) / 2 ? g.a : g.b;
+          // Gliding against the reader is never right, so a nudge, or a long scroll that ends just
+          // after a scene, leaves the page there.
+          if (!dir) Math.abs(y - near) > V * NEAR && go(near);
+          else if (!((tiny || long) && past < V * NEAR)) go(dir > 0 ? g.b : g.a);
         }
+        if (!glide) rest(y);
       }
       return pos !== y || (moving && !finger);
     },

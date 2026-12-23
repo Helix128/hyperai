@@ -6,7 +6,7 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "check": "node scripts/check.mjs"
+    "check": "node scripts/check.mjs && node scripts/travel-check.mjs"
   },
   "dependencies": {
     "@astrojs/markdown-satteri": "0.5.0",
