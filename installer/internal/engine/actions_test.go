@@ -394,6 +394,13 @@ func TestOnlyWhatChangedIsReported(t *testing.T) {
 			t.Errorf("settings that did not change: restart %v", r.Restart)
 		}
 	}
+	// Antigravity shares no file with OpenCode.
+	env = installed(t, OpenCode)
+	put(t, filepath.Join(env.Home, ".config", "opencode", "agents", "worker.md"), "")
+	r, _ = report(t, Detect(context.Background(), env), Choice{Tools: Tools, Actions: on(Uninstall)})
+	if !slices.Equal(r.Restart, []Client{OpenCode}) {
+		t.Errorf("only OpenCode was set up: restart %v", r.Restart)
+	}
 	// A failed uninstall that changed files counts, also after a retry.
 	env = installed(t, Claude)
 	put(t, filepath.Join(env.Home, ".codex", "config.toml"), "[mcp_servers.hypercompact-skills]\n")

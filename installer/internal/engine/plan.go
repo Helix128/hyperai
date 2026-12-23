@@ -770,6 +770,8 @@ func coopInitWrites(e Env, cl Client) []string {
 		return files
 	case Codex:
 		return append([]string{e.in(".codex", "AGENTS.md"), e.in(".codex", "agents")}, shared...)
+	case Agy:
+		return nil // it has no global init
 	}
 	return append([]string{e.in(".config", "opencode", "agents")}, shared...)
 }
