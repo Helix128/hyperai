@@ -109,6 +109,13 @@ export function createTravel(story: HTMLElement, sections: HTMLElement[], wake: 
 
   // Keys.
   on('keydown', (e: KeyboardEvent) => {
+    if (glide && (e.key === 'Home' || e.key === 'End')) {
+      // The browser goes there by itself; if it does not, the scene is finished after the usual wait.
+      glide = null;
+      moving = true;
+      still = performance.now();
+      return;
+    }
     if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey) return;
     const dir = ({ ArrowDown: 1, PageDown: 1, ArrowUp: -1, PageUp: -1, ' ': e.shiftKey ? -1 : 1 } as Record<string, number>)[e.key];
     const target = e.target as Element;
@@ -166,14 +173,15 @@ export function createTravel(story: HTMLElement, sections: HTMLElement[], wake: 
       const was = V;
       // The last place seen: by now the browser may have moved the page.
       const past = tops.findLastIndex((top) => lastY >= top - 2);
-      const into = lastY - tops[past];
+      const top = tops[past];
       V = story.offsetHeight / STORY;
       H = innerHeight;
       tops = sections.map((s) => s.offsetTop);
       moving = true;
-      if (was === 1 || was === V) return;
+      // A new width can also move the sections, as their text wraps in another way.
+      if (was === 1 || (was === V && top === tops[past])) return;
       glide = null;
-      scrollTo(0, past < 0 ? (lastY / was) * V : tops[past] + into);
+      scrollTo(0, past < 0 ? (lastY / was) * V : tops[past] + lastY - top);
       pos = lastY = scrollY;
     },
     /** Jump to a place in the story. */

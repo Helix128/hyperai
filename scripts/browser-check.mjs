@@ -404,6 +404,16 @@ for (const size of [[1440, 900], [390, 844]])
   }
   await key('End', 'End', 35);
   await until('scrollY + innerHeight >= document.documentElement.scrollHeight - 2', 'End');
+  // Also in the middle of a move, which gives way to the browser.
+  await place(3);
+  await key('ArrowDown', 'ArrowDown', 40);
+  await sleep(300);
+  await key('Home', 'Home', 36);
+  await until('scrollY === 0', 'Home during a move');
+  await key('ArrowDown', 'ArrowDown', 40);
+  await sleep(300);
+  await key('End', 'End', 35);
+  await until('scrollY + innerHeight >= document.documentElement.scrollHeight - 2', 'End during a move');
   });
 
 await test('place: a new window size keeps the scene', async () => {
@@ -419,6 +429,17 @@ await test('place: a new window size keeps the scene', async () => {
       await resize(...size);
       await arrives((await rests())[n], `stop ${n} at ${size}`);
     }
+  }
+  // Only the width changes: the text above wraps in another way and moves the section.
+  const top = () => evaluate(`document.querySelector('#install').getBoundingClientRect().top`);
+  await resize(390, 700);
+  await evaluate(`scrollBy(0, document.querySelector('#install').getBoundingClientRect().top + 100)`);
+  await sleep(600);
+  const before = await top();
+  for (const width of [900, 390]) {
+    await resize(width, 700);
+    const now = await top();
+    assert.ok(Math.abs(now - before) <= 2, `the last section went from ${before} to ${now} at ${width} px`);
   }
 });
 
