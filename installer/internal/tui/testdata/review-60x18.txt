@@ -13,6 +13,6 @@
      writes ~/.local/bin/hypercomp
    • Install Hypercoop
      curl -fsSL https://raw.githubusercontent.com/
-    ↓ 37 more
+    ↓ 38 more
 
   enter install   ↑↓ scroll   esc back   q quit

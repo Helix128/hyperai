@@ -53,6 +53,7 @@ type Step struct {
 
 	download bool      // may run while other downloads run
 	kept     *[]string // filled by run: what an uninstall said it kept
+	touched  *[]Client // filled by run: the clients whose files an uninstall changed
 	run      func(ctx context.Context, line func(string)) (note string, err error)
 }
 
@@ -308,9 +309,9 @@ func removeStep(env Env, t Tool, ts ToolState, cl Client, gone []Client, own fun
 	st := Step{
 		ID: "remove:" + string(t) + ":" + string(cl), Tool: t, Client: cl, Depends: deps,
 		Title: "Remove " + t.Name() + " from " + cl.Name(), Command: show(t, args), Note: keeps,
-		kept: new([]string),
+		kept: new([]string), touched: new([]Client),
 	}
-	st.run = uninstallRun(env, t, ts, own, args, st.kept)
+	st.run = touching(env, t, []Client{cl}, uninstallRun(env, t, ts, own, args, st.kept), st.touched)
 	st.Writes, st.Removes = removal(env, t, ts, cl, gone)
 	if !ts.Clients[cl] {
 		st.Writes, st.Removes = ifSetUp(st.Writes, nil), ifSetUp(st.Removes, nil)
@@ -326,9 +327,9 @@ func uninstallSteps(env Env, t Tool, ts ToolState, own func(...string) Command, 
 	}
 	st := Step{
 		ID: "uninstall:" + string(t), Tool: t, Depends: deps, Title: "Uninstall " + t.Name(),
-		Command: show(t, args), Note: keeps, kept: new([]string),
+		Command: show(t, args), Note: keeps, kept: new([]string), touched: new([]Client),
 	}
-	st.run = uninstallRun(env, t, ts, own, args, st.kept)
+	st.run = touching(env, t, Clients, uninstallRun(env, t, ts, own, args, st.kept), st.touched)
 	for _, cl := range Clients {
 		if ts.Clients[cl] {
 			writes, removes := removal(env, t, ts, cl, Clients)
@@ -407,6 +408,43 @@ func uninstallRun(env Env, t Tool, ts ToolState, own func(...string) Command, ar
 			return "", errors.New("This version of " + t.Name() + " still has no uninstall command, so nothing was removed.")
 		}
 		return run(ctx, line)
+	}
+}
+
+// touching notes the clients whose files change while run works. Detection sees
+// only part of a setup, so an uninstall can clean a client that was not reported.
+func touching(env Env, t Tool, clients []Client, run func(context.Context, func(string)) (string, error), touched *[]Client) func(context.Context, func(string)) (string, error) {
+	stamps := func(cl Client) string {
+		files := compactWrites(env, cl)
+		if t == Coop {
+			files = append(coopSetupWrites(env, cl), coopInitWrites(env, cl)...)
+		}
+		var all strings.Builder
+		for _, f := range files {
+			// Codex and OpenCode share these, so they say nothing about either.
+			if inAgents(f) {
+				continue
+			}
+			if info, err := os.Stat(f); err == nil {
+				fmt.Fprint(&all, info.Size(), " ", info.ModTime().UnixNano())
+			}
+			all.WriteByte('\n')
+		}
+		return all.String()
+	}
+	return func(ctx context.Context, line func(string)) (string, error) {
+		*touched = nil
+		before := map[Client]string{}
+		for _, cl := range clients {
+			before[cl] = stamps(cl)
+		}
+		note, err := run(ctx, line)
+		for _, cl := range clients {
+			if stamps(cl) != before[cl] {
+				*touched = append(*touched, cl)
+			}
+		}
+		return note, err
 	}
 }
 

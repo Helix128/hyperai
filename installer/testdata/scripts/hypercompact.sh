@@ -32,6 +32,8 @@ update)
     echo 'Updated hypercomp'
     ;;
 uninstall)
+    # What an earlier version left in Codex, which status does not report.
+    [ ! -e "$HOME/leftovers" ] || : >"$HOME/.codex/config.toml"
     if [ "$2" = --yes ]; then
         rm -f "$HOME"/compact-*
         [ -e "$HOME/stays" ] || rm -f "$0"

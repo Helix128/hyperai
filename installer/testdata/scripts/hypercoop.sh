@@ -32,6 +32,8 @@ update)
     ;;
 uninstall)
     [ ! -e "$HOME/old-coop" ] || { echo 'unknown command: uninstall' >&2; exit 2; }
+    # What an earlier version left in Codex, which status does not report.
+    [ ! -e "$HOME/leftovers" ] || : >"$HOME/.codex/config.toml"
     if [ "$2" = --target ]; then
         rm -f "$HOME/coop-$3"
     else

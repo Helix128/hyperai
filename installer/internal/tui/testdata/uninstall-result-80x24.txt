@@ -13,8 +13,8 @@
     uninstall Hypercompact: Saved data is kept.
     uninstall Hypercoop: Saved data is kept.
 
-
-
+  Next
+    Restart Claude Code, Codex CLI.
 
 
 

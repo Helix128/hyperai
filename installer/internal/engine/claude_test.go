@@ -54,7 +54,9 @@ func TestClaudeFiles(t *testing.T) {
 		if w != writes || r != removes || (also != "") != says {
 			t.Errorf("%s %s:\nwrites %q\nremoves %q\nsays %q", label, tool, w, r, also)
 		}
-		if says && (!strings.Contains(also, tool.Name()) || !strings.Contains(also, "shared settings files")) {
+		// Without its folder only Hypercoop adds a block to CLAUDE.md.
+		if says && (!strings.Contains(also, tool.Name()) || !strings.Contains(also, "shared settings files") ||
+			strings.Contains(also, "CLAUDE.md") != (tool == Coop)) {
 			t.Errorf("%s: %q", label, also)
 		}
 	}
@@ -66,7 +68,7 @@ func TestClaudeFiles(t *testing.T) {
 		Coop:    coop + " .claude/settings.json .claude.json " + rules,
 	} {
 		w, _, also := planned(env, tool, true, Update)
-		if w != want || !strings.HasPrefix(also, "Entries of an earlier version are removed") || !strings.Contains(also, tool.Name()+" uses those files") {
+		if w != want || !strings.HasPrefix(also, "Entries of an earlier version are removed") || !strings.Contains(also, tool.Name()+" uses the shared settings files") {
 			t.Errorf("update old %s: %q %q", tool, w, also)
 		}
 	}

@@ -127,7 +127,7 @@ func TestPlanOnly(t *testing.T) {
 			t.Errorf("%q: exit %d, want %d\n%s", args, code, want, out)
 		}
 		has(t, out, "Plan", "Clients: Claude Code", "1. Install Hypercompact", "setup --global --target claude",
-			"Hypercompact uses the shared settings files instead", "Hypercoop uses the shared settings files instead")
+			"Hypercompact uses the shared settings files instead", "Hypercoop uses the shared settings files and CLAUDE.md instead")
 		if strings.Contains(out, "Codex CLI") {
 			t.Errorf("a client that was not found is in the plan:\n%s", out)
 		}
@@ -365,8 +365,8 @@ func TestActions(t *testing.T) {
 	check("--action uninstall --clients codex --yes", 0, "Codex CLI: removed", "Restart Codex CLI.",
 		"Hypercoop: still installed")
 	check("--action uninstall --clients codex --yes", 0, "Codex CLI: not set up")
-	out = check("--action uninstall --yes", 0, "\nKept\n", "you edited it", "Hypercompact: uninstalled", "Hypercoop: uninstalled")
-	for _, not := range []string{"not in PATH", "Restart", "hypercomp update", "hypercoop update"} {
+	out = check("--action uninstall --yes", 0, "\nKept\n", "you edited it", "Hypercompact: uninstalled", "Hypercoop: uninstalled", "Restart Claude Code.")
+	for _, not := range []string{"not in PATH", "hypercomp update", "hypercoop update"} {
 		if strings.Contains(out, not) {
 			t.Errorf("unexpected %q in:\n%s", not, out)
 		}

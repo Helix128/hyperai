@@ -79,6 +79,7 @@ func Summarize(s State, choice Choice, steps []Step, states map[string]Status, m
 		}
 		clients := map[Client]Status{}
 		removed := map[Client]bool{}
+		lost := map[Client]bool{} // the clients that an uninstall took the tool from
 		done := true
 		for _, st := range steps {
 			if st.Tool != t {
@@ -93,6 +94,17 @@ func Summarize(s State, choice Choice, steps []Step, states map[string]Status, m
 			} else {
 				if st.kept != nil {
 					tr.Kept = appendNew(tr.Kept, *st.kept...) // once for all clients
+				}
+				if st.touched != nil {
+					for _, c := range *st.touched {
+						lost[c] = true
+					}
+				}
+				all := strings.HasPrefix(st.ID, "uninstall:")
+				for _, c := range Clients {
+					if (all || st.Client == c && strings.HasPrefix(st.ID, "remove:")) && ts.Clients[c] {
+						lost[c] = true
+					}
 				}
 				note := messages[st.ID]
 				if strings.HasPrefix(st.ID, "update:") && strings.HasPrefix(note, latest) {
@@ -116,11 +128,11 @@ func Summarize(s State, choice Choice, steps []Step, states map[string]Status, m
 		for _, c := range Clients {
 			if got := clients[c]; got != "" {
 				tr.Clients = append(tr.Clients, ClientReport{c, got, removed[c], ts.Clients[c] || ts.ClientsUnknown})
-				// Taking away what was never there changes nothing.
-				changed := got == Done && (!removed[c] || ts.Clients[c] || ts.ClientsUnknown)
-				if changed && !slices.Contains(r.Restart, c) {
-					r.Restart = append(r.Restart, c)
-				}
+			}
+			// Taking away what was never there changes nothing.
+			changed := lost[c] || clients[c] == Done && (!removed[c] || ts.ClientsUnknown)
+			if changed && !slices.Contains(r.Restart, c) {
+				r.Restart = append(r.Restart, c)
 			}
 		}
 		action := choice.Action(s, t)

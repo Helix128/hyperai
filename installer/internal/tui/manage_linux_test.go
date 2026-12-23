@@ -149,7 +149,7 @@ func uninstalled(t *testing.T, tm *term) {
 	pressY(tm)
 	out := tm.finishRun("✓ Uninstalled")
 	has(t, out, "HyperAI: uninstalled.", "Kept", "you edited it")
-	for _, unwanted := range []string{"Restart", " update", "not in PATH"} {
+	for _, unwanted := range []string{" update", "not in PATH"} {
 		if strings.Contains(out, unwanted) {
 			t.Errorf("unwanted %q in:\n%s", unwanted, out)
 		}

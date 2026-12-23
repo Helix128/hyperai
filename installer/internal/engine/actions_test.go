@@ -161,7 +161,8 @@ func TestUninstall(t *testing.T) {
 	r, steps := report(t, s, Choice{Tools: Tools, Clients: Clients, Actions: on(Uninstall)})
 	wantIDs(t, steps, "uninstall:compact", "verify:compact", "uninstall:coop", "verify:coop")
 	wantStates(t, r, "uninstalled", "uninstalled")
-	if !r.OK || len(r.Restart) != 0 || len(r.MissingPath) != 0 || !r.Tools[0].Gone || len(r.Notes) != 2 {
+	// Claude Code may be open and still holds the tools.
+	if !r.OK || !slices.Equal(r.Restart, []Client{Claude}) || len(r.MissingPath) != 0 || !r.Tools[0].Gone || len(r.Notes) != 2 {
 		t.Errorf("%+v", r)
 	}
 	for _, i := range []int{0, 2} {
@@ -357,6 +358,23 @@ func TestOnlyWhatChangedIsReported(t *testing.T) {
 	if !r.OK || len(r.Restart) != 0 {
 		t.Errorf("a client that never had the tools: restart %v", r.Restart)
 	}
+	// Leftovers of a setup that detection does not see.
+	config := filepath.Join(env.Home, ".codex", "config.toml")
+	put(t, filepath.Join(env.Home, "leftovers"), "")
+	for name, c := range map[string]Choice{
+		"one client": {Tools: []Tool{Compact}, Actions: on(Uninstall), Remove: []Client{Codex}},
+		"complete":   {Tools: []Tool{Coop}, Actions: on(Uninstall)},
+	} {
+		put(t, config, "[mcp_servers.left]")
+		want := []Client{Codex}
+		if name == "complete" {
+			want = Clients[:3] // Claude Code and OpenCode were set up
+		}
+		if r, _ := report(t, Detect(context.Background(), env), c); !r.OK || !slices.Equal(r.Restart, want) {
+			t.Errorf("%s: leftovers in Codex: restart %v", name, r.Restart)
+		}
+	}
+	env = installed(t, Claude, OpenCode)
 	r, _ = report(t, Detect(context.Background(), env), Choice{Tools: Tools, Actions: on(Uninstall), Remove: []Client{Claude, OpenCode}})
 	for _, tr := range r.Tools {
 		if seen := slices.Compact(slices.Sorted(slices.Values(tr.Kept))); len(seen) == 0 || len(seen) != len(tr.Kept) {

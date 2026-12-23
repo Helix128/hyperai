@@ -228,7 +228,9 @@ func TestUninstall(t *testing.T) {
 	h.finish()
 	h.on(resultScreen)
 	h.has("Uninstalled", "uninstalled", "Saved data is kept.")
-	h.lacks("Restart", "update with", "Update Hyper", "not in PATH")
+	h.press("down", "down", "down", "down", "down", "down", "down", "down")
+	h.has("Restart ")
+	h.lacks("update with", "Update Hyper", "not in PATH")
 }
 
 func TestUninstallOneRepairTheOther(t *testing.T) {

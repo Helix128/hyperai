@@ -52,14 +52,16 @@ func sharedInstead(env Env, t Tool, cl Client) string {
 		return ""
 	}
 	var folder string
+	files := "the shared settings files"
 	if t == Compact {
 		folder = skillFolder(env.dirOr("CLAUDE_CONFIG_DIR", ".claude"), "hypercompact")
 	} else {
 		folder = skillFolder(coopHome(env).in(".claude"), "hypercoop")
+		files += " and CLAUDE.md"
 	}
 	if env.cleans(folder) {
 		return "Entries of an earlier version are removed from the shared settings files. " +
-			"If Claude Code is older or restricts plugins, " + t.Name() + " uses those files instead."
+			"If Claude Code is older or restricts plugins, " + t.Name() + " uses " + files + " instead."
 	}
-	return "If Claude Code is older or restricts plugins, " + t.Name() + " uses the shared settings files instead."
+	return "If Claude Code is older or restricts plugins, " + t.Name() + " uses " + files + " instead."
 }

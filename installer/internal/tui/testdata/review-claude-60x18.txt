@@ -13,6 +13,6 @@
      hypercomp status --scope user
    • Set up Hypercompact for Codex CLI
      hypercomp install codex --scope user
-    ↓ 25 more
+    ↓ 26 more
 
   enter install   ↑↓ scroll   esc back   q quit
