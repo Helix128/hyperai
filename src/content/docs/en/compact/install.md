@@ -48,10 +48,14 @@ Each client gets a hook or plugin and the `hypercompact-skills` MCP server. Your
 
 | Client | Hook or plugin (user / project) | MCP server entry |
 | --- | --- | --- |
-| Claude Code | `~/.claude/settings.json` / `.claude/settings.json` | `~/.claude.json` / `.mcp.json` |
+| Claude Code | `~/.claude/skills/hypercompact/` / `.claude/settings.json` | In that folder / `.mcp.json` |
 | Codex CLI | `~/.codex/hooks.json` / `.codex/hooks.json` | `config.toml` in the same directory |
 | Antigravity | `~/.gemini/config/plugins/hypercompact/` / `.agents/plugins/hypercompact/` | `mcp_config.json` in the plugin, and `~/.gemini/settings.json` if it exists (user scope) |
 | OpenCode | `~/.config/opencode/plugins/hypercompact.js` / `.opencode/plugins/hypercompact.js` | Added by the plugin at run time |
+
+For your user, Claude Code gets a plugin folder of its own, and your settings files stay as they are. If your version of Claude Code does not list that folder, or `~/.claude/skills` is a link or read-only, setup adds its entries to `~/.claude/settings.json` and `~/.claude.json` instead. `--in-settings` always does that.
+
+In a file you share with other tools, setup adds only its own lines and keeps your order, spacing and comments. If it cannot do that safely, it leaves the file alone and names it.
 
 `CLAUDE_CONFIG_DIR`, `CODEX_HOME` and `XDG_CONFIG_HOME` move the user paths of their client. The [session hint](/hyperai/docs/compact/reference/hooks-cli/) that setup adds also changes how the agent loads skills.
 
@@ -89,7 +93,7 @@ hypercomp update
 
 This installs the latest stable release over the binary you are running. `hypercomp update channel nightly` installs the newest nightly once. The choice is not saved, so a later `hypercomp update` goes back to stable. Use `--version TAG` for a specific release, `--dir PATH` for another directory and `--dry-run` to see the download URLs first.
 
-`update` replaces only the binary. If you use OpenCode, run `hypercomp install opencode` afterwards to replace its plugin, with the same `--scope`, `--dir` and `--mode` options as the first time.
+`update` replaces only the binary. Run `hypercomp install all` afterwards, or name the clients you use, with the same `--scope` and `--dir` options as the first time. The mode stays as it was. In Claude Code this moves an older setup from your settings files to the plugin folder. Then restart your clients.
 
 ## Build from source
 
@@ -118,6 +122,8 @@ hypercomp install
 hypercomp uninstall claude
 ```
 
-This removes the hooks, MCP entry and skill of one client. Add `--scope project` for a project setup. `hypercomp uninstall` with no target, or with `all`, removes all four clients and deletes the binary after you confirm; `-y` or `--yes` skips the question. [Saved originals](/hyperai/docs/compact/security/) are not deleted.
+This removes the hooks, MCP entry and skill of one client. Entries you edited stay and are named. Add `--scope project` for a project setup. `hypercomp uninstall` with no target, or with `all`, removes all four clients and deletes the binary after you confirm; `-y` or `--yes` skips the question. If a client could not be cleaned, the binary stays. [Saved originals](/hyperai/docs/compact/security/) and statistics are kept unless you add `--purge`.
+
+The [HyperAI installer](/hyperai/) can also update, repair or remove an installed tool. It shows its plan first.
 
 Next: [daily use](/hyperai/docs/compact/usage/).

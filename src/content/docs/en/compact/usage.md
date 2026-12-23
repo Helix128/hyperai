@@ -13,7 +13,7 @@ hypercomp show 0123456789ab --lines 2:249
 
 ## What gets shortened
 
-Typical cases are repetitive build output, passing tests (every failure and stack trace stays), search results, JSON and web page navigation text. Output qualifies when all of these hold:
+Typical cases are repetitive build output, passing tests (every failure and stack trace stays), search results and JSON. When a test run fails, the names of the tests that passed are left out so the failures are easy to find. Output qualifies when all of these hold:
 
 - It is valid UTF-8 and between 4 KiB and 1 MiB.
 - The shorter view is at least 512 bytes and 20% smaller.
@@ -23,7 +23,7 @@ A shell command is left alone when it:
 
 - spans several lines, uses a heredoc, ends with `&`, is longer than 4,096 bytes or mentions `hypercomp`;
 - is interactive, such as `vim`, `less`, `top`, `ssh` or `sudo`, or uses `eval`, `exec` or `source`;
-- reads files (`cat`, `head`, `tail`, `sed`, `nl`, `bat`, `xxd`, `hexdump`, `base64`);
+- reads files (`cat`, `head`, `tail`, `sed`, `nl`, `bat`, `xxd`, `hexdump`, `base64`), except that a final `| head` or `| tail` with only a line or byte count is fine, as in `npm test 2>&1 | tail -50`;
 - shows differences (`diff`, `git diff`, `git show`, `git apply`, `git format-patch`);
 - is a test or build run with raw output flags such as `--nocapture`, `--verbose` or `-vv`.
 

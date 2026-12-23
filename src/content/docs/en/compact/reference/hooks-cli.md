@@ -31,8 +31,8 @@ With no arguments, or with `all`, `uninstall` removes every client and the binar
 ## Setup and status
 
 ```text
-hypercomp install [claude|codex|agy|opencode|all] [--scope user|project] [--dir PATH] [--mode observe|compact] [--skill] [--tui]
-hypercomp uninstall [claude|codex|agy|opencode|all] [--scope user|project] [--dir PATH] [-y|--yes]
+hypercomp install [claude|codex|agy|opencode|all] [--scope user|project] [--dir PATH] [--mode observe|compact] [--skill] [--tui] [--in-settings]
+hypercomp uninstall [claude|codex|agy|opencode|all] [--scope user|project] [--dir PATH] [-y|--yes] [--purge]
 hypercomp status [--scope user|project] [--dir PATH] [--json]
 hypercomp doctor [--json]
 hypercomp stats [--session ID] [--agent AGENT] [--dir PATH]
@@ -43,10 +43,12 @@ hypercomp sessions [--agent AGENT] [--dir PATH] [--json]
 | --- | --- |
 | `--scope` | `user` (default) or `project`. |
 | `--dir PATH` | Work on another directory. |
-| `--mode` | `compact` (default) shortens. `observe` only counts. |
+| `--mode` | `compact` (default) shortens. `observe` only counts. Without it, an existing setup keeps its mode. |
+| `--in-settings` | In Claude Code, use the settings files instead of the plugin folder. |
 | `--skill` | Also install the response skill. |
 | `--tui` | Open the install menu. |
 | `-y`, `--yes` | Skip the confirmation when uninstalling everything. |
+| `--purge` | When uninstalling everything, also delete saved originals and statistics. |
 | `--json` | Machine-readable output. |
 | `--agent` | `claude`, `codex`, `agy` or `opencode`. |
 

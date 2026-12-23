@@ -5,7 +5,7 @@ order: 12
 group: Guides
 ---
 
-Shorten what OpenCode reads from the shell, search, web and MCP tools. You need `hypercomp` [installed](/hyperai/docs/compact/install/).
+Shorten what OpenCode reads from the shell, search and MCP tools. You need `hypercomp` [installed](/hyperai/docs/compact/install/).
 
 ## Set it up
 
@@ -18,7 +18,7 @@ OpenCode has no command hooks, so this writes one plugin file, `hypercompact.js`
 
 ## What changes in your sessions
 
-- After `shell`, `grep`, `glob`, `webfetch`, `websearch` or an MCP tool finishes, the plugin can replace the text the agent reads with a shorter view. For `shell`, the exit status is kept.
+- After `shell`, `grep`, `glob` or an MCP tool finishes, the plugin can replace the text the agent reads with a shorter view. For `shell`, the exit status is kept. Results of `webfetch` and `websearch` stay whole.
 - Results from `hypercompact-skills` are never shortened. Failed calls only update counters.
 - Calls made inside a Code Mode script are left alone, because the script may parse them.
 - The system instructions gain a note about recovery and skills, and compaction requests gain a note about what the summary must keep.

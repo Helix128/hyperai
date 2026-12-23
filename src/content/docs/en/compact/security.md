@@ -26,7 +26,7 @@ It prints the state directory.
 
 State is separated by client and repository. The files are not encrypted. Do not expose the [API relay](/hyperai/docs/compact/reference/proxy/) or its token to untrusted processes.
 
-To delete saved output now, stop the processes that use Hypercompact and delete the session directory under the state directory. That output can no longer be recovered. Uninstalling does not delete it.
+To delete saved output now, stop the processes that use Hypercompact and delete the session directory under the state directory. That output can no longer be recovered. Uninstalling keeps it unless you run `hypercomp uninstall --purge`.
 
 ## What the hooks approve
 

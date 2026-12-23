@@ -48,10 +48,14 @@ Cada cliente recibe un hook o plugin y el servidor MCP `hypercompact-skills`. Tu
 
 | Cliente | Hook o plugin (usuario / proyecto) | Entrada del servidor MCP |
 | --- | --- | --- |
-| Claude Code | `~/.claude/settings.json` / `.claude/settings.json` | `~/.claude.json` / `.mcp.json` |
+| Claude Code | `~/.claude/skills/hypercompact/` / `.claude/settings.json` | En esa carpeta / `.mcp.json` |
 | Codex CLI | `~/.codex/hooks.json` / `.codex/hooks.json` | `config.toml` en el mismo directorio |
 | Antigravity | `~/.gemini/config/plugins/hypercompact/` / `.agents/plugins/hypercompact/` | `mcp_config.json` dentro del plugin, y `~/.gemini/settings.json` si existe (ámbito de usuario) |
 | OpenCode | `~/.config/opencode/plugins/hypercompact.js` / `.opencode/plugins/hypercompact.js` | La añade el plugin al ejecutarse |
+
+Para tu usuario, Claude Code recibe una carpeta de plugin propia y tus archivos de ajustes quedan como están. Si tu versión de Claude Code no muestra esa carpeta, o si `~/.claude/skills` es un enlace o es de solo lectura, la instalación añade sus entradas a `~/.claude/settings.json` y `~/.claude.json`. Con `--in-settings` lo hace siempre así.
+
+En un archivo que compartes con otras herramientas, la instalación añade solo sus líneas y conserva tu orden, espacios y comentarios. Si no puede hacerlo de forma segura, no toca el archivo y te dice cuál es.
 
 `CLAUDE_CONFIG_DIR`, `CODEX_HOME` y `XDG_CONFIG_HOME` cambian las rutas de usuario de su cliente. El [aviso de sesión](/hyperai/es/docs/compact/reference/hooks-cli/) que añade la instalación cambia además la forma en que el agente carga las skills.
 
@@ -89,7 +93,7 @@ hypercomp update
 
 Instala la última versión estable sobre el binario que estás ejecutando. `hypercomp update channel nightly` instala una vez la última versión nightly. La elección no se guarda, así que el siguiente `hypercomp update` vuelve a la estable. Usa `--version TAG` para una versión concreta, `--dir PATH` para otro directorio y `--dry-run` para ver antes las URL de descarga.
 
-`update` solo sustituye el binario. Si usas OpenCode, ejecuta después `hypercomp install opencode` para sustituir su plugin, con las mismas opciones `--scope`, `--dir` y `--mode` que la primera vez.
+`update` solo sustituye el binario. Ejecuta después `hypercomp install all`, o indica los clientes que usas, con las mismas opciones `--scope` y `--dir` que la primera vez. El modo se conserva. En Claude Code, esto pasa una instalación anterior de tus archivos de ajustes a la carpeta de plugin. Después reinicia tus clientes.
 
 ## Compilar desde el código
 
@@ -118,6 +122,8 @@ hypercomp install
 hypercomp uninstall claude
 ```
 
-Quita los hooks, la entrada MCP y la skill de un cliente. Añade `--scope project` si la instalación era de proyecto. `hypercomp uninstall` sin destino, o con `all`, quita los cuatro clientes y borra el binario después de que confirmes; `-y` o `--yes` omite la pregunta. Los [originales guardados](/hyperai/es/docs/compact/security/) no se borran.
+Quita los hooks, la entrada MCP y la skill de un cliente. Las entradas que editaste se quedan y el comando te dice cuáles son. Añade `--scope project` si la instalación era de proyecto. `hypercomp uninstall` sin destino, o con `all`, quita los cuatro clientes y borra el binario después de que confirmes; `-y` o `--yes` omite la pregunta. Si no se pudo limpiar un cliente, el binario se queda. Los [originales guardados](/hyperai/es/docs/compact/security/) y las estadísticas se conservan, salvo que añadas `--purge`.
+
+El [instalador de HyperAI](/hyperai/es/) también puede actualizar, reparar o quitar una herramienta instalada. Antes te muestra el plan.
 
 Siguiente: [uso diario](/hyperai/es/docs/compact/usage/).

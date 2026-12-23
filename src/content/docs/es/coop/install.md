@@ -54,7 +54,11 @@ hypercoop init --global --target all
 hypercoop doctor --target all
 ```
 
-`setup` registra el servidor MCP. `init` instala reglas, habilidades y perfiles de agente; en modo global lo hace para Claude Code y Codex CLI. Reinicia el cliente y acepta sus avisos de confianza.
+`setup` registra el servidor MCP. En Claude Code crea una carpeta de plugin, `~/.claude/skills/hypercoop/`, y añade una línea para los subagentes a `~/.claude/settings.json`. Si tu versión de Claude Code no muestra esa carpeta, o si `~/.claude/skills` es un enlace o es de solo lectura, añade una entrada a `~/.claude.json`. Con `--in-settings` lo hace siempre así. En un archivo que compartes con otras herramientas, `setup` añade solo sus líneas y conserva tu orden, espacios y comentarios.
+
+Con la carpeta de plugin, las herramientas MCP se llaman `mcp__plugin_hypercoop_hypercoop__<tool>`. Si una regla de permisos o un hook tuyo usa `mcp__hypercoop__<tool>`, `setup` te dice el nombre nuevo. No cambia tu regla.
+
+`init` instala reglas, habilidades y perfiles de agente; en modo global lo hace para Claude Code y Codex CLI. Reinicia el cliente y acepta sus avisos de confianza.
 
 ## OpenCode
 
@@ -100,7 +104,25 @@ hypercoop update
 hypercoop update --version <TAG>
 ```
 
-`update` sustituye el binario y no toca la configuración del cliente. Ejecuta después `hypercoop init` para recibir las reglas y habilidades nuevas. La habilidad de entrevista se llama ahora `hypercoop-discovery`: `hypercoop init --force` borra la antigua `discovery` si nunca la editaste, y sin `--force` `init` te avisa de que sigue ahí. Con sesiones de equipo, sigue [Actualizar](/hyperai/es/docs/coop/hosting/#actualizar).
+`update` sustituye el binario y no toca la configuración del cliente. Después ejecuta `hypercoop setup --global` y `hypercoop init --global` con el mismo `--target` que la primera vez, y reinicia el cliente. Los archivos globales que no editaste se renuevan; los que editaste se quedan y el comando te dice cuáles son. En un proyecto con su propia configuración, vuelve a ejecutar allí `hypercoop init`. La habilidad de entrevista se llama ahora `hypercoop-discovery`: `hypercoop init --force` borra la antigua `discovery` si nunca la editaste, y sin `--force` `init` te avisa de que sigue ahí. Con sesiones de equipo, sigue [Actualizar](/hyperai/es/docs/coop/hosting/#actualizar).
+
+## Desinstalar
+
+```sh
+hypercoop uninstall --dry-run
+hypercoop uninstall
+```
+
+`--dry-run` muestra el plan y no cambia nada. Sin esa opción, el comando lista lo que va a borrar y pregunta. Quita lo que Hypercoop instaló para tu usuario en los cuatro clientes y después el programa. Los archivos y entradas que editaste se quedan y el comando te dice cuáles son. Tus proyectos no se tocan.
+
+| Opción | Efecto |
+| --- | --- |
+| `--target <cliente>` | Limpia un cliente y conserva el programa. |
+| `--force` | Quita también los archivos que editaste. |
+| `--purge` | Borra también los enlaces y credenciales de sesión, pero nunca la base de datos de una sesión que alojas. |
+| `--yes` | Omite la pregunta. |
+
+El [instalador de HyperAI](/hyperai/es/) también puede actualizar, reparar o quitar una herramienta instalada. Antes te muestra el plan.
 
 ## Siguiente paso
 

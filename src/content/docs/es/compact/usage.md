@@ -13,7 +13,7 @@ hypercomp show 0123456789ab --lines 2:249
 
 ## Qué se acorta
 
-Los casos habituales son la salida repetitiva de compilación, los tests correctos (todos los fallos y trazas se quedan), los resultados de búsqueda, el JSON y el texto de navegación de páginas web. Una salida se acorta cuando se cumple todo esto:
+Los casos habituales son la salida repetitiva de compilación, los tests correctos (todos los fallos y trazas se quedan), los resultados de búsqueda y el JSON. Cuando falla una ejecución de tests, no se listan los nombres de los que pasaron, para que los fallos se encuentren fácilmente. Una salida se acorta cuando se cumple todo esto:
 
 - Es UTF-8 válido y ocupa entre 4 KiB y 1 MiB.
 - La vista corta es al menos 512 bytes y un 20 % menor.
@@ -23,7 +23,7 @@ Un comando de shell se deja como está cuando:
 
 - ocupa varias líneas, usa un heredoc, termina en `&`, supera los 4.096 bytes o menciona `hypercomp`;
 - es interactivo, como `vim`, `less`, `top`, `ssh` o `sudo`, o usa `eval`, `exec` o `source`;
-- lee archivos (`cat`, `head`, `tail`, `sed`, `nl`, `bat`, `xxd`, `hexdump`, `base64`);
+- lee archivos (`cat`, `head`, `tail`, `sed`, `nl`, `bat`, `xxd`, `hexdump`, `base64`), aunque sí se admite un `| head` o `| tail` final que solo lleve una cantidad de líneas o bytes, como en `npm test 2>&1 | tail -50`;
 - muestra diferencias (`diff`, `git diff`, `git show`, `git apply`, `git format-patch`);
 - es un test o una compilación con opciones de salida completa como `--nocapture`, `--verbose` o `-vv`.
 

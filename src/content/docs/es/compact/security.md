@@ -26,7 +26,7 @@ Imprime el directorio de estado.
 
 El estado se separa por cliente y repositorio. Los archivos no están cifrados. No expongas el [relay de API](/hyperai/es/docs/compact/reference/proxy/) ni su token a procesos que no sean de confianza.
 
-Para borrar ya la salida guardada, detén los procesos que usan Hypercompact y borra el directorio de la sesión dentro del directorio de estado. Esa salida ya no se podrá recuperar. Desinstalar no la borra.
+Para borrar ya la salida guardada, detén los procesos que usan Hypercompact y borra el directorio de la sesión dentro del directorio de estado. Esa salida ya no se podrá recuperar. Desinstalar la conserva, salvo que ejecutes `hypercomp uninstall --purge`.
 
 ## Qué aprueban los hooks
 

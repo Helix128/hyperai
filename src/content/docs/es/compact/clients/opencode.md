@@ -5,7 +5,7 @@ order: 12
 group: Guías
 ---
 
-Acorta lo que OpenCode lee del shell, las búsquedas, la web y las herramientas MCP. Necesitas `hypercomp` [instalado](/hyperai/es/docs/compact/install/).
+Acorta lo que OpenCode lee del shell, las búsquedas y las herramientas MCP. Necesitas `hypercomp` [instalado](/hyperai/es/docs/compact/install/).
 
 ## Configurarlo
 
@@ -18,7 +18,7 @@ OpenCode no tiene hooks de comandos, así que esto escribe un único archivo de 
 
 ## Qué cambia en tus sesiones
 
-- Cuando termina `shell`, `grep`, `glob`, `webfetch`, `websearch` o una herramienta MCP, el plugin puede sustituir el texto que lee el agente por una vista más corta. En `shell` se conserva el estado de salida.
+- Cuando termina `shell`, `grep`, `glob` o una herramienta MCP, el plugin puede sustituir el texto que lee el agente por una vista más corta. En `shell` se conserva el estado de salida. Los resultados de `webfetch` y `websearch` se quedan enteros.
 - Los resultados de `hypercompact-skills` nunca se acortan. Las llamadas fallidas solo actualizan los contadores.
 - Las llamadas hechas dentro de un script de Code Mode no se tocan, porque el script puede interpretarlas.
 - Las instrucciones de sistema ganan una nota sobre recuperación y skills, y las peticiones de compactación, otra sobre lo que el resumen debe conservar.

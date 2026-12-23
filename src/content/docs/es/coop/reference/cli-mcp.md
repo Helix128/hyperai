@@ -17,13 +17,14 @@ hypercoop session --help
 | --- | --- |
 | `init --target <codex\|claude\|agy\|opencode\|all> [--mode <auto\|strict>] [--force] [--with-git-hook]` | Escribe reglas, habilidades, perfiles, contratos iniciales y configuración en el proyecto. `--with-git-hook` añade un hook pre-commit que ejecuta `validate`. |
 | `init --global [--target <codex\|claude\|opencode\|all>] [--force]` | Los instala para todos los proyectos. |
-| `setup [--target <codex\|claude\|agy\|opencode\|all>] [--local\|--global] [--optimize] [--dry-run] [--force]` | Registra el servidor MCP. `--optimize` además limpia worktrees obsoletos y configura las cachés de compilación que encuentre. |
+| `setup [--target <codex\|claude\|agy\|opencode\|all>] [--local\|--global] [--in-settings] [--optimize] [--dry-run] [--force]` | Registra el servidor MCP. `--in-settings` usa los archivos de ajustes de Claude Code en lugar de una carpeta de plugin. `--optimize` además limpia worktrees obsoletos y configura las cachés de compilación que encuentre. |
 | `doctor [--target <codex\|claude\|agy\|opencode\|all>]` | Comprueba el registro y los perfiles. |
 | `status [--json]` | Muestra contratos, perfiles y tareas. |
 | `update [--version <TAG>]` | Sustituye el binario por una versión publicada. |
+| `uninstall [--target <codex\|claude\|agy\|opencode\|all>] [--dry-run] [--yes] [--force] [--purge]` | Quita lo que Hypercoop instaló para tu usuario. Consulta [Desinstalar](/hyperai/es/docs/coop/install/#desinstalar). |
 | `mcp` | Ejecuta el servidor MCP por stdio. Lo arranca tu cliente. |
 
-Todos los comandos empiezan por `hypercoop`. El destino `all` no incluye OpenCode.
+Todos los comandos empiezan por `hypercoop`. El destino `all` no incluye OpenCode, salvo en `uninstall`.
 
 ## Comandos de tareas
 
@@ -91,7 +92,7 @@ Las tres últimas filas aparecen cuando el servidor ha visto un proyecto enlazad
 | `max_parallel` | `6` | Límite heredado, mayor que 0. |
 | `max_qa_retries` | `3` | Revisiones fallidas antes de escalar, mayor que 0. |
 | `worktree_dir` | `.hypercoop/worktrees` | Ruta relativa de los worktrees, sin `..`. |
-| `impl_max_parallel` | `4` | Agentes de implementación en paralelo, de 1 a 4. |
+| `impl_max_parallel` | `3` | Agentes de implementación en paralelo, de 1 a 4. Tu ordenador puede [bajarlo](/hyperai/es/docs/coop/workflows/#reparto). Antes de la 2.1.0 el valor era `4`, y los archivos existentes lo conservan. |
 | `research_max_parallel` | `12` | Agentes de investigación, de 1 a 16. |
 | `dispatch_priority` | `balanced` | `balanced`, `time` o `quota`. |
 | `client_concurrency_limit` | sin definir | Límite de agentes de tu cliente, mínimo 1. |
@@ -137,7 +138,7 @@ Sin configuración, los perfiles de Claude Code y OpenCode parten de Opus para `
 | Cliente | Archivos del proyecto | Configuración MCP |
 | --- | --- | --- |
 | Codex CLI | `AGENTS.md`, `.agents/rules/`, `.agents/skills/`, `.codex/agents/` | `.codex/config.toml`; global: `~/.codex/config.toml` |
-| Claude Code | `CLAUDE.md`, `.claude/rules/`, `.claude/skills/`, `.claude/agents/`, `.claude/settings.json` | `.mcp.json`; global: `~/.claude.json` |
+| Claude Code | `CLAUDE.md`, `.claude/rules/`, `.claude/skills/`, `.claude/agents/`, `.claude/settings.json` | `.mcp.json`; global: `~/.claude/skills/hypercoop/`, o `~/.claude.json` |
 | Antigravity | `AGENTS.md`, `.agents/rules/`, `.agents/skills/`, `.agents/agents/` | `~/.gemini/config/mcp_config.json` |
 | OpenCode | `AGENTS.md`, `.agents/rules/`, `.agents/skills/`, `.opencode/agents/` | `opencode.jsonc` u `opencode.json` |
 

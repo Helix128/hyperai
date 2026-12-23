@@ -19,6 +19,8 @@ The behavior under "Before it builds" and the skills are instructions your clien
 
 When your request could give two different results, the agent asks first. It reads the code, asks up to four questions at a time with a recommended option, and continues until nothing is unclear. A request with one reasonable reading gets no questions. Names and other internal details are its own decision.
 
+If you use a word with several meanings, such as "smoother" or "faster", the agent offers the precise options in plain words and recommends one.
+
 Say "you decide the rest" to stop. The agent takes its recommended options and records them as assumptions in `.hypercoop/interview/<slug>.md`. Claude Code and OpenCode show the questions in a dialog; Codex CLI shows one in Plan mode and otherwise asks in chat.
 
 The first discovery in a project also asks about budget, preferred models, project type and what would make the result excellent. The answers go to `.hypercoop/interview/project.md`. Edit or delete that file to change them.
@@ -26,6 +28,10 @@ The first discovery in a project also asks about budget, preferred models, proje
 ### Confirmation
 
 Before it edits, deletes, installs, sends or publishes anything, the agent restates what it will build, what it leaves alone and how it will check the result, then waits for your OK. One OK covers that request; a change of scope needs a new one. Questions and research run directly. Tell the agent to turn the confirmation off and it saves that in `.hypercoop/local/me.md`, a folder ignored by Git.
+
+A small, safe change skips this: when the request is clear, touches a few lines in one place and is easy to undo, the agent makes it directly, without contracts, a worktree or a separate review. Anything about sign-in, payments, data, security, dependencies or releases always takes the full process.
+
+Finished work ends with something to try and an offer to put it back. The agent undoes it with new commits, never by rewriting history.
 
 When a choice depends on look or feel, the agent can offer three throwaway versions. They live in `.hypercoop/local/prototypes/` and are never merged.
 
@@ -36,6 +42,10 @@ The first time a request touches an area of your project, the agent asks whether
 ### Lessons
 
 When you correct something likely to come up again, the lead agent (the one in your main conversation) adds a line to `docs/LESSONS.md`. Commit it so your team gets it. An uncommitted change to it does not block a merge or a research task.
+
+### Glossary
+
+`docs/glossary/` keeps the words your project uses, so you and every agent mean the same thing. `INDEX.md` has one line per term, and a term gets its own page only when it needs more. The agent proposes terms as part of its restatement and saves them after your OK. `hypercoop validate` warns about broken links and repeated terms, without blocking work.
 
 ## Plan the work
 
@@ -64,11 +74,15 @@ hypercoop dispatch
 hypercoop ready
 ```
 
-`dispatch` recommends one worker plus a reviewer for small, dependent or unscoped work, and parallel waves when tasks touch separate files and that shortens the plan. It also lists research caps and model starting points. Your client may allow fewer agents than the plan. In a client that runs subagents in the background, such as OpenCode, the lead starts a whole wave at once and waits for the completion notice.
+`dispatch` recommends one worker plus a reviewer for small, dependent or unscoped work, and parallel waves when tasks touch separate files and that shortens the plan. It also lists research caps and model starting points. Your client may allow fewer agents than the plan.
+
+Both commands measure your computer and say in one line what sets the limit: one worker for each 4 GB of available memory, and as many copies of your build folders as fit with 10 GB of disk left free. In WSL they read the Windows drive that holds the virtual disk. The configured limit and your client's limit also apply, and there is always at least one worker. `--impl-max`, or `ready --max`, replaces the measured and configured limits. Research is not limited by this.
+
+In a client that runs subagents in the background, such as OpenCode, the lead starts a whole wave at once and waits for the completion notice.
 
 ## Worktrees and research
 
-`hypercoop claim T001` creates a worktree on a branch `hc/t001`. A claim is refused when its files overlap an active claim, or when either task declares none.
+`hypercoop claim T001` creates a worktree on a branch `hc/t001`. A claim is refused when its files overlap an active claim, or when either task declares none. It warns you when another task worktree is open and your computer has no room for one more. A worktree costs a build, so small changes that do not touch each other go in one task.
 
 A research task gets no worktree. Its worker writes findings to `.hypercoop/artifacts/<TASK_ID>.md`, and `complete` rejects the task if other files changed outside `.hypercoop/`. Time-box it and record the conclusion, sources, limits and next check.
 
@@ -89,7 +103,7 @@ flowchart LR
 
 `record-qa` records the verdict. On a failure, the lead resumes the same worker session with the findings, unless the review asked for a [step up](#model-and-effort). After `max_qa_retries` failures (default 3) the task is escalated to you, and independent tasks continue.
 
-`hypercoop complete T001 --test-cmd 'cargo test'` checks the merge with `git merge-tree`, runs the command in a temporary worktree and only then updates `main`. Without `--test-cmd` or `integration_test_cmd`, no tests run.
+`hypercoop complete T001 --test-cmd 'cargo test'` checks the merge with `git merge-tree`, runs the command in a temporary worktree and only then updates `main`. In a Cargo project that worktree takes over the task's build cache, so dependencies are not compiled again. The programs you built are left out, so the tests run the merged code. Without `--test-cmd` or `integration_test_cmd`, no tests run.
 
 At each wave boundary the lead writes `.hypercoop/handoff/wave-N.md` with what was done, decisions and risks. The next wave starts from it.
 
