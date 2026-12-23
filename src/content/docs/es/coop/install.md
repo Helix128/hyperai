@@ -106,6 +106,8 @@ hypercoop update --version <TAG>
 
 `update` sustituye el binario y no toca la configuración del cliente. Después ejecuta `hypercoop setup --global` y `hypercoop init --global` con el mismo `--target` que la primera vez, y reinicia el cliente. Los archivos globales que no editaste se renuevan; los que editaste se quedan y el comando te dice cuáles son. En un proyecto con su propia configuración, vuelve a ejecutar allí `hypercoop init`. La habilidad de entrevista se llama ahora `hypercoop-discovery`: `hypercoop init --force` borra la antigua `discovery` si nunca la editaste, y sin `--force` `init` te avisa de que sigue ahí. Con sesiones de equipo, sigue [Actualizar](/hyperai/es/docs/coop/hosting/#actualizar).
 
+En Windows, la versión 2.0.1 y las anteriores no pueden actualizarse desde PowerShell 7: el comando se detiene con un mensaje sobre `Get-FileHash` y conserva el programa que tenías. Haz esa actualización desde el Símbolo del sistema o Windows PowerShell. Las versiones posteriores se actualizan desde cualquiera de ellos.
+
 ## Desinstalar
 
 ```sh

@@ -106,6 +106,8 @@ hypercoop update --version <TAG>
 
 `update` replaces the binary and leaves your client setup alone. Afterwards, run `hypercoop setup --global` and `hypercoop init --global` with the `--target` you used the first time, and restart your client. Global files you did not edit are refreshed; the ones you edited stay and are named. In a project with its own setup, run `hypercoop init` again there. The interview skill is now called `hypercoop-discovery`: `hypercoop init --force` removes the old `discovery` skill if you never edited it, and without `--force` `init` tells you it is there. With team sessions, follow [Upgrade](/hyperai/docs/coop/hosting/#upgrade).
 
+On Windows, version 2.0.1 and earlier can't update from PowerShell 7: the command stops with a message about `Get-FileHash` and keeps the program you had. Run that update from Command Prompt or Windows PowerShell. Later versions update from any of them.
+
 ## Uninstall
 
 ```sh
